@@ -1,6 +1,6 @@
 const CACHE = "stark-v1";
 
-const STATIC_PATHS = ["/_next/static/", "/icons/"];
+const STATIC_PATHS = ["/_next/static/", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/"])));
