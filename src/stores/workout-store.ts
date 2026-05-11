@@ -1,0 +1,724 @@
+import { create } from "zustand";
+import { createClient } from "@/lib/supabase/client";
+
+function uuid(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  // Fallback for non-secure contexts (e.g. HTTP on mobile dev)
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+
+export type WorkoutSet = {
+  localId: string;
+  supabaseId: string | null;
+  setNumber: number;
+  weight: number;
+  reps: number;
+  rir: number | null;
+  isWarmup: boolean;
+  completed: boolean;
+  durationSeconds: number | null;
+  distance: number | null;
+  incline: number | null;
+};
+
+export type WorkoutExercise = {
+  sessionExerciseId: string;
+  exerciseId: string;
+  name: string;
+  muscleGroup: string;
+  equipment: string;
+  trackingType: 'weight_reps' | 'duration' | 'cardio';
+  order: number;
+  supersetGroup: number | null;
+  sets: WorkoutSet[];
+  previousSets: Array<{ weight: number; reps: number; rir: number | null; durationSeconds: number | null; distance: number | null; incline: number | null }> | null;
+};
+
+type WorkoutState = {
+  sessionId: string | null;
+  exercises: WorkoutExercise[];
+  status: "idle" | "active";
+  startedAt: Date | null;
+  templateId: string | null;
+  initialTemplateExerciseIds: string[];
+};
+
+type WorkoutActions = {
+  initSession: (sessionId: string) => void;
+  loadSession: (sessionId: string) => Promise<void>;
+  startFromTemplate: (templateId: string) => Promise<string | null>;
+  addExercise: (exercise: {
+    id: string;
+    name: string;
+    muscle_group: string;
+    equipment: string;
+  }) => Promise<void>;
+  removeExercise: (sessionExerciseId: string) => Promise<void>;
+  swapExercise: (
+    sessionExerciseId: string,
+    newExercise: { id: string; name: string; muscle_group: string; equipment: string; tracking_type?: string }
+  ) => Promise<void>;
+  reorderExercises: (activeId: string, overId: string) => Promise<void>;
+  addSet: (sessionExerciseId: string) => void;
+  addWarmupSet: (sessionExerciseId: string) => void;
+  toggleWarmup: (sessionExerciseId: string, localId: string) => void;
+  updateSet: (
+    sessionExerciseId: string,
+    localId: string,
+    updates: Partial<Pick<WorkoutSet, "weight" | "reps" | "rir" | "isWarmup" | "durationSeconds" | "distance" | "incline">>
+  ) => void;
+  completeSet: (sessionExerciseId: string, localId: string) => Promise<string | null>;
+  uncompleteSet: (sessionExerciseId: string, localId: string) => Promise<void>;
+  deleteSet: (sessionExerciseId: string, localId: string) => Promise<void>;
+  groupAsSuperset: (ids: string[]) => Promise<void>;
+  ungroupSuperset: (sessionExerciseId: string) => Promise<void>;
+  cancelWorkout: () => Promise<void>;
+  endWorkout: () => Promise<string | null>;
+  reset: () => void;
+};
+
+const initialState: WorkoutState = {
+  sessionId: null,
+  exercises: [],
+  status: "idle",
+  startedAt: null,
+  templateId: null,
+  initialTemplateExerciseIds: [],
+};
+
+async function fetchPreviousSets(
+  supabase: ReturnType<typeof createClient>,
+  exerciseId: string,
+  userId: string
+): Promise<Array<{ weight: number; reps: number; rir: number | null; durationSeconds: number | null; distance: number | null; incline: number | null }> | null> {
+  const { data: ses } = await supabase
+    .from("session_exercises")
+    .select("id, workout_sessions!inner(user_id, status, started_at)")
+    .eq("exercise_id", exerciseId)
+    .eq("workout_sessions.user_id", userId)
+    .eq("workout_sessions.status", "completed")
+    .order("started_at", { ascending: false, referencedTable: "workout_sessions" })
+    .limit(1);
+
+  if (!ses?.length) return null;
+
+  const { data: sets } = await supabase
+    .from("sets")
+    .select("weight, reps, rir, duration_seconds, distance, incline")
+    .eq("session_exercise_id", (ses as any[])[0].id)
+    .eq("is_warmup", false)
+    .order("set_number");
+
+  return sets?.length
+    ? (sets as any[]).map((s) => ({
+        weight: s.weight,
+        reps: s.reps,
+        rir: s.rir,
+        durationSeconds: s.duration_seconds ?? null,
+        distance: s.distance ?? null,
+        incline: s.incline ?? null,
+      }))
+    : null;
+}
+
+// Sorts warmup sets to the front and renumbers working sets 1, 2, 3…
+function reorderAndRenumber(sets: WorkoutSet[]): WorkoutSet[] {
+  const warmups = sets.filter((s) => s.isWarmup);
+  const working = sets.filter((s) => !s.isWarmup);
+  return [
+    ...warmups,
+    ...working.map((s, i) => ({ ...s, setNumber: i + 1 })),
+  ];
+}
+
+export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get) => ({
+  ...initialState,
+
+  initSession: (sessionId) => {
+    set({ sessionId, status: "active", startedAt: new Date() });
+  },
+
+  startFromTemplate: async (templateId) => {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return null;
+
+    const { data: session, error } = await supabase
+      .from("workout_sessions")
+      .insert({ user_id: user.id, template_id: templateId, status: "active" })
+      .select("id")
+      .single();
+
+    if (error || !session) return null;
+    const sessionId = (session as any).id;
+
+    const { data: templateExercises } = await supabase
+      .from("template_exercises")
+      .select(
+        "exercise_id, order, superset_group, target_sets, exercises(id, name, muscle_group, equipment, tracking_type)"
+      )
+      .eq("template_id", templateId)
+      .order("order");
+
+    if (!templateExercises || templateExercises.length === 0) {
+      set({ sessionId, status: "active", startedAt: new Date(), templateId, initialTemplateExerciseIds: [] });
+      return sessionId;
+    }
+
+    // Insert session_exercises
+    const { data: sessionExercises } = await supabase
+      .from("session_exercises")
+      .insert(
+        (templateExercises as any[]).map((te) => ({
+          session_id: sessionId,
+          exercise_id: te.exercise_id,
+          order: te.order,
+          superset_group: te.superset_group,
+        }))
+      )
+      .select("id, exercise_id, order, superset_group");
+
+    if (!sessionExercises) return null;
+
+    const seByOrder = new Map(
+      (sessionExercises as any[]).map((se) => [se.order, se])
+    );
+
+    const exercises: WorkoutExercise[] = await Promise.all(
+      (templateExercises as any[]).map(async (te) => {
+        const se = seByOrder.get(te.order);
+        const previousSets = await fetchPreviousSets(supabase, te.exercise_id, user.id);
+        const targetSets: number = te.target_sets ?? 3;
+
+        const sets: WorkoutSet[] = Array.from({ length: targetSets }, (_, i) => ({
+          localId: uuid(),
+          supabaseId: null,
+          setNumber: i + 1,
+          weight: previousSets?.[i]?.weight ?? 0,
+          reps: previousSets?.[i]?.reps ?? 0,
+          rir: previousSets?.[i]?.rir ?? null,
+          isWarmup: false,
+          completed: false,
+          durationSeconds: previousSets?.[i]?.durationSeconds ?? null,
+          distance: previousSets?.[i]?.distance ?? null,
+          incline: previousSets?.[i]?.incline ?? null,
+        }));
+
+        return {
+          sessionExerciseId: se?.id ?? "",
+          exerciseId: te.exercise_id,
+          name: (te.exercises as any)?.name ?? "",
+          muscleGroup: (te.exercises as any)?.muscle_group ?? "",
+          equipment: (te.exercises as any)?.equipment ?? "",
+          trackingType: ((te.exercises as any)?.tracking_type ?? 'weight_reps') as 'weight_reps' | 'duration' | 'cardio',
+          order: te.order,
+          supersetGroup: te.superset_group,
+          sets,
+          previousSets,
+        };
+      })
+    );
+
+    const initialTemplateExerciseIds = exercises.map((e) => e.exerciseId);
+
+    set({
+      sessionId,
+      exercises,
+      status: "active",
+      startedAt: new Date(),
+      templateId,
+      initialTemplateExerciseIds,
+    });
+
+    return sessionId;
+  },
+
+  loadSession: async (sessionId) => {
+    const supabase = createClient();
+
+    const { data: sessionData } = await supabase
+      .from("workout_sessions")
+      .select("started_at")
+      .eq("id", sessionId)
+      .single();
+
+    const { data } = await supabase
+      .from("session_exercises")
+      .select(
+        "id, exercise_id, order, superset_group, exercises(id, name, muscle_group, equipment, tracking_type), sets(id, set_number, weight, reps, rir, is_warmup, duration_seconds, distance, incline)"
+      )
+      .eq("session_id", sessionId)
+      .order("order");
+
+    if (!data) return;
+
+    const exercises: WorkoutExercise[] = (data as any[]).map((se) => ({
+      sessionExerciseId: se.id,
+      exerciseId: se.exercise_id,
+      name: se.exercises?.name ?? "",
+      muscleGroup: se.exercises?.muscle_group ?? "",
+      equipment: se.exercises?.equipment ?? "",
+      trackingType: (se.exercises?.tracking_type ?? 'weight_reps') as 'weight_reps' | 'duration' | 'cardio',
+      order: se.order,
+      supersetGroup: se.superset_group,
+      sets: (se.sets ?? []).map((s: any) => ({
+        localId: s.id,
+        supabaseId: s.id,
+        setNumber: s.set_number,
+        weight: s.weight,
+        reps: s.reps,
+        rir: s.rir,
+        isWarmup: s.is_warmup,
+        completed: true,
+        durationSeconds: s.duration_seconds ?? null,
+        distance: s.distance ?? null,
+        incline: s.incline ?? null,
+      })),
+      previousSets: null,
+    }));
+
+    set({
+      sessionId,
+      exercises,
+      status: "active",
+      startedAt: sessionData ? new Date(sessionData.started_at) : new Date(),
+    });
+  },
+
+  addExercise: async (exercise) => {
+    const { sessionId, exercises } = get();
+    if (!sessionId) return;
+
+    const supabase = createClient();
+    const order = exercises.length;
+
+    const { data: se, error } = await supabase
+      .from("session_exercises")
+      .insert({ session_id: sessionId, exercise_id: exercise.id, order })
+      .select("id")
+      .single();
+
+    if (error || !se) return;
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    let previousSets: WorkoutExercise["previousSets"] = null;
+    if (user) {
+      previousSets = await fetchPreviousSets(supabase, exercise.id, user.id);
+    }
+
+    set((state) => ({
+      exercises: [
+        ...state.exercises,
+        {
+          sessionExerciseId: (se as any).id,
+          exerciseId: exercise.id,
+          name: exercise.name,
+          muscleGroup: exercise.muscle_group,
+          equipment: exercise.equipment,
+          trackingType: ((exercise as any).tracking_type ?? 'weight_reps') as 'weight_reps' | 'duration' | 'cardio',
+          order,
+          supersetGroup: null,
+          sets: previousSets
+            ? previousSets.map((prev, i) => ({
+                localId: uuid(),
+                supabaseId: null,
+                setNumber: i + 1,
+                weight: prev.weight,
+                reps: prev.reps,
+                rir: prev.rir,
+                isWarmup: false,
+                completed: false,
+                durationSeconds: prev.durationSeconds,
+                distance: prev.distance,
+                incline: prev.incline,
+              }))
+            : [{
+                localId: uuid(),
+                supabaseId: null,
+                setNumber: 1,
+                weight: 0,
+                reps: 0,
+                rir: null,
+                isWarmup: false,
+                completed: false,
+                durationSeconds: null,
+                distance: null,
+                incline: null,
+              }],
+          previousSets,
+        },
+      ],
+    }));
+  },
+
+  removeExercise: async (sessionExerciseId) => {
+    const supabase = createClient();
+    await supabase.from("session_exercises").delete().eq("id", sessionExerciseId);
+    set((state) => ({
+      exercises: state.exercises.filter((e) => e.sessionExerciseId !== sessionExerciseId),
+    }));
+  },
+
+  swapExercise: async (sessionExerciseId, newExercise) => {
+    const supabase = createClient();
+    await supabase
+      .from("session_exercises")
+      .update({ exercise_id: newExercise.id })
+      .eq("id", sessionExerciseId);
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    let previousSets: WorkoutExercise["previousSets"] = null;
+    if (user) {
+      previousSets = await fetchPreviousSets(supabase, newExercise.id, user.id);
+    }
+
+    set((state) => ({
+      exercises: state.exercises.map((e) =>
+        e.sessionExerciseId === sessionExerciseId
+          ? {
+              ...e,
+              exerciseId: newExercise.id,
+              name: newExercise.name,
+              muscleGroup: newExercise.muscle_group,
+              equipment: newExercise.equipment,
+              trackingType: ((newExercise as any).tracking_type ?? 'weight_reps') as 'weight_reps' | 'duration' | 'cardio',
+              sets: [],
+              previousSets,
+            }
+          : e
+      ),
+    }));
+  },
+
+  reorderExercises: async (activeId, overId) => {
+    const { exercises } = get();
+    const oldIndex = exercises.findIndex((e) => e.sessionExerciseId === activeId);
+    const newIndex = exercises.findIndex((e) => e.sessionExerciseId === overId);
+    if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return;
+
+    const newExercises = [...exercises];
+    const [moved] = newExercises.splice(oldIndex, 1);
+    newExercises.splice(newIndex, 0, moved);
+    const reordered = newExercises.map((e, i) => ({ ...e, order: i }));
+
+    set({ exercises: reordered });
+
+    const supabase = createClient();
+    await Promise.all(
+      reordered.map((e) =>
+        supabase
+          .from("session_exercises")
+          .update({ order: e.order })
+          .eq("id", e.sessionExerciseId)
+      )
+    );
+  },
+
+  addSet: (sessionExerciseId) => {
+    set((state) => ({
+      exercises: state.exercises.map((e) => {
+        if (e.sessionExerciseId !== sessionExerciseId) return e;
+        const workingCount = e.sets.filter((s) => !s.isWarmup).length;
+        const prev = e.previousSets?.[workingCount] ?? null;
+        const newSet: WorkoutSet = {
+          localId: uuid(),
+          supabaseId: null,
+          setNumber: workingCount + 1,
+          weight: prev?.weight ?? 0,
+          reps: prev?.reps ?? 0,
+          rir: prev?.rir ?? null,
+          isWarmup: false,
+          completed: false,
+          durationSeconds: prev?.durationSeconds ?? null,
+          distance: prev?.distance ?? null,
+          incline: prev?.incline ?? null,
+        };
+        return { ...e, sets: reorderAndRenumber([...e.sets, newSet]) };
+      }),
+    }));
+  },
+
+  addWarmupSet: (sessionExerciseId) => {
+    set((state) => ({
+      exercises: state.exercises.map((e) => {
+        if (e.sessionExerciseId !== sessionExerciseId) return e;
+        const newSet: WorkoutSet = {
+          localId: uuid(),
+          supabaseId: null,
+          setNumber: 0,
+          weight: 0,
+          reps: 0,
+          rir: null,
+          isWarmup: true,
+          completed: false,
+          durationSeconds: null,
+          distance: null,
+          incline: null,
+        };
+        return { ...e, sets: reorderAndRenumber([...e.sets, newSet]) };
+      }),
+    }));
+  },
+
+  toggleWarmup: (sessionExerciseId, localId) => {
+    set((state) => ({
+      exercises: state.exercises.map((e) => {
+        if (e.sessionExerciseId !== sessionExerciseId) return e;
+        const updated = e.sets.map((s) =>
+          s.localId === localId ? { ...s, isWarmup: !s.isWarmup } : s
+        );
+        return { ...e, sets: reorderAndRenumber(updated) };
+      }),
+    }));
+  },
+
+  updateSet: (sessionExerciseId, localId, updates) => {
+    set((state) => ({
+      exercises: state.exercises.map((e) => {
+        if (e.sessionExerciseId !== sessionExerciseId) return e;
+        return {
+          ...e,
+          sets: e.sets.map((s) => (s.localId === localId ? { ...s, ...updates } : s)),
+        };
+      }),
+    }));
+  },
+
+  completeSet: async (sessionExerciseId, localId) => {
+    const { exercises } = get();
+    const exercise = exercises.find((e) => e.sessionExerciseId === sessionExerciseId);
+    const s = exercise?.sets.find((s) => s.localId === localId);
+    if (!s) return null;
+
+    // Optimistic update — mark completed immediately
+    set((state) => ({
+      exercises: state.exercises.map((e) => {
+        if (e.sessionExerciseId !== sessionExerciseId) return e;
+        return {
+          ...e,
+          sets: e.sets.map((s) =>
+            s.localId === localId ? { ...s, completed: true } : s
+          ),
+        };
+      }),
+    }));
+
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from("sets")
+      .insert({
+        session_exercise_id: sessionExerciseId,
+        set_number: s.setNumber,
+        weight: s.weight,
+        reps: s.reps,
+        rir: s.rir,
+        is_warmup: s.isWarmup,
+        duration_seconds: s.durationSeconds ?? null,
+        distance: s.distance ?? null,
+        incline: s.incline ?? null,
+      })
+      .select("id")
+      .single();
+
+    if (error || !data) {
+      // Roll back
+      set((state) => ({
+        exercises: state.exercises.map((e) => {
+          if (e.sessionExerciseId !== sessionExerciseId) return e;
+          return {
+            ...e,
+            sets: e.sets.map((s) =>
+              s.localId === localId ? { ...s, completed: false } : s
+            ),
+          };
+        }),
+      }));
+      return null;
+    }
+
+    // Persist the supabase id
+    set((state) => ({
+      exercises: state.exercises.map((e) => {
+        if (e.sessionExerciseId !== sessionExerciseId) return e;
+        return {
+          ...e,
+          sets: e.sets.map((s) =>
+            s.localId === localId ? { ...s, supabaseId: (data as any).id } : s
+          ),
+        };
+      }),
+    }));
+
+    return (data as any).id;
+  },
+
+  uncompleteSet: async (sessionExerciseId, localId) => {
+    const { exercises } = get();
+    const exercise = exercises.find((e) => e.sessionExerciseId === sessionExerciseId);
+    const s = exercise?.sets.find((s) => s.localId === localId);
+    if (!s?.supabaseId) return;
+
+    const prevSupabaseId = s.supabaseId;
+
+    // Optimistic update
+    set((state) => ({
+      exercises: state.exercises.map((e) => {
+        if (e.sessionExerciseId !== sessionExerciseId) return e;
+        return {
+          ...e,
+          sets: e.sets.map((s) =>
+            s.localId === localId ? { ...s, supabaseId: null, completed: false } : s
+          ),
+        };
+      }),
+    }));
+
+    const supabase = createClient();
+    const { error } = await supabase.from("sets").delete().eq("id", prevSupabaseId);
+
+    if (error) {
+      // Roll back
+      set((state) => ({
+        exercises: state.exercises.map((e) => {
+          if (e.sessionExerciseId !== sessionExerciseId) return e;
+          return {
+            ...e,
+            sets: e.sets.map((s) =>
+              s.localId === localId ? { ...s, supabaseId: prevSupabaseId, completed: true } : s
+            ),
+          };
+        }),
+      }));
+    }
+  },
+
+  deleteSet: async (sessionExerciseId, localId) => {
+    const { exercises } = get();
+    const exercise = exercises.find((e) => e.sessionExerciseId === sessionExerciseId);
+    const s = exercise?.sets.find((s) => s.localId === localId);
+
+    // Optimistic update
+    set((state) => ({
+      exercises: state.exercises.map((e) => {
+        if (e.sessionExerciseId !== sessionExerciseId) return e;
+        const newSets = e.sets
+          .filter((s) => s.localId !== localId)
+          .map((s, i) => ({ ...s, setNumber: i + 1 }));
+        return { ...e, sets: newSets };
+      }),
+    }));
+
+    if (s?.supabaseId) {
+      const supabase = createClient();
+      await supabase.from("sets").delete().eq("id", s.supabaseId);
+    }
+  },
+
+  groupAsSuperset: async (ids) => {
+    const { exercises } = get();
+    // Find the highest existing superset_group and use the next number
+    const maxGroup = exercises.reduce(
+      (max, e) => Math.max(max, e.supersetGroup ?? 0),
+      0
+    );
+    const nextGroup = maxGroup + 1;
+
+    set((state) => ({
+      exercises: state.exercises.map((e) =>
+        ids.includes(e.sessionExerciseId) ? { ...e, supersetGroup: nextGroup } : e
+      ),
+    }));
+
+    const supabase = createClient();
+    await Promise.all(
+      ids.map((id) =>
+        supabase
+          .from("session_exercises")
+          .update({ superset_group: nextGroup })
+          .eq("id", id)
+      )
+    );
+  },
+
+  ungroupSuperset: async (sessionExerciseId) => {
+    const { exercises } = get();
+    const exercise = exercises.find((e) => e.sessionExerciseId === sessionExerciseId);
+    if (!exercise?.supersetGroup) return;
+
+    const groupId = exercise.supersetGroup;
+    const groupMembers = exercises.filter((e) => e.supersetGroup === groupId);
+
+    // If only 2 members, ungroup both; otherwise just remove this one from the group
+    const idsToUngroup =
+      groupMembers.length <= 2
+        ? groupMembers.map((e) => e.sessionExerciseId)
+        : [sessionExerciseId];
+
+    set((state) => ({
+      exercises: state.exercises.map((e) =>
+        idsToUngroup.includes(e.sessionExerciseId) ? { ...e, supersetGroup: null } : e
+      ),
+    }));
+
+    const supabase = createClient();
+    await Promise.all(
+      idsToUngroup.map((id) =>
+        supabase
+          .from("session_exercises")
+          .update({ superset_group: null })
+          .eq("id", id)
+      )
+    );
+  },
+
+  cancelWorkout: async () => {
+    const { sessionId } = get();
+    if (!sessionId) return;
+    const supabase = createClient();
+    await supabase.from("workout_sessions").delete().eq("id", sessionId);
+    set(initialState);
+  },
+
+  endWorkout: async () => {
+    const { sessionId, exercises } = get();
+    if (!sessionId) return null;
+
+    let totalVolume = 0;
+    exercises.forEach((e) => {
+      e.sets.forEach((s) => {
+        if (!s.isWarmup && s.completed) {
+          totalVolume += s.weight * s.reps;
+        }
+      });
+    });
+
+    const supabase = createClient();
+    await supabase
+      .from("workout_sessions")
+      .update({
+        ended_at: new Date().toISOString(),
+        total_volume: totalVolume,
+        status: "completed",
+      })
+      .eq("id", sessionId);
+
+    const completedId = sessionId;
+    get().reset();
+    return completedId;
+  },
+
+  reset: () => set(initialState),
+}));

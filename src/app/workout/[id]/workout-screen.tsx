@@ -1,0 +1,469 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Flag, Loader, Plus, Trash2 } from "lucide-react";
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { Button } from "@/components/ui/button";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { useWorkoutStore } from "@/stores/workout-store";
+import { useTemplateStore } from "@/stores/template-store";
+import { useUserPreferences } from "@/contexts/user-preferences-context";
+import { ExerciseCard } from "@/components/workout/exercise-card";
+import { RestTimerSheet } from "@/components/workout/rest-timer-sheet";
+import { AddExerciseSheet } from "@/components/workout/add-exercise-sheet";
+
+function formatDuration(seconds: number): string {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  if (h > 0)
+    return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+export function WorkoutScreen({ sessionId }: { sessionId: string }) {
+  const router = useRouter();
+  const {
+    sessionId: storedId,
+    exercises,
+    startedAt,
+    templateId,
+    initialTemplateExerciseIds,
+    loadSession,
+    reorderExercises,
+    endWorkout,
+    cancelWorkout,
+  } = useWorkoutStore();
+  const { syncFromSession, createFromSession } = useTemplateStore();
+  const { weightUnit } = useUserPreferences();
+
+  const [elapsed, setElapsed] = useState(0);
+  const [ending, setEnding] = useState(false);
+  const [canceling, setCanceling] = useState(false);
+  const startRef = useRef<Date>(new Date());
+
+  // Template update prompt state
+  const [templatePromptOpen, setTemplatePromptOpen] = useState(false);
+  const [pendingCompletedId, setPendingCompletedId] = useState<string | null>(null);
+  const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null);
+  const [savingTemplate, setSavingTemplate] = useState(false);
+  const [newTemplateName, setNewTemplateName] = useState("");
+  const [templatePromptView, setTemplatePromptView] = useState<"main" | "newName">("main");
+
+  // Load session if not already in store
+  useEffect(() => {
+    if (storedId !== sessionId) {
+      loadSession(sessionId);
+    }
+  }, [sessionId, storedId, loadSession]);
+
+  // Sync startRef when store hydrates
+  useEffect(() => {
+    if (startedAt) {
+      startRef.current = startedAt;
+      setElapsed(Math.floor((Date.now() - startedAt.getTime()) / 1000));
+    }
+  }, [startedAt]);
+
+  // Elapsed timer tick
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setElapsed(Math.floor((Date.now() - startRef.current.getTime()) / 1000));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
+
+  async function handleDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (over && active.id !== over.id) {
+      await reorderExercises(String(active.id), String(over.id));
+    }
+  }
+
+  async function handleCancelWorkout() {
+    setCanceling(true);
+    try {
+      await cancelWorkout();
+      router.push("/");
+    } catch {
+      toast.error("Failed to discard workout");
+      setCanceling(false);
+    }
+  }
+
+  async function handleEndWorkout() {
+    // Capture template change info BEFORE store resets
+    const capturedTemplateId = templateId;
+    const currentExerciseIds = exercises.map((e) => e.exerciseId);
+    const hasTemplateChange =
+      capturedTemplateId !== null &&
+      JSON.stringify(currentExerciseIds) !==
+        JSON.stringify(initialTemplateExerciseIds);
+
+    setEnding(true);
+    try {
+      const completedId = await endWorkout();
+      if (!completedId) {
+        router.push("/");
+        return;
+      }
+
+      if (hasTemplateChange) {
+        setPendingCompletedId(completedId);
+        setPendingTemplateId(capturedTemplateId);
+        setTemplatePromptView("main");
+        setTemplatePromptOpen(true);
+      } else {
+        router.push(`/workout/rate/${completedId}`);
+      }
+    } catch {
+      toast.error("Failed to save workout");
+      setEnding(false);
+    }
+  }
+
+  async function handleSyncTemplate() {
+    if (!pendingTemplateId || !pendingCompletedId) return;
+    setSavingTemplate(true);
+    await syncFromSession(pendingTemplateId, pendingCompletedId);
+    setSavingTemplate(false);
+    setTemplatePromptOpen(false);
+    router.push(`/workout/rate/${pendingCompletedId}`);
+  }
+
+  async function handleCreateNewTemplate() {
+    if (!pendingCompletedId || !newTemplateName.trim()) return;
+    setSavingTemplate(true);
+    await createFromSession(newTemplateName.trim(), pendingCompletedId);
+    setSavingTemplate(false);
+    setTemplatePromptOpen(false);
+    router.push(`/workout/rate/${pendingCompletedId}`);
+  }
+
+  const exerciseIds = exercises.map((e) => e.sessionExerciseId);
+  const totalSets = exercises.reduce(
+    (acc, e) => acc + e.sets.filter((s) => s.completed && !s.isWarmup).length,
+    0
+  );
+  const totalVolume = exercises.reduce(
+    (acc, e) =>
+      acc +
+      e.sets
+        .filter((s) => s.completed && !s.isWarmup)
+        .reduce((s, set) => s + set.weight * set.reps, 0),
+    0
+  );
+
+  // For each exercise, compute whether it's the last in its superset group
+  // (used to determine when to start the rest timer)
+  function isLastInSuperset(exercise: typeof exercises[number]) {
+    if (exercise.supersetGroup === null) return true; // not in superset → always start timer
+    const groupMembers = exercises.filter((e) => e.supersetGroup === exercise.supersetGroup);
+    const sorted = [...groupMembers].sort((a, b) => a.order - b.order);
+    return sorted[sorted.length - 1]?.sessionExerciseId === exercise.sessionExerciseId;
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      {/* Header */}
+      <header className="flex shrink-0 items-center justify-between border-b border-border/50 px-4 py-3">
+        <div>
+          <p className="font-mono text-lg font-semibold tabular-nums">
+            {formatDuration(elapsed)}
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <span>
+            {exercises.length} exercise{exercises.length !== 1 ? "s" : ""}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          {/* Discard */}
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="ghost" size="icon-sm" className="shrink-0 text-muted-foreground hover:text-destructive">
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Discard workout?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  This will permanently delete this session and all recorded sets. This cannot be undone.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Keep going</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={handleCancelWorkout}
+                  disabled={canceling}
+                >
+                  {canceling ? "Discarding…" : "Discard workout"}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+
+          {/* End / save */}
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="destructive" size="sm" className="shrink-0">
+                <Flag className="mr-1.5 h-4 w-4" />
+                End
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>End workout?</AlertDialogTitle>
+              </AlertDialogHeader>
+              <div className="grid grid-cols-3 gap-2 px-1 py-2">
+                <div className="flex flex-col items-center gap-0.5 rounded-lg bg-muted/50 px-2 py-3">
+                  <span className="text-lg font-bold tabular-nums">{formatDuration(elapsed)}</span>
+                  <span className="text-xs text-muted-foreground">Duration</span>
+                </div>
+                <div className="flex flex-col items-center gap-0.5 rounded-lg bg-muted/50 px-2 py-3">
+                  <span className="text-lg font-bold">{exercises.length}</span>
+                  <span className="text-xs text-muted-foreground">Exercise{exercises.length !== 1 ? "s" : ""}</span>
+                </div>
+                <div className="flex flex-col items-center gap-0.5 rounded-lg bg-muted/50 px-2 py-3">
+                  <span className="text-lg font-bold tabular-nums">{totalVolume > 0 ? totalVolume.toLocaleString() : "—"}</span>
+                  <span className="whitespace-nowrap text-xs text-muted-foreground">Volume ({weightUnit})</span>
+                </div>
+              </div>
+              <AlertDialogDescription className="text-center text-xs">
+                {totalSets > 0
+                  ? `${totalSets} working set${totalSets !== 1 ? "s" : ""} logged · session will be saved`
+                  : "No sets logged yet · session will still be saved"}
+              </AlertDialogDescription>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Keep going</AlertDialogCancel>
+                <AlertDialogAction variant="default" onClick={handleEndWorkout} disabled={ending}>
+                  {ending ? <Loader className="mr-2 h-4 w-4 animate-spin" /> : null}
+                  {ending ? "Saving…" : "End workout"}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
+      </header>
+
+      {/* Exercise list */}
+      <div className="flex-1 overflow-y-auto p-4">
+        <div className="space-y-3">
+          {exercises.length === 0 && (
+            <Empty className="border-0 py-16">
+              <EmptyHeader>
+                <EmptyTitle>No exercises yet</EmptyTitle>
+                <EmptyDescription>Add your first exercise to get started</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <AddExerciseSheet>
+                  <Button>Add Exercise</Button>
+                </AddExerciseSheet>
+              </EmptyContent>
+            </Empty>
+          )}
+
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleDragEnd}
+          >
+            <SortableContext
+              items={exerciseIds}
+              strategy={verticalListSortingStrategy}
+            >
+              {exercises.map((exercise, idx) => {
+                const prevEx = exercises[idx - 1];
+                const nextEx = exercises[idx + 1];
+                const inSuperset = exercise.supersetGroup !== null;
+                const isFirstInGroup =
+                  inSuperset &&
+                  prevEx?.supersetGroup !== exercise.supersetGroup;
+                const isLastInGroup =
+                  inSuperset &&
+                  nextEx?.supersetGroup !== exercise.supersetGroup;
+
+                return (
+                  <div key={exercise.sessionExerciseId} className="relative">
+                    {/* Superset: top bracket */}
+                    {isFirstInGroup && (
+                      <div className="mb-1 flex items-center gap-2">
+                        <div className="h-px flex-1 bg-amber-500/30" />
+                        <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-400">
+                          Superset
+                        </span>
+                        <div className="h-px flex-1 bg-amber-500/30" />
+                      </div>
+                    )}
+
+                    {/* Left superset bar */}
+                    {inSuperset && (
+                      <div className="absolute -left-2 top-0 bottom-0 w-0.5 rounded-full bg-amber-500/40" />
+                    )}
+
+                    <ExerciseCard
+                      exercise={exercise}
+                      allExercises={exercises}
+                      isLastInSuperset={isLastInSuperset(exercise)}
+                    />
+
+                    {/* Gap between superset members */}
+                    {inSuperset && !isLastInGroup && (
+                      <div className="my-1" />
+                    )}
+
+                    {/* Superset: bottom bracket */}
+                    {isLastInGroup && (
+                      <div className="mt-1 h-px bg-amber-500/30" />
+                    )}
+                  </div>
+                );
+              })}
+            </SortableContext>
+          </DndContext>
+
+          <div className="h-2" />
+        </div>
+      </div>
+
+      {/* Bottom controls */}
+      <div className="shrink-0 border-t border-border/50 p-4">
+        <AddExerciseSheet>
+          <Button variant="outline" className="w-full">
+            <Plus className="mr-2 h-4 w-4" />
+            Add Exercise
+          </Button>
+        </AddExerciseSheet>
+      </div>
+
+      {/* Rest timer overlay */}
+      <RestTimerSheet />
+
+      {/* Template update prompt */}
+      <Dialog open={templatePromptOpen} onOpenChange={setTemplatePromptOpen}>
+        <DialogContent className="sm:max-w-sm">
+          {templatePromptView === "main" ? (
+            <>
+              <DialogHeader>
+                <DialogTitle>Update template?</DialogTitle>
+                <DialogDescription>
+                  You changed the exercises in this workout. What would you like
+                  to do with your template?
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter className="flex-col gap-2 sm:flex-col">
+                <Button
+                  className="w-full"
+                  onClick={handleSyncTemplate}
+                  disabled={savingTemplate}
+                >
+                  {savingTemplate ? (
+                    <Loader className="mr-2 h-4 w-4 animate-spin" />
+                  ) : null}
+                  Yes, update template
+                </Button>
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => setTemplatePromptView("newName")}
+                  disabled={savingTemplate}
+                >
+                  Save as new template
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="w-full text-muted-foreground"
+                  disabled={savingTemplate}
+                  onClick={() => {
+                    setTemplatePromptOpen(false);
+                    router.push(`/workout/rate/${pendingCompletedId}`);
+                  }}
+                >
+                  Keep template as-is
+                </Button>
+              </DialogFooter>
+            </>
+          ) : (
+            <>
+              <DialogHeader>
+                <DialogTitle>New template name</DialogTitle>
+                <DialogDescription>
+                  This workout will be saved as a new template.
+                </DialogDescription>
+              </DialogHeader>
+              <Input
+                placeholder="e.g. Push Day B"
+                value={newTemplateName}
+                onChange={(e) => setNewTemplateName(e.target.value)}
+                autoFocus
+              />
+              <DialogFooter className="flex-col gap-2 sm:flex-col">
+                <Button
+                  className="w-full"
+                  onClick={handleCreateNewTemplate}
+                  disabled={savingTemplate || !newTemplateName.trim()}
+                >
+                  {savingTemplate ? (
+                    <Loader className="mr-2 h-4 w-4 animate-spin" />
+                  ) : null}
+                  Create &amp; continue
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="w-full"
+                  onClick={() => setTemplatePromptView("main")}
+                  disabled={savingTemplate}
+                >
+                  Back
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

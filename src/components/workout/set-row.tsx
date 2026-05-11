@@ -1,0 +1,240 @@
+"use client";
+
+import { Check, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useWorkoutStore, type WorkoutSet } from "@/stores/workout-store";
+import { useTimerStore } from "@/stores/timer-store";
+import { formatSetDuration } from "./exercise-card";
+
+const RIR_CYCLE: Array<number | null> = [null, 0, 1, 2, 3, 4, 5];
+
+type Props = {
+  set: WorkoutSet;
+  sessionExerciseId: string;
+  previousSet: { weight: number; reps: number; rir: number | null; durationSeconds: number | null; distance: number | null; incline: number | null } | null;
+  /** If the exercise is in a superset, only the last exercise should start the rest timer */
+  isLastInSuperset: boolean;
+  trackingType: 'weight_reps' | 'duration' | 'cardio';
+};
+
+export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, trackingType }: Props) {
+  const { updateSet, toggleWarmup, completeSet, uncompleteSet, deleteSet } = useWorkoutStore();
+  const { start: startTimer } = useTimerStore();
+
+  function cycleRir() {
+    if (set.completed) return;
+    const idx = RIR_CYCLE.indexOf(set.rir);
+    const next = RIR_CYCLE[(idx + 1) % RIR_CYCLE.length];
+    updateSet(sessionExerciseId, set.localId, { rir: next });
+  }
+
+  async function handleComplete() {
+    if (set.completed) {
+      await uncompleteSet(sessionExerciseId, set.localId);
+    } else {
+      const id = await completeSet(sessionExerciseId, set.localId);
+      if (id && !set.isWarmup && isLastInSuperset) {
+        startTimer(120, sessionExerciseId);
+        if (typeof Notification !== "undefined" && Notification.permission === "default") {
+          Notification.requestPermission();
+        }
+      }
+    }
+  }
+
+  async function handleDelete() {
+    await deleteSet(sessionExerciseId, set.localId);
+  }
+
+  const completeDeleteButtons = (
+    <div className="mx-auto flex items-center gap-0.5">
+      {set.completed ? (
+        <button
+          className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-foreground"
+          onClick={handleComplete}
+          title="Tap to undo"
+        >
+          <Check className="h-4 w-4" />
+        </button>
+      ) : (
+        <>
+          <button
+            className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-muted-foreground/30 text-transparent transition-colors hover:border-primary hover:text-primary"
+            onClick={handleComplete}
+            title="Mark set complete"
+          >
+            <Check className="h-4 w-4" />
+          </button>
+          <button
+            className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground/25 transition-colors hover:text-destructive"
+            onClick={handleDelete}
+            title="Delete set"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </>
+      )}
+    </div>
+  );
+
+  const setNumberButton = (
+    <button
+      className={cn(
+        "mx-auto flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-colors",
+        set.isWarmup
+          ? "bg-amber-500/20 text-amber-400"
+          : "bg-muted/50 text-muted-foreground hover:bg-muted"
+      )}
+      onClick={() =>
+        !set.completed && toggleWarmup(sessionExerciseId, set.localId)
+      }
+      title={set.isWarmup ? "Warm-up set (tap to toggle)" : "Working set (tap to toggle warm-up)"}
+    >
+      {set.isWarmup ? "W" : set.setNumber}
+    </button>
+  );
+
+  if (trackingType === 'cardio') {
+    return (
+      <div
+        className={cn(
+          "grid grid-cols-[36px_1fr_1fr_1fr_52px] items-center gap-1 px-3 py-1.5 transition-colors",
+          set.isWarmup && "opacity-60",
+          set.completed && "bg-primary/5"
+        )}
+      >
+        {setNumberButton}
+
+        {/* Duration input (seconds) */}
+        <input
+          type="text"
+          inputMode="numeric"
+          className="w-full rounded-md bg-muted/50 px-2 py-1.5 text-center text-sm font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
+          placeholder={previousSet?.durationSeconds ? formatSetDuration(previousSet.durationSeconds) : "sec"}
+          value={set.durationSeconds != null && set.durationSeconds > 0 ? set.durationSeconds : ""}
+          onChange={(e) => {
+            const v = parseInt(e.target.value);
+            updateSet(sessionExerciseId, set.localId, { durationSeconds: isNaN(v) ? null : v });
+          }}
+          disabled={set.completed}
+        />
+
+        {/* Distance input */}
+        <input
+          type="text"
+          inputMode="decimal"
+          className="w-full rounded-md bg-muted/50 px-2 py-1.5 text-center text-sm font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
+          placeholder={previousSet?.distance ? String(previousSet.distance) : "dist"}
+          value={set.distance != null && set.distance > 0 ? set.distance : ""}
+          onChange={(e) => {
+            const v = parseFloat(e.target.value);
+            updateSet(sessionExerciseId, set.localId, { distance: isNaN(v) ? null : v });
+          }}
+          disabled={set.completed}
+        />
+
+        {/* Incline input */}
+        <input
+          type="text"
+          inputMode="decimal"
+          className="w-full rounded-md bg-muted/50 px-2 py-1.5 text-center text-sm font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
+          placeholder={previousSet?.incline ? `${previousSet.incline}%` : "incl%"}
+          value={set.incline != null && set.incline > 0 ? set.incline : ""}
+          onChange={(e) => {
+            const v = parseFloat(e.target.value);
+            updateSet(sessionExerciseId, set.localId, { incline: isNaN(v) ? null : v });
+          }}
+          disabled={set.completed}
+        />
+
+        {completeDeleteButtons}
+      </div>
+    );
+  }
+
+  if (trackingType === 'duration') {
+    return (
+      <div
+        className={cn(
+          "grid grid-cols-[36px_1fr_52px] items-center gap-1 px-3 py-1.5 transition-colors",
+          set.isWarmup && "opacity-60",
+          set.completed && "bg-primary/5"
+        )}
+      >
+        {setNumberButton}
+
+        {/* Duration input (seconds) */}
+        <input
+          type="text"
+          inputMode="numeric"
+          className="w-full rounded-md bg-muted/50 px-2 py-1.5 text-center text-sm font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
+          placeholder={
+            previousSet?.durationSeconds
+              ? formatSetDuration(previousSet.durationSeconds)
+              : "sec"
+          }
+          value={set.durationSeconds != null && set.durationSeconds > 0 ? set.durationSeconds : ""}
+          onChange={(e) => {
+            const v = parseInt(e.target.value);
+            updateSet(sessionExerciseId, set.localId, { durationSeconds: isNaN(v) ? null : v });
+          }}
+          disabled={set.completed}
+        />
+
+        {completeDeleteButtons}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={cn(
+        "grid grid-cols-[36px_1fr_60px_52px_52px] items-center gap-1 px-3 py-1.5 transition-colors",
+        set.isWarmup && "opacity-60",
+        set.completed && "bg-primary/5"
+      )}
+    >
+      {setNumberButton}
+
+      {/* Weight */}
+      <input
+        type="text"
+        inputMode="decimal"
+        className="w-full rounded-md bg-muted/50 px-2 py-1.5 text-center text-sm font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
+        placeholder={previousSet ? String(previousSet.weight) : "0"}
+        value={set.weight > 0 ? set.weight : ""}
+        onChange={(e) => {
+          const v = parseFloat(e.target.value);
+          updateSet(sessionExerciseId, set.localId, { weight: isNaN(v) ? 0 : v });
+        }}
+        disabled={set.completed}
+      />
+
+      {/* Reps */}
+      <input
+        type="text"
+        inputMode="numeric"
+        className="w-full rounded-md bg-muted/50 px-2 py-1.5 text-center text-sm font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
+        placeholder={previousSet ? String(previousSet.reps) : "0"}
+        value={set.reps > 0 ? set.reps : ""}
+        onChange={(e) => {
+          const v = parseInt(e.target.value);
+          updateSet(sessionExerciseId, set.localId, { reps: isNaN(v) ? 0 : v });
+        }}
+        disabled={set.completed}
+      />
+
+      {/* RIR tap-to-cycle */}
+      <button
+        className="mx-auto flex h-8 w-full items-center justify-center rounded-md bg-muted/50 text-xs font-medium transition-colors hover:bg-muted disabled:cursor-default"
+        onClick={cycleRir}
+        disabled={set.completed}
+        title="Reps In Reserve — tap to cycle"
+      >
+        {set.rir === null ? "—" : String(set.rir)}
+      </button>
+
+      {completeDeleteButtons}
+    </div>
+  );
+}

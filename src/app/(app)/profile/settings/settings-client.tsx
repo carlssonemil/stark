@@ -1,0 +1,278 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useTheme } from "next-themes";
+import { toast } from "sonner";
+import { Bell, BellOff, CheckCircle2, ChevronLeft, Loader, LogOut, Monitor, Moon, Sun } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field, FieldContent, FieldDescription, FieldLabel, FieldTitle } from "@/components/ui/field";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Separator } from "@/components/ui/separator";
+import { FitbodImport } from "./fitbod-import";
+
+const THEMES = [
+  { value: "light", label: "Light", icon: Sun },
+  { value: "dark", label: "Dark", icon: Moon },
+  { value: "system", label: "System", icon: Monitor },
+] as const;
+
+interface Props {
+  preferredUnit: "kg" | "lbs";
+  preferredDistanceUnit: "km" | "mi";
+}
+
+export function SettingsClient({ preferredUnit: initialUnit, preferredDistanceUnit: initialDistanceUnit }: Props) {
+  const router = useRouter();
+  const { theme, setTheme } = useTheme();
+  const [unit, setUnit] = useState<"kg" | "lbs">(initialUnit);
+  const [savingUnit, setSavingUnit] = useState(false);
+  const [distanceUnit, setDistanceUnit] = useState<"km" | "mi">(initialDistanceUnit);
+  const [savingDistanceUnit, setSavingDistanceUnit] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission | "unsupported">("default");
+  const [requestingPermission, setRequestingPermission] = useState(false);
+
+  useEffect(() => {
+    if (typeof Notification !== "undefined") {
+      setNotifPermission(Notification.permission);
+    } else {
+      setNotifPermission("unsupported");
+    }
+  }, []);
+
+  async function handleUnitChange(newUnit: "kg" | "lbs") {
+    if (newUnit === unit) return;
+    setUnit(newUnit);
+    setSavingUnit(true);
+    try {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+      const { error } = await supabase
+        .from("profiles")
+        .update({ preferred_unit: newUnit })
+        .eq("id", user.id);
+      if (error) throw error;
+      toast.success(`Unit changed to ${newUnit}`);
+      router.refresh();
+    } catch {
+      toast.error("Failed to save setting");
+      setUnit(initialUnit);
+    } finally {
+      setSavingUnit(false);
+    }
+  }
+
+  async function handleDistanceUnitChange(newUnit: "km" | "mi") {
+    if (newUnit === distanceUnit) return;
+    setDistanceUnit(newUnit);
+    setSavingDistanceUnit(true);
+    try {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+      const { error } = await supabase
+        .from("profiles")
+        .update({ preferred_distance_unit: newUnit })
+        .eq("id", user.id);
+      if (error) throw error;
+      toast.success(`Distance unit changed to ${newUnit}`);
+      router.refresh();
+    } catch {
+      toast.error("Failed to save setting");
+      setDistanceUnit(distanceUnit);
+    } finally {
+      setSavingDistanceUnit(false);
+    }
+  }
+
+  async function handleRequestNotifications() {
+    if (typeof Notification === "undefined") return;
+    setRequestingPermission(true);
+    try {
+      const result = await Notification.requestPermission();
+      setNotifPermission(result);
+      if (result === "granted") toast.success("Notifications enabled!");
+      else if (result === "denied") toast.error("Notifications blocked. Enable them in Settings → Stark.");
+    } finally {
+      setRequestingPermission(false);
+    }
+  }
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    router.push("/auth/login");
+    router.refresh();
+  }
+
+  return (
+    <div className="space-y-6 p-4 pt-6">
+      <header className="flex items-center gap-3">
+        <button
+          onClick={() => router.back()}
+          className="rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground"
+          aria-label="Back"
+        >
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+        <h1 className="text-2xl font-bold">Settings</h1>
+      </header>
+
+      {/* Weight unit */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base font-semibold">Weight Unit</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <RadioGroup
+            value={unit}
+            onValueChange={(v) => handleUnitChange(v as "kg" | "lbs")}
+            disabled={savingUnit}
+          >
+            {([
+              { value: "kg", label: "Kilogram", abbr: "(kg)" },
+              { value: "lbs", label: "Pounds", abbr: "(lbs)" },
+            ] as const).map(({ value, label, abbr }) => (
+              <FieldLabel key={value} htmlFor={`weight-${value}`}>
+                <Field orientation="horizontal">
+                  <FieldContent>
+                    <FieldTitle>
+                      {label}{" "}
+                      <span className="font-normal text-muted-foreground">{abbr}</span>
+                    </FieldTitle>
+                  </FieldContent>
+                  <RadioGroupItem value={value} id={`weight-${value}`} />
+                </Field>
+              </FieldLabel>
+            ))}
+          </RadioGroup>
+        </CardContent>
+      </Card>
+
+      {/* Distance unit */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base font-semibold">Distance Unit</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <RadioGroup
+            value={distanceUnit}
+            onValueChange={(v) => handleDistanceUnitChange(v as "km" | "mi")}
+            disabled={savingDistanceUnit}
+          >
+            {([
+              { value: "km", label: "Kilometers", abbr: "(km)" },
+              { value: "mi", label: "Miles", abbr: "(mi)" },
+            ] as const).map(({ value, label, abbr }) => (
+              <FieldLabel key={value} htmlFor={`distance-${value}`}>
+                <Field orientation="horizontal">
+                  <FieldContent>
+                    <FieldTitle>
+                      {label}{" "}
+                      <span className="font-normal text-muted-foreground">{abbr}</span>
+                    </FieldTitle>
+                  </FieldContent>
+                  <RadioGroupItem value={value} id={`distance-${value}`} />
+                </Field>
+              </FieldLabel>
+            ))}
+          </RadioGroup>
+        </CardContent>
+      </Card>
+
+      {/* Appearance */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base font-semibold">Appearance</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <RadioGroup value={theme} onValueChange={setTheme}>
+            {THEMES.map(({ value, label, icon: Icon }) => (
+              <FieldLabel key={value} htmlFor={`theme-${value}`}>
+                <Field orientation="horizontal">
+                  <FieldContent>
+                    <FieldTitle>
+                      <Icon className="h-4 w-4" />
+                      {label}
+                    </FieldTitle>
+                  </FieldContent>
+                  <RadioGroupItem value={value} id={`theme-${value}`} />
+                </Field>
+              </FieldLabel>
+            ))}
+          </RadioGroup>
+        </CardContent>
+      </Card>
+
+      {/* Notifications */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base font-semibold">Notifications</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted">
+                {notifPermission === "granted" ? (
+                  <CheckCircle2 className="h-4 w-4 text-green-500" />
+                ) : notifPermission === "denied" ? (
+                  <BellOff className="h-4 w-4 text-muted-foreground" />
+                ) : (
+                  <Bell className="h-4 w-4 text-muted-foreground" />
+                )}
+              </span>
+              <div>
+                <p className="text-sm font-medium">Rest timer alerts</p>
+                <p className="text-xs text-muted-foreground">
+                  {notifPermission === "granted"
+                    ? "Enabled"
+                    : notifPermission === "denied"
+                    ? "Blocked — enable in system Settings"
+                    : notifPermission === "unsupported"
+                    ? "Add app to Home Screen to enable"
+                    : "Not yet enabled"}
+                </p>
+              </div>
+            </div>
+            {notifPermission !== "granted" && notifPermission !== "denied" && notifPermission !== "unsupported" && (
+              <Button
+                size="sm"
+                onClick={handleRequestNotifications}
+                disabled={requestingPermission}
+              >
+                {requestingPermission ? <Loader className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+                Enable
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Import data */}
+      <FitbodImport />
+
+      {/* Sign out */}
+      <div>
+        <Separator className="mb-4" />
+        <Button
+          variant="destructive"
+          className="w-full"
+          onClick={handleSignOut}
+          disabled={signingOut}
+        >
+          <LogOut className="mr-2 h-4 w-4" />
+          {signingOut ? "Signing out…" : "Sign out"}
+        </Button>
+      </div>
+    </div>
+  );
+}
