@@ -11,6 +11,7 @@ export const metadata: Metadata = {
   title: "Stark",
   description: "Track your workouts, monitor your progress.",
   manifest: "/manifest.webmanifest",
+  icons: { apple: "/icons/icon-192.png" },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
