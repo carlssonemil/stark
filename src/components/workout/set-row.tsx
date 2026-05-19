@@ -33,7 +33,7 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
       await uncompleteSet(sessionExerciseId, set.localId);
     } else {
       const id = await completeSet(sessionExerciseId, set.localId);
-      if (id && !set.isWarmup && isLastInSuperset) {
+      if (id && isLastInSuperset) {
         startTimer(120, sessionExerciseId);
         if (typeof Notification !== "undefined" && Notification.permission === "default") {
           Notification.requestPermission();
