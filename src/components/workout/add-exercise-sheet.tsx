@@ -226,7 +226,7 @@ export function AddExerciseSheet({
   }
 
   const content = (
-    <SheetContent side="bottom" showCloseButton={false} className="flex h-[80dvh] flex-col overflow-hidden rounded-t-2xl">
+    <SheetContent side="bottom" showCloseButton={false} className="flex h-[92dvh] flex-col overflow-hidden rounded-t-2xl">
       <SheetHeader className="mb-3 shrink-0">
         <div className="flex items-center justify-between">
           <SheetTitle>
