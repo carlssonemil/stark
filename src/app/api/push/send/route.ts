@@ -18,67 +18,84 @@ export async function POST(req: NextRequest) {
   const body = await req.text();
   const signature = req.headers.get("upstash-signature") ?? "";
 
-  const isValid = await receiver.verify({ signature, body }).catch(() => false);
-  if (!isValid) return new NextResponse("Unauthorized", { status: 401 });
-
-  const { userId, notificationId } = JSON.parse(body) as {
-    userId: string;
-    notificationId: string;
-  };
-
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-  );
-
-  const { data: schedule } = await supabase
-    .from("push_notification_schedule")
-    .select("cancelled")
-    .eq("user_id", userId)
-    .eq("notification_id", notificationId)
-    .single();
-
-  if (!schedule || schedule.cancelled) {
-    return NextResponse.json({ ok: true, skipped: true });
+  let isValid = false;
+  try {
+    isValid = await receiver.verify({ signature, body });
+  } catch (err) {
+    console.error("[push/send] signature verification failed:", err);
+    return new NextResponse("Unauthorized", { status: 401 });
+  }
+  if (!isValid) {
+    console.error("[push/send] signature invalid (returned false)");
+    return new NextResponse("Unauthorized", { status: 401 });
   }
 
-  const { data: subscriptions } = await supabase
-    .from("push_subscriptions")
-    .select("endpoint, p256dh, auth")
-    .eq("user_id", userId);
-
-  if (!subscriptions?.length) {
-    return NextResponse.json({ ok: true, noSubscriptions: true });
+  let userId: string, notificationId: string;
+  try {
+    ({ userId, notificationId } = JSON.parse(body));
+  } catch {
+    return NextResponse.json({ error: "Invalid body" }, { status: 400 });
   }
 
-  const payload = JSON.stringify({
-    title: "Rest complete!",
-    body: "Time to hit the next set 💪",
-  });
+  try {
+    const supabase = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
+    );
 
-  await Promise.allSettled(
-    subscriptions.map((sub) =>
-      webpush
-        .sendNotification(
-          { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-          payload
-        )
-        .catch(async (err: { statusCode?: number }) => {
-          if (err.statusCode === 410) {
-            await supabase
-              .from("push_subscriptions")
-              .delete()
-              .eq("endpoint", sub.endpoint);
-          }
-        })
-    )
-  );
+    const { data: schedule } = await supabase
+      .from("push_notification_schedule")
+      .select("cancelled")
+      .eq("user_id", userId)
+      .eq("notification_id", notificationId)
+      .single();
 
-  await supabase
-    .from("push_notification_schedule")
-    .delete()
-    .eq("user_id", userId)
-    .eq("notification_id", notificationId);
+    if (!schedule || schedule.cancelled) {
+      return NextResponse.json({ ok: true, skipped: true });
+    }
 
-  return NextResponse.json({ ok: true });
+    const { data: subscriptions } = await supabase
+      .from("push_subscriptions")
+      .select("endpoint, p256dh, auth")
+      .eq("user_id", userId);
+
+    if (!subscriptions?.length) {
+      return NextResponse.json({ ok: true, noSubscriptions: true });
+    }
+
+    const payload = JSON.stringify({
+      title: "Rest complete!",
+      body: "Time to hit the next set 💪",
+    });
+
+    await Promise.allSettled(
+      subscriptions.map((sub) =>
+        webpush
+          .sendNotification(
+            { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+            payload
+          )
+          .catch(async (err: { statusCode?: number }) => {
+            console.error("[push/send] webpush error:", err);
+            if (err.statusCode === 410) {
+              await supabase
+                .from("push_subscriptions")
+                .delete()
+                .eq("endpoint", sub.endpoint);
+            }
+          })
+      )
+    );
+
+    await supabase
+      .from("push_notification_schedule")
+      .delete()
+      .eq("user_id", userId)
+      .eq("notification_id", notificationId);
+
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("[push/send] handler error:", err);
+    return NextResponse.json({ error: "Internal error" }, { status: 500 });
+  }
 }
