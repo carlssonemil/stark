@@ -22,7 +22,6 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
   const { start: startTimer } = useTimerStore();
 
   function cycleRir() {
-    if (set.completed) return;
     const idx = RIR_CYCLE.indexOf(set.rir);
     const next = RIR_CYCLE[(idx + 1) % RIR_CYCLE.length];
     updateSet(sessionExerciseId, set.localId, { rir: next });
@@ -228,7 +227,6 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
       <button
         className="mx-auto flex h-8 w-full items-center justify-center rounded-md bg-muted/50 text-xs font-medium transition-colors hover:bg-muted disabled:cursor-default"
         onClick={cycleRir}
-        disabled={set.completed}
         title="Reps In Reserve — tap to cycle"
       >
         {set.rir === null ? "—" : String(set.rir)}
