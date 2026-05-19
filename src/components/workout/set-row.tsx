@@ -1,10 +1,54 @@
 "use client";
 
 import { Check, X } from "lucide-react";
+import { useRef, useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { useWorkoutStore, type WorkoutSet } from "@/stores/workout-store";
 import { useTimerStore } from "@/stores/timer-store";
 import { formatSetDuration } from "./exercise-card";
+
+function DecimalInput({ value, onCommit, placeholder, disabled, className }: {
+  value: number;
+  onCommit: (v: number) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  className?: string;
+}) {
+  const [raw, setRaw] = useState(value > 0 ? String(value) : "");
+  const focused = useRef(false);
+
+  useEffect(() => {
+    if (!focused.current) setRaw(value > 0 ? String(value) : "");
+  }, [value]);
+
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      className={className}
+      placeholder={placeholder}
+      value={raw}
+      disabled={disabled}
+      onFocus={() => { focused.current = true; }}
+      onBlur={() => {
+        focused.current = false;
+        const v = parseFloat(raw);
+        const num = isNaN(v) ? 0 : v;
+        onCommit(num);
+        setRaw(num > 0 ? String(num) : "");
+      }}
+      onChange={(e) => {
+        const next = e.target.value;
+        setRaw(next);
+        if (!next.endsWith(".")) {
+          const v = parseFloat(next);
+          if (!isNaN(v)) onCommit(v);
+          else if (next === "" || next === "-") onCommit(0);
+        }
+      }}
+    />
+  );
+}
 
 const RIR_CYCLE: Array<number | null> = [null, 0, 1, 2, 3, 4, 5];
 
@@ -119,30 +163,20 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
         />
 
         {/* Distance input */}
-        <input
-          type="text"
-          inputMode="decimal"
+        <DecimalInput
           className="w-full rounded-md bg-muted/50 px-2 py-1.5 text-center text-sm font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
           placeholder={previousSet?.distance ? String(previousSet.distance) : "dist"}
-          value={set.distance != null && set.distance > 0 ? set.distance : ""}
-          onChange={(e) => {
-            const v = parseFloat(e.target.value);
-            updateSet(sessionExerciseId, set.localId, { distance: isNaN(v) ? null : v });
-          }}
+          value={set.distance ?? 0}
+          onCommit={(v) => updateSet(sessionExerciseId, set.localId, { distance: v === 0 ? null : v })}
           disabled={set.completed}
         />
 
         {/* Incline input */}
-        <input
-          type="text"
-          inputMode="decimal"
+        <DecimalInput
           className="w-full rounded-md bg-muted/50 px-2 py-1.5 text-center text-sm font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
           placeholder={previousSet?.incline ? `${previousSet.incline}%` : "incl%"}
-          value={set.incline != null && set.incline > 0 ? set.incline : ""}
-          onChange={(e) => {
-            const v = parseFloat(e.target.value);
-            updateSet(sessionExerciseId, set.localId, { incline: isNaN(v) ? null : v });
-          }}
+          value={set.incline ?? 0}
+          onCommit={(v) => updateSet(sessionExerciseId, set.localId, { incline: v === 0 ? null : v })}
           disabled={set.completed}
         />
 
@@ -196,16 +230,11 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
       {setNumberButton}
 
       {/* Weight */}
-      <input
-        type="text"
-        inputMode="decimal"
+      <DecimalInput
         className="w-full rounded-md bg-muted/50 px-2 py-1.5 text-center text-sm font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
         placeholder={previousSet ? String(previousSet.weight) : "0"}
-        value={set.weight > 0 ? set.weight : ""}
-        onChange={(e) => {
-          const v = parseFloat(e.target.value);
-          updateSet(sessionExerciseId, set.localId, { weight: isNaN(v) ? 0 : v });
-        }}
+        value={set.weight}
+        onCommit={(v) => updateSet(sessionExerciseId, set.localId, { weight: v })}
         disabled={set.completed}
       />
 
