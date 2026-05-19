@@ -32,8 +32,8 @@ export async function updateSession(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
 
-  // Public routes: only /auth/* is accessible without a session
-  const isPublicRoute = pathname.startsWith("/auth");
+  // Public routes: /auth/* and /api/* (API routes use their own auth)
+  const isPublicRoute = pathname.startsWith("/auth") || pathname.startsWith("/api/");
 
   // Redirect unauthenticated users to login
   if (!user && !isPublicRoute) {
