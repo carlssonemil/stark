@@ -72,6 +72,7 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
   const { syncFromSession, createFromSession } = useTemplateStore();
   const { weightUnit } = useUserPreferences();
 
+  const [sessionLoading, setSessionLoading] = useState(storedId !== sessionId);
   const [elapsed, setElapsed] = useState(0);
   const [ending, setEnding] = useState(false);
   const [endDialogOpen, setEndDialogOpen] = useState(false);
@@ -89,7 +90,7 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
   // Load session if not already in store
   useEffect(() => {
     if (storedId !== sessionId) {
-      loadSession(sessionId);
+      loadSession(sessionId).then(() => setSessionLoading(false));
     }
   }, [sessionId, storedId, loadSession]);
 
@@ -298,7 +299,12 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
 
       {/* Exercise list */}
       <div className="flex-1 overflow-y-auto p-4">
-        <div className="space-y-3">
+        {sessionLoading ? (
+          <div className="flex h-full items-center justify-center">
+            <Loader className="h-6 w-6 animate-spin text-muted-foreground" />
+          </div>
+        ) : (
+          <div className="space-y-3">
           {exercises.length === 0 && (
             <Empty className="border-0 py-16">
               <EmptyHeader>
@@ -373,7 +379,8 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
           </DndContext>
 
           <div className="h-2" />
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Bottom controls */}
