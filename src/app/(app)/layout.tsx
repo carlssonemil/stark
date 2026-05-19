@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { BottomNav } from "@/components/bottom-nav";
 import { SideNav } from "@/components/side-nav";
 import { UserPreferencesProvider } from "@/contexts/user-preferences-context";
+import { PushSubscriptionSync } from "@/components/push-subscription-sync";
 import type { DistanceUnit, WeightUnit } from "@/lib/utils";
 
 export default async function AppLayout({
@@ -32,6 +33,7 @@ export default async function AppLayout({
 
   return (
     <UserPreferencesProvider distanceUnit={distanceUnit} weightUnit={weightUnit}>
+      <PushSubscriptionSync />
       <div className="flex h-dvh overflow-hidden">
         <SideNav className="hidden lg:flex" />
         <div className="flex flex-1 flex-col overflow-hidden">

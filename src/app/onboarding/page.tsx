@@ -9,6 +9,7 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { Bell, BellOff, CheckCircle2, Loader, Monitor, Moon, Share, Sun } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { subscribeToPush } from "@/lib/push-subscription";
 import { Button } from "@/components/ui/button";
 import { Field, FieldContent, FieldLabel, FieldTitle } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -119,7 +120,10 @@ export default function OnboardingPage() {
     try {
       const result = await Notification.requestPermission();
       setNotifPermission(result);
-      if (result === "granted") toast.success("Notifications enabled!");
+      if (result === "granted") {
+        await subscribeToPush();
+        toast.success("Notifications enabled!");
+      }
     } finally {
       setRequestingPermission(false);
     }

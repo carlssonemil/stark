@@ -1,0 +1,84 @@
+import { NextRequest, NextResponse } from "next/server";
+import { Receiver } from "@upstash/qstash";
+import { createClient } from "@supabase/supabase-js";
+import webpush from "web-push";
+
+webpush.setVapidDetails(
+  process.env.VAPID_SUBJECT!,
+  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
+  process.env.VAPID_PRIVATE_KEY!
+);
+
+const receiver = new Receiver({
+  currentSigningKey: process.env.QSTASH_CURRENT_SIGNING_KEY!,
+  nextSigningKey: process.env.QSTASH_NEXT_SIGNING_KEY!,
+});
+
+export async function POST(req: NextRequest) {
+  const body = await req.text();
+  const signature = req.headers.get("upstash-signature") ?? "";
+
+  const isValid = await receiver.verify({ signature, body }).catch(() => false);
+  if (!isValid) return new NextResponse("Unauthorized", { status: 401 });
+
+  const { userId, notificationId } = JSON.parse(body) as {
+    userId: string;
+    notificationId: string;
+  };
+
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
+
+  const { data: schedule } = await supabase
+    .from("push_notification_schedule")
+    .select("cancelled")
+    .eq("user_id", userId)
+    .eq("notification_id", notificationId)
+    .single();
+
+  if (!schedule || schedule.cancelled) {
+    return NextResponse.json({ ok: true, skipped: true });
+  }
+
+  const { data: subscriptions } = await supabase
+    .from("push_subscriptions")
+    .select("endpoint, p256dh, auth")
+    .eq("user_id", userId);
+
+  if (!subscriptions?.length) {
+    return NextResponse.json({ ok: true, noSubscriptions: true });
+  }
+
+  const payload = JSON.stringify({
+    title: "Rest complete!",
+    body: "Time to hit the next set 💪",
+  });
+
+  await Promise.allSettled(
+    subscriptions.map((sub) =>
+      webpush
+        .sendNotification(
+          { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+          payload
+        )
+        .catch(async (err: { statusCode?: number }) => {
+          if (err.statusCode === 410) {
+            await supabase
+              .from("push_subscriptions")
+              .delete()
+              .eq("endpoint", sub.endpoint);
+          }
+        })
+    )
+  );
+
+  await supabase
+    .from("push_notification_schedule")
+    .delete()
+    .eq("user_id", userId)
+    .eq("notification_id", notificationId);
+
+  return NextResponse.json({ ok: true });
+}

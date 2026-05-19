@@ -69,10 +69,11 @@ export function RestTimerSheet() {
               body: payload.body,
               icon: "/icons/icon-192.png",
               badge: "/icons/icon-192.png",
+              tag: "rest-timer",
             })
           );
         } else {
-          new Notification(payload.title, { body: payload.body, icon: "/icons/icon-192.png" });
+          new Notification(payload.title, { body: payload.body, icon: "/icons/icon-192.png", tag: "rest-timer" } as NotificationOptions);
         }
       }
       const t = setTimeout(reset, 600);

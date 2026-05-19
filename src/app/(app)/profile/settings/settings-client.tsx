@@ -6,6 +6,7 @@ import { useTheme } from "next-themes";
 import { toast } from "sonner";
 import { Bell, BellOff, CheckCircle2, ChevronLeft, Loader, LogOut, Monitor, Moon, Sun } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { subscribeToPush } from "@/lib/push-subscription";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldContent, FieldDescription, FieldLabel, FieldTitle } from "@/components/ui/field";
@@ -99,8 +100,12 @@ export function SettingsClient({ preferredUnit: initialUnit, preferredDistanceUn
     try {
       const result = await Notification.requestPermission();
       setNotifPermission(result);
-      if (result === "granted") toast.success("Notifications enabled!");
-      else if (result === "denied") toast.error("Notifications blocked. Enable them in Settings → Stark.");
+      if (result === "granted") {
+        await subscribeToPush();
+        toast.success("Notifications enabled!");
+      } else if (result === "denied") {
+        toast.error("Notifications blocked. Enable them in Settings → Stark.");
+      }
     } finally {
       setRequestingPermission(false);
     }

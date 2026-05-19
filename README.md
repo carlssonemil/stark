@@ -20,3 +20,26 @@ Requires a Supabase project. Copy `.env.local.example` to `.env.local` and fill 
 - **shadcn/ui** — components
 - **Recharts** — progress charts
 - **Vitest** — tests
+
+## Push Notifications
+
+Rest-timer notifications are delivered via server-side Web Push so they fire even when the iOS screen is locked.
+
+### How it works
+
+1. When the user grants notification permission, the browser subscribes to Web Push using a VAPID public key. The subscription (endpoint + keys) is saved to the `push_subscriptions` table in Supabase.
+2. When a rest timer starts, the client calls `POST /api/push/schedule` with the `endsAt` timestamp. This upserts a row into `push_notification_schedule` and enqueues a delayed job via [Upstash QStash](https://upstash.com/docs/qstash).
+3. At `endsAt`, QStash calls `POST /api/push/send`. The endpoint verifies the QStash signature, checks the notification hasn't been cancelled (e.g. user skipped the timer), then sends a Web Push to all of the user's subscribed devices via the `web-push` library.
+4. Expired subscriptions (HTTP 410 from the push service) are cleaned up automatically.
+
+The service-worker-based fallback (`setTimeout` in `sw.js`) still runs in parallel — on Android/foreground this fires; on iOS locked screen the server push fires. Both use `tag: "rest-timer"` so duplicates collapse into one notification.
+
+### Setup
+
+1. Generate VAPID keys (one-time):
+   ```bash
+   npx web-push generate-vapid-keys
+   ```
+2. Create a free account at [console.upstash.com](https://console.upstash.com), create a QStash instance, and copy the token and signing keys.
+3. Add all values to `.env.local` (see `.env.local.example`).
+4. Set `NEXT_PUBLIC_APP_URL` to your deployed URL so QStash knows where to call back.

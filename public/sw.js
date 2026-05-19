@@ -59,6 +59,7 @@ self.addEventListener("push", (event) => {
       body: data.body ?? "",
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
+      tag: "rest-timer",
     }),
   );
 });
@@ -66,4 +67,27 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   event.waitUntil(clients.openWindow("/"));
+});
+
+let notifTimeout = null;
+
+self.addEventListener("message", (event) => {
+  const { type, endsAt, title, body } = event.data ?? {};
+
+  if (type === "SCHEDULE_NOTIFICATION") {
+    clearTimeout(notifTimeout);
+    const delay = Math.max(0, endsAt - Date.now());
+    notifTimeout = setTimeout(() => {
+      self.registration.showNotification(title ?? "Rest complete!", {
+        body: body ?? "Time to hit the next set 💪",
+        icon: "/icons/icon-192.png",
+        badge: "/icons/icon-192.png",
+        tag: "rest-timer",
+      });
+    }, delay);
+  }
+
+  if (type === "CANCEL_NOTIFICATION") {
+    clearTimeout(notifTimeout);
+  }
 });

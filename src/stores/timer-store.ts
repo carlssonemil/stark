@@ -1,6 +1,35 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
+const SW_NOTIF = { title: "Rest complete!", body: "Time to hit the next set 💪" };
+
+function postToSW(message: object) {
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+  navigator.serviceWorker.ready.then((reg) => reg.active?.postMessage(message));
+}
+
+function scheduleSwNotif(endsAt: number) {
+  postToSW({ type: "SCHEDULE_NOTIFICATION", endsAt, ...SW_NOTIF });
+}
+
+function cancelSwNotif() {
+  postToSW({ type: "CANCEL_NOTIFICATION" });
+}
+
+function schedulePushNotif(endsAt: number) {
+  if (typeof window === "undefined") return;
+  fetch("/api/push/schedule", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ endsAt }),
+  }).catch(() => {});
+}
+
+function cancelPushNotif() {
+  if (typeof window === "undefined") return;
+  fetch("/api/push/cancel", { method: "POST" }).catch(() => {});
+}
+
 type TimerState = {
   isRunning: boolean;
   duration: number;
@@ -32,39 +61,52 @@ export const useTimerStore = create<TimerState & TimerActions>()(
     (set, get) => ({
   ...initialState,
 
-  start: (duration, sessionExerciseId) =>
-    set({
-      isRunning: true,
-      duration,
-      remaining: duration,
-      endsAt: Date.now() + duration * 1000,
-      sessionExerciseId: sessionExerciseId ?? null,
-    }),
+  start: (duration, sessionExerciseId) => {
+    const endsAt = Date.now() + duration * 1000;
+    scheduleSwNotif(endsAt);
+    schedulePushNotif(endsAt);
+    set({ isRunning: true, duration, remaining: duration, endsAt, sessionExerciseId: sessionExerciseId ?? null });
+  },
 
-  pause: () =>
-    set((state) => ({
-      isRunning: false,
-      endsAt: null,
-      remaining: state.remaining,
-    })),
+  pause: () => {
+    cancelSwNotif();
+    cancelPushNotif();
+    set((state) => ({ isRunning: false, endsAt: null, remaining: state.remaining }));
+  },
 
-  resume: () =>
-    set((state) => ({
-      isRunning: true,
-      endsAt: Date.now() + state.remaining * 1000,
-    })),
+  resume: () => {
+    set((state) => {
+      const endsAt = Date.now() + state.remaining * 1000;
+      scheduleSwNotif(endsAt);
+      schedulePushNotif(endsAt);
+      return { isRunning: true, endsAt };
+    });
+  },
 
-  skip: () => set({ isRunning: false, remaining: 0, endsAt: null }),
+  skip: () => {
+    cancelSwNotif();
+    cancelPushNotif();
+    set({ isRunning: false, remaining: 0, endsAt: null });
+  },
 
-  reset: () => set(initialState),
+  reset: () => {
+    cancelSwNotif();
+    cancelPushNotif();
+    set(initialState);
+  },
 
   addTime: (seconds) =>
     set((state) => {
       const newRemaining = Math.max(0, state.remaining + seconds);
+      const newEndsAt = state.isRunning ? Date.now() + newRemaining * 1000 : state.endsAt;
+      if (state.isRunning && newEndsAt) {
+        scheduleSwNotif(newEndsAt);
+        schedulePushNotif(newEndsAt);
+      }
       return {
         remaining: newRemaining,
         duration: Math.max(state.duration, newRemaining),
-        endsAt: state.isRunning ? Date.now() + newRemaining * 1000 : state.endsAt,
+        endsAt: newEndsAt,
       };
     }),
 
