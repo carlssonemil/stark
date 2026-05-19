@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Receiver } from "@upstash/qstash";
 import { createClient } from "@supabase/supabase-js";
 import webpush from "web-push";
+import { NOTIF_TITLE, NOTIF_BODY } from "@/lib/rest-timer-notification";
 
 webpush.setVapidDetails(
   process.env.VAPID_SUBJECT!,
@@ -63,10 +64,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, noSubscriptions: true });
     }
 
-    const payload = JSON.stringify({
-      title: "Rest complete!",
-      body: "Time to hit the next set 💪",
-    });
+    const payload = JSON.stringify({ title: NOTIF_TITLE, body: NOTIF_BODY });
 
     await Promise.allSettled(
       subscriptions.map((sub) =>

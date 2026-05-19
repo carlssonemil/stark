@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { useTimerStore } from "@/stores/timer-store";
+import { NOTIF_TITLE, NOTIF_BODY } from "@/lib/rest-timer-notification";
 
 const SIZE = 128;
 const STROKE = 10;
@@ -62,7 +63,7 @@ export function RestTimerSheet() {
   useEffect(() => {
     if (remaining === 0 && duration > 0 && !isRunning) {
       if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-        const payload = { title: "Rest complete!", body: "Time to hit the next set 💪" };
+        const payload = { title: NOTIF_TITLE, body: NOTIF_BODY };
         if ("serviceWorker" in navigator) {
           navigator.serviceWorker.ready.then((reg) =>
             reg.showNotification(payload.title, {

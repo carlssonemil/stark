@@ -1,7 +1,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { NOTIF_TITLE, NOTIF_BODY } from "@/lib/rest-timer-notification";
 
-const SW_NOTIF = { title: "Rest complete!", body: "Time to hit the next set 💪" };
+const SW_NOTIF = { title: NOTIF_TITLE, body: NOTIF_BODY };
 
 function postToSW(message: object) {
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;

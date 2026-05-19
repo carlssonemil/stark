@@ -79,8 +79,8 @@ self.addEventListener("message", (event) => {
     clearTimeout(notifTimeout);
     const delay = Math.max(0, endsAt - Date.now());
     notifTimeout = setTimeout(() => {
-      self.registration.showNotification(title ?? "Rest complete!", {
-        body: body ?? "Time to hit the next set 💪",
+      self.registration.showNotification(title, {
+        body,
         icon: "/icons/icon-192.png",
         badge: "/icons/icon-192.png",
         tag: "rest-timer",
