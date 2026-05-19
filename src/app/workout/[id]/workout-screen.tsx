@@ -74,6 +74,7 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
 
   const [elapsed, setElapsed] = useState(0);
   const [ending, setEnding] = useState(false);
+  const [endDialogOpen, setEndDialogOpen] = useState(false);
   const [canceling, setCanceling] = useState(false);
   const startRef = useRef<Date>(new Date());
 
@@ -247,43 +248,49 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
           </AlertDialog>
 
           {/* End / save */}
-          <AlertDialog>
+          <AlertDialog open={endDialogOpen} onOpenChange={(open) => { if (!ending) setEndDialogOpen(open); }}>
             <AlertDialogTrigger asChild>
-              <Button variant="destructive" size="sm" className="shrink-0">
+              <Button variant="destructive" size="sm" className="shrink-0" onClick={() => setEndDialogOpen(true)}>
                 <Flag className="mr-1.5 h-4 w-4" />
                 End
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>End workout?</AlertDialogTitle>
-              </AlertDialogHeader>
-              <div className="grid grid-cols-3 gap-2 px-1 py-2">
-                <div className="flex flex-col items-center gap-0.5 rounded-lg bg-muted/50 px-2 py-3">
-                  <span className="text-lg font-bold tabular-nums">{formatDuration(elapsed)}</span>
-                  <span className="text-xs text-muted-foreground">Duration</span>
+              {ending ? (
+                <div className="flex flex-col items-center gap-3 py-6">
+                  <Loader className="h-8 w-8 animate-spin text-primary" />
+                  <p className="text-sm text-muted-foreground">Saving workout…</p>
                 </div>
-                <div className="flex flex-col items-center gap-0.5 rounded-lg bg-muted/50 px-2 py-3">
-                  <span className="text-lg font-bold">{exercises.length}</span>
-                  <span className="text-xs text-muted-foreground">Exercise{exercises.length !== 1 ? "s" : ""}</span>
-                </div>
-                <div className="flex flex-col items-center gap-0.5 rounded-lg bg-muted/50 px-2 py-3">
-                  <span className="text-lg font-bold tabular-nums">{totalVolume > 0 ? totalVolume.toLocaleString() : "—"}</span>
-                  <span className="whitespace-nowrap text-xs text-muted-foreground">Volume ({weightUnit})</span>
-                </div>
-              </div>
-              <AlertDialogDescription className="text-center text-xs">
-                {totalSets > 0
-                  ? `${totalSets} working set${totalSets !== 1 ? "s" : ""} logged · session will be saved`
-                  : "No sets logged yet · session will still be saved"}
-              </AlertDialogDescription>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Keep going</AlertDialogCancel>
-                <AlertDialogAction variant="default" onClick={handleEndWorkout} disabled={ending}>
-                  {ending ? <Loader className="mr-2 h-4 w-4 animate-spin" /> : null}
-                  {ending ? "Saving…" : "End workout"}
-                </AlertDialogAction>
-              </AlertDialogFooter>
+              ) : (
+                <>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>End workout?</AlertDialogTitle>
+                  </AlertDialogHeader>
+                  <div className="grid grid-cols-3 gap-2 px-1 py-2">
+                    <div className="flex flex-col items-center gap-0.5 rounded-lg bg-muted/50 px-2 py-3">
+                      <span className="text-lg font-bold tabular-nums">{formatDuration(elapsed)}</span>
+                      <span className="text-xs text-muted-foreground">Duration</span>
+                    </div>
+                    <div className="flex flex-col items-center gap-0.5 rounded-lg bg-muted/50 px-2 py-3">
+                      <span className="text-lg font-bold">{exercises.length}</span>
+                      <span className="text-xs text-muted-foreground">Exercise{exercises.length !== 1 ? "s" : ""}</span>
+                    </div>
+                    <div className="flex flex-col items-center gap-0.5 rounded-lg bg-muted/50 px-2 py-3">
+                      <span className="text-lg font-bold tabular-nums">{totalVolume > 0 ? totalVolume.toLocaleString() : "—"}</span>
+                      <span className="whitespace-nowrap text-xs text-muted-foreground">Volume ({weightUnit})</span>
+                    </div>
+                  </div>
+                  <AlertDialogDescription className="text-center text-xs">
+                    {totalSets > 0
+                      ? `${totalSets} working set${totalSets !== 1 ? "s" : ""} logged · session will be saved`
+                      : "No sets logged yet · session will still be saved"}
+                  </AlertDialogDescription>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Keep going</AlertDialogCancel>
+                    <Button onClick={handleEndWorkout}>End workout</Button>
+                  </AlertDialogFooter>
+                </>
+              )}
             </AlertDialogContent>
           </AlertDialog>
         </div>
