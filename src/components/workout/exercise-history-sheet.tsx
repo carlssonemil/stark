@@ -94,6 +94,7 @@ export function ExerciseHistorySheet({
           .select("weight, reps, rir, duration_seconds, distance, incline")
           .eq("session_exercise_id", sessionExerciseId)
           .eq("is_warmup", false)
+          .not("completed_at", "is", null)
           .order("set_number");
         return {
           date: ws.started_at as string,

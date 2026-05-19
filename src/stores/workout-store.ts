@@ -112,6 +112,7 @@ async function fetchPreviousSets(
     .select("weight, reps, rir, duration_seconds, distance, incline")
     .eq("session_exercise_id", (ses as any[])[0].id)
     .eq("is_warmup", false)
+    .not("completed_at", "is", null)
     .order("set_number");
 
   return sets?.length
@@ -134,6 +135,22 @@ function reorderAndRenumber(sets: WorkoutSet[]): WorkoutSet[] {
     ...warmups,
     ...working.map((s, i) => ({ ...s, setNumber: i + 1 })),
   ];
+}
+
+const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+function scheduleSave(localId: string, delay: number, fn: () => void): void {
+  const existing = saveTimers.get(localId);
+  if (existing) clearTimeout(existing);
+  saveTimers.set(localId, setTimeout(() => {
+    saveTimers.delete(localId);
+    fn();
+  }, delay));
+}
+
+function cancelSave(localId: string): void {
+  const t = saveTimers.get(localId);
+  if (t) { clearTimeout(t); saveTimers.delete(localId); }
 }
 
 export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get) => ({
@@ -252,37 +269,44 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     const { data } = await supabase
       .from("session_exercises")
       .select(
-        "id, exercise_id, order, superset_group, exercises(id, name, muscle_group, equipment, tracking_type), sets(id, set_number, weight, reps, rir, is_warmup, duration_seconds, distance, incline)"
+        "id, exercise_id, order, superset_group, exercises(id, name, muscle_group, equipment, tracking_type), sets(id, set_number, weight, reps, rir, is_warmup, duration_seconds, distance, incline, completed_at)"
       )
       .eq("session_id", sessionId)
       .order("order");
 
     if (!data) return;
 
-    const exercises: WorkoutExercise[] = (data as any[]).map((se) => ({
-      sessionExerciseId: se.id,
-      exerciseId: se.exercise_id,
-      name: se.exercises?.name ?? "",
-      muscleGroup: se.exercises?.muscle_group ?? "",
-      equipment: se.exercises?.equipment ?? "",
-      trackingType: (se.exercises?.tracking_type ?? 'weight_reps') as 'weight_reps' | 'duration' | 'cardio',
-      order: se.order,
-      supersetGroup: se.superset_group,
-      sets: (se.sets ?? []).map((s: any) => ({
-        localId: s.id,
-        supabaseId: s.id,
-        setNumber: s.set_number,
-        weight: s.weight,
-        reps: s.reps,
-        rir: s.rir,
-        isWarmup: s.is_warmup,
-        completed: true,
-        durationSeconds: s.duration_seconds ?? null,
-        distance: s.distance ?? null,
-        incline: s.incline ?? null,
-      })),
-      previousSets: null,
-    }));
+    const exercises: WorkoutExercise[] = (data as any[]).map((se) => {
+      const rawSets = (se.sets ?? []).slice().sort((a: { is_warmup: boolean; set_number: number }, b: { is_warmup: boolean; set_number: number }) => {
+        if (a.is_warmup !== b.is_warmup) return a.is_warmup ? -1 : 1;
+        return a.set_number - b.set_number;
+      });
+
+      return {
+        sessionExerciseId: se.id,
+        exerciseId: se.exercise_id,
+        name: se.exercises?.name ?? "",
+        muscleGroup: se.exercises?.muscle_group ?? "",
+        equipment: se.exercises?.equipment ?? "",
+        trackingType: (se.exercises?.tracking_type ?? 'weight_reps') as 'weight_reps' | 'duration' | 'cardio',
+        order: se.order,
+        supersetGroup: se.superset_group,
+        sets: rawSets.map((s: any) => ({
+          localId: s.id,
+          supabaseId: s.id,
+          setNumber: s.set_number,
+          weight: s.weight,
+          reps: s.reps,
+          rir: s.rir,
+          isWarmup: s.is_warmup,
+          completed: s.completed_at !== null,
+          durationSeconds: s.duration_seconds ?? null,
+          distance: s.distance ?? null,
+          incline: s.incline ?? null,
+        })),
+        previousSets: null,
+      };
+    });
 
     set({
       sessionId,
@@ -495,6 +519,61 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
         };
       }),
     }));
+
+    scheduleSave(localId, 300, async () => {
+      const { exercises } = get();
+      const exercise = exercises.find((e) => e.sessionExerciseId === sessionExerciseId);
+      const s = exercise?.sets.find((s) => s.localId === localId);
+      if (!s || s.completed) return;
+
+      const supabase = createClient();
+
+      if (s.supabaseId) {
+        await supabase
+          .from("sets")
+          .update({
+            weight: s.weight,
+            reps: s.reps,
+            rir: s.rir,
+            is_warmup: s.isWarmup,
+            duration_seconds: s.durationSeconds ?? null,
+            distance: s.distance ?? null,
+            incline: s.incline ?? null,
+          })
+          .eq("id", s.supabaseId);
+      } else {
+        const { data, error } = await supabase
+          .from("sets")
+          .insert({
+            session_exercise_id: sessionExerciseId,
+            set_number: s.setNumber,
+            weight: s.weight,
+            reps: s.reps,
+            rir: s.rir,
+            is_warmup: s.isWarmup,
+            duration_seconds: s.durationSeconds ?? null,
+            distance: s.distance ?? null,
+            incline: s.incline ?? null,
+            completed_at: null,
+          })
+          .select("id")
+          .single();
+
+        if (!error && data) {
+          set((state) => ({
+            exercises: state.exercises.map((e) => {
+              if (e.sessionExerciseId !== sessionExerciseId) return e;
+              return {
+                ...e,
+                sets: e.sets.map((s) =>
+                  s.localId === localId ? { ...s, supabaseId: (data as { id: string }).id } : s
+                ),
+              };
+            }),
+          }));
+        }
+      }
+    });
   },
 
   completeSet: async (sessionExerciseId, localId) => {
@@ -502,6 +581,9 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     const exercise = exercises.find((e) => e.sessionExerciseId === sessionExerciseId);
     const s = exercise?.sets.find((s) => s.localId === localId);
     if (!s) return null;
+
+    // Cancel any pending debounced save — this write is authoritative
+    cancelSave(localId);
 
     // Optimistic update — mark completed immediately
     set((state) => ({
@@ -517,6 +599,43 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     }));
 
     const supabase = createClient();
+    const now = new Date().toISOString();
+
+    if (s.supabaseId) {
+      // Row already exists (saved as incomplete) — UPDATE to mark completed
+      const { error } = await supabase
+        .from("sets")
+        .update({
+          completed_at: now,
+          weight: s.weight,
+          reps: s.reps,
+          rir: s.rir,
+          is_warmup: s.isWarmup,
+          duration_seconds: s.durationSeconds ?? null,
+          distance: s.distance ?? null,
+          incline: s.incline ?? null,
+        })
+        .eq("id", s.supabaseId);
+
+      if (error) {
+        set((state) => ({
+          exercises: state.exercises.map((e) => {
+            if (e.sessionExerciseId !== sessionExerciseId) return e;
+            return {
+              ...e,
+              sets: e.sets.map((s) =>
+                s.localId === localId ? { ...s, completed: false } : s
+              ),
+            };
+          }),
+        }));
+        return null;
+      }
+
+      return s.supabaseId;
+    }
+
+    // No existing DB row — INSERT as completed
     const { data, error } = await supabase
       .from("sets")
       .insert({
@@ -529,12 +648,12 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
         duration_seconds: s.durationSeconds ?? null,
         distance: s.distance ?? null,
         incline: s.incline ?? null,
+        completed_at: now,
       })
       .select("id")
       .single();
 
     if (error || !data) {
-      // Roll back
       set((state) => ({
         exercises: state.exercises.map((e) => {
           if (e.sessionExerciseId !== sessionExerciseId) return e;
@@ -549,7 +668,6 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
       return null;
     }
 
-    // Persist the supabase id
     set((state) => ({
       exercises: state.exercises.map((e) => {
         if (e.sessionExerciseId !== sessionExerciseId) return e;
@@ -571,33 +689,33 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     const s = exercise?.sets.find((s) => s.localId === localId);
     if (!s?.supabaseId) return;
 
-    const prevSupabaseId = s.supabaseId;
-
-    // Optimistic update
+    // Optimistic update — keep supabaseId, the row stays in DB as incomplete
     set((state) => ({
       exercises: state.exercises.map((e) => {
         if (e.sessionExerciseId !== sessionExerciseId) return e;
         return {
           ...e,
           sets: e.sets.map((s) =>
-            s.localId === localId ? { ...s, supabaseId: null, completed: false } : s
+            s.localId === localId ? { ...s, completed: false } : s
           ),
         };
       }),
     }));
 
     const supabase = createClient();
-    const { error } = await supabase.from("sets").delete().eq("id", prevSupabaseId);
+    const { error } = await supabase
+      .from("sets")
+      .update({ completed_at: null })
+      .eq("id", s.supabaseId);
 
     if (error) {
-      // Roll back
       set((state) => ({
         exercises: state.exercises.map((e) => {
           if (e.sessionExerciseId !== sessionExerciseId) return e;
           return {
             ...e,
             sets: e.sets.map((s) =>
-              s.localId === localId ? { ...s, supabaseId: prevSupabaseId, completed: true } : s
+              s.localId === localId ? { ...s, completed: true } : s
             ),
           };
         }),
@@ -606,6 +724,8 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
   },
 
   deleteSet: async (sessionExerciseId, localId) => {
+    cancelSave(localId);
+
     const { exercises } = get();
     const exercise = exercises.find((e) => e.sessionExerciseId === sessionExerciseId);
     const s = exercise?.sets.find((s) => s.localId === localId);

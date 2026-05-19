@@ -41,6 +41,7 @@ type SetInfo = {
   duration_seconds: number | null;
   distance: number | null;
   incline: number | null;
+  completed_at: string | null;
 };
 
 type ExerciseInfo = {
@@ -142,7 +143,7 @@ async function fetchSessionData(sessionId: string): Promise<SessionData | null> 
       supabase
         .from("session_exercises")
         .select(
-          "id, order, exercises(id, name, muscle_group, tracking_type), sets(id, weight, reps, rir, is_warmup, set_number, duration_seconds, distance, incline)"
+          "id, order, exercises(id, name, muscle_group, tracking_type), sets(id, weight, reps, rir, is_warmup, set_number, duration_seconds, distance, incline, completed_at)"
         )
         .eq("session_id", sessionId)
         .order("order"),
@@ -162,9 +163,9 @@ async function fetchSessionData(sessionId: string): Promise<SessionData | null> 
       id: se.id,
       order: se.order,
       exercise: se.exercises as { id: string; name: string; muscle_group: string; tracking_type: string },
-      sets: ((se.sets ?? []) as SetInfo[]).sort(
-        (a, b) => a.set_number - b.set_number
-      ),
+      sets: ((se.sets ?? []) as SetInfo[])
+        .filter((s) => s.completed_at !== null)
+        .sort((a, b) => a.set_number - b.set_number),
     })
   );
 
