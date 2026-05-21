@@ -75,12 +75,17 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
     if (set.completed) {
       await uncompleteSet(sessionExerciseId, set.localId);
     } else {
-      const id = await completeSet(sessionExerciseId, set.localId);
-      if (id && isLastInSuperset) {
+      if (isLastInSuperset) {
         startTimer(120, sessionExerciseId);
         if (typeof Notification !== "undefined" && Notification.permission === "default") {
           Notification.requestPermission();
         }
+      }
+      const id = await completeSet(sessionExerciseId, set.localId);
+      if (!id && isLastInSuperset) {
+        // DB write failed — roll back the timer
+        const { skip } = useTimerStore.getState();
+        skip();
       }
     }
   }
