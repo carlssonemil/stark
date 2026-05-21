@@ -28,6 +28,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useWorkoutStore, type WorkoutExercise } from "@/stores/workout-store";
+import { useUserPreferences } from "@/contexts/user-preferences-context";
 import { SetRow } from "./set-row";
 import { ExerciseHistorySheet } from "./exercise-history-sheet";
 import { AddExerciseSheet } from "./add-exercise-sheet";
@@ -64,6 +65,7 @@ type Props = {
 
 export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props) {
   const { addSet, addWarmupSet, removeExercise, swapExercise, groupAsSuperset, ungroupSuperset } = useWorkoutStore();
+  const { weightUnit } = useUserPreferences();
   const [showHistory, setShowHistory] = useState(false);
   const [showSwap, setShowSwap] = useState(false);
   const [showGroupPicker, setShowGroupPicker] = useState(false);
@@ -178,7 +180,7 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
               </>
             ) : (
               <>
-                <span className="text-center">Weight</span>
+                <span className="text-center">Weight ({weightUnit})</span>
                 <span className="text-center">Reps</span>
                 <span className="text-center">RIR</span>
               </>
