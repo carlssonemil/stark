@@ -89,7 +89,7 @@ export function RestTimerSheet() {
     return (
       <button
         onClick={() => setExpanded(true)}
-        className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 flex items-center gap-2.5 rounded-full border border-border/60 bg-background/95 px-4 py-2 shadow-lg backdrop-blur-sm transition-colors hover:bg-muted active:scale-95"
+        className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 flex items-center gap-2.5 rounded-full border border-border/60 bg-background/95 px-4 py-2 shadow-lg backdrop-blur-sm transition-colors hover:bg-muted active:scale-95"
       >
         <svg
           width={MINI}
