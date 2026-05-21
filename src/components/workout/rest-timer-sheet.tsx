@@ -23,7 +23,7 @@ function formatTime(s: number): string {
 }
 
 export function RestTimerSheet() {
-  const { isRunning, remaining, duration, addTime, skip, sync, reset } = useTimerStore();
+  const { isRunning, remaining, duration, endsAt, addTime, skip, sync, reset } = useTimerStore();
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [expanded, setExpanded] = useState(false);
 
@@ -59,9 +59,9 @@ export function RestTimerSheet() {
     return () => document.removeEventListener("visibilitychange", handleVisibility);
   }, [sync]);
 
-  // Notify + auto-dismiss when countdown reaches zero
+  // Notify + auto-dismiss when countdown reaches zero naturally (not when skipped)
   useEffect(() => {
-    if (remaining === 0 && duration > 0 && !isRunning) {
+    if (remaining === 0 && duration > 0 && !isRunning && endsAt !== null) {
       if (typeof Notification !== "undefined" && Notification.permission === "granted") {
         const payload = { title: NOTIF_TITLE, body: NOTIF_BODY };
         if ("serviceWorker" in navigator) {
@@ -80,7 +80,7 @@ export function RestTimerSheet() {
       const t = setTimeout(reset, 600);
       return () => clearTimeout(t);
     }
-  }, [remaining, duration, isRunning, reset]);
+  }, [remaining, duration, isRunning, endsAt, reset]);
 
   if (!isActive) return null;
 
