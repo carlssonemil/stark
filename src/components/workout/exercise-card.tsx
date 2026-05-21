@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, History, Link2, Link2Off, MoreHorizontal, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { GripVertical, History, Link2, Link2Off, MoreHorizontal, Plus, RefreshCw, Timer, Trash2 } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,6 +27,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { DialogFooter } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { useWorkoutStore, type WorkoutExercise } from "@/stores/workout-store";
 import { useUserPreferences } from "@/contexts/user-preferences-context";
 import { SetRow } from "./set-row";
@@ -57,6 +60,15 @@ export function muscleColor(muscle: string): string {
   return map[muscle] ?? "bg-muted text-muted-foreground border-border";
 }
 
+const REST_PRESETS = [
+  { value: 45, label: "45s" },
+  { value: 60, label: "1 min" },
+  { value: 90, label: "1:30" },
+  { value: 120, label: "2 min" },
+  { value: 180, label: "3 min" },
+  { value: 300, label: "5 min" },
+] as const;
+
 type Props = {
   exercise: WorkoutExercise;
   allExercises: WorkoutExercise[];
@@ -64,12 +76,14 @@ type Props = {
 };
 
 export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props) {
-  const { addSet, addWarmupSet, removeExercise, swapExercise, groupAsSuperset, ungroupSuperset } = useWorkoutStore();
-  const { weightUnit } = useUserPreferences();
+  const { addSet, addWarmupSet, removeExercise, swapExercise, groupAsSuperset, ungroupSuperset, setExerciseRestSeconds } = useWorkoutStore();
+  const { weightUnit, defaultRestSeconds } = useUserPreferences();
   const [showHistory, setShowHistory] = useState(false);
   const [showSwap, setShowSwap] = useState(false);
   const [showGroupPicker, setShowGroupPicker] = useState(false);
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
+  const [showRestTimer, setShowRestTimer] = useState(false);
+  const [pendingRestSeconds, setPendingRestSeconds] = useState(exercise.restSeconds);
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: exercise.sessionExerciseId });
@@ -128,6 +142,10 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
               <DropdownMenuItem onClick={() => setShowSwap(true)}>
                 <RefreshCw className="mr-2 h-4 w-4" />
                 Swap exercise
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => { setPendingRestSeconds(exercise.restSeconds); setShowRestTimer(true); }}>
+                <Timer className="mr-2 h-4 w-4" />
+                Edit rest timer
               </DropdownMenuItem>
               {isInSuperset ? (
                 <DropdownMenuItem onClick={() => ungroupSuperset(exercise.sessionExerciseId)}>
@@ -199,6 +217,7 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
               previousSet={exercise.previousSets?.[set.setNumber - 1] ?? null}
               isLastInSuperset={isLastInSuperset}
               trackingType={exercise.trackingType}
+              restSeconds={exercise.restSeconds}
             />
           ))}
         </div>
@@ -290,10 +309,45 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
             name: ex.name,
             muscle_group: ex.muscle_group,
             equipment: ex.equipment,
-          });
+          }, defaultRestSeconds);
           setShowSwap(false);
         }}
       />
+
+      <Dialog open={showRestTimer} onOpenChange={setShowRestTimer}>
+        <DialogContent className="sm:max-w-xs">
+          <DialogHeader>
+            <DialogTitle>Rest Timer</DialogTitle>
+          </DialogHeader>
+          <RadioGroup
+            value={String(pendingRestSeconds)}
+            onValueChange={(v) => setPendingRestSeconds(Number(v))}
+            className="gap-1 py-1"
+          >
+            {REST_PRESETS.map(({ value, label }) => (
+              <label
+                key={value}
+                htmlFor={`rest-ex-${value}`}
+                className="flex cursor-pointer items-center justify-between rounded-lg px-3 py-2.5 transition-colors hover:bg-muted/50 has-[[data-state=checked]]:bg-primary/10"
+              >
+                <span className="text-sm font-medium">{label}</span>
+                <RadioGroupItem value={String(value)} id={`rest-ex-${value}`} />
+              </label>
+            ))}
+          </RadioGroup>
+          <DialogFooter>
+            <Button
+              className="w-full"
+              onClick={() => {
+                setExerciseRestSeconds(exercise.sessionExerciseId, pendingRestSeconds);
+                setShowRestTimer(false);
+              }}
+            >
+              Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

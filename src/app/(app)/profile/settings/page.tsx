@@ -9,15 +9,18 @@ export default async function SettingsPage() {
 
   let preferredUnit: "kg" | "lbs" = "kg";
   let preferredDistanceUnit: "km" | "mi" = "km";
+  let defaultRestSeconds = 120;
   if (user) {
     const { data: profile } = await supabase
       .from("profiles")
-      .select("preferred_unit, preferred_distance_unit")
+      .select("preferred_unit, preferred_distance_unit, preferences")
       .eq("id", user.id)
       .single();
     if (profile?.preferred_unit === "lbs") preferredUnit = "lbs";
     if (profile?.preferred_distance_unit === "mi") preferredDistanceUnit = "mi";
+    const prefs = profile?.preferences as any;
+    if (typeof prefs?.default_rest_seconds === "number") defaultRestSeconds = prefs.default_rest_seconds;
   }
 
-  return <SettingsClient preferredUnit={preferredUnit} preferredDistanceUnit={preferredDistanceUnit} />;
+  return <SettingsClient preferredUnit={preferredUnit} preferredDistanceUnit={preferredDistanceUnit} defaultRestSeconds={defaultRestSeconds} />;
 }

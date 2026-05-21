@@ -35,6 +35,7 @@ export type WorkoutExercise = {
   trackingType: 'weight_reps' | 'duration' | 'cardio';
   order: number;
   supersetGroup: number | null;
+  restSeconds: number;
   sets: WorkoutSet[];
   previousSets: Array<{ weight: number; reps: number; rir: number | null; durationSeconds: number | null; distance: number | null; incline: number | null }> | null;
 };
@@ -57,12 +58,14 @@ type WorkoutActions = {
     name: string;
     muscle_group: string;
     equipment: string;
-  }) => Promise<void>;
+  }, restSeconds?: number) => Promise<void>;
   removeExercise: (sessionExerciseId: string) => void;
   swapExercise: (
     sessionExerciseId: string,
-    newExercise: { id: string; name: string; muscle_group: string; equipment: string; tracking_type?: string }
+    newExercise: { id: string; name: string; muscle_group: string; equipment: string; tracking_type?: string },
+    restSeconds?: number
   ) => Promise<void>;
+  setExerciseRestSeconds: (sessionExerciseId: string, seconds: number) => Promise<void>;
   reorderExercises: (activeId: string, overId: string) => Promise<void>;
   addSet: (sessionExerciseId: string) => void;
   addWarmupSet: (sessionExerciseId: string) => void;
@@ -179,7 +182,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     const { data: templateExercises } = await supabase
       .from("template_exercises")
       .select(
-        "exercise_id, order, superset_group, target_sets, exercises(id, name, muscle_group, equipment, tracking_type)"
+        "exercise_id, order, superset_group, target_sets, rest_seconds, exercises(id, name, muscle_group, equipment, tracking_type)"
       )
       .eq("template_id", templateId)
       .order("order");
@@ -198,9 +201,10 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
           exercise_id: te.exercise_id,
           order: te.order,
           superset_group: te.superset_group,
+          rest_seconds: te.rest_seconds ?? 120,
         }))
       )
-      .select("id, exercise_id, order, superset_group");
+      .select("id, exercise_id, order, superset_group, rest_seconds");
 
     if (!sessionExercises) return null;
 
@@ -237,6 +241,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
           trackingType: ((te.exercises as any)?.tracking_type ?? 'weight_reps') as 'weight_reps' | 'duration' | 'cardio',
           order: te.order,
           supersetGroup: te.superset_group,
+          restSeconds: se?.rest_seconds ?? te.rest_seconds ?? 120,
           sets,
           previousSets,
         };
@@ -269,7 +274,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     const { data } = await supabase
       .from("session_exercises")
       .select(
-        "id, exercise_id, order, superset_group, exercises(id, name, muscle_group, equipment, tracking_type), sets(id, set_number, weight, reps, rir, is_warmup, duration_seconds, distance, incline, completed_at)"
+        "id, exercise_id, order, superset_group, rest_seconds, exercises(id, name, muscle_group, equipment, tracking_type), sets(id, set_number, weight, reps, rir, is_warmup, duration_seconds, distance, incline, completed_at)"
       )
       .eq("session_id", sessionId)
       .order("order");
@@ -291,6 +296,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
         trackingType: (se.exercises?.tracking_type ?? 'weight_reps') as 'weight_reps' | 'duration' | 'cardio',
         order: se.order,
         supersetGroup: se.superset_group,
+        restSeconds: se.rest_seconds ?? 120,
         sets: rawSets.map((s: any) => ({
           localId: s.id,
           supabaseId: s.id,
@@ -316,7 +322,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     });
   },
 
-  addExercise: async (exercise) => {
+  addExercise: async (exercise, restSeconds = 120) => {
     const { sessionId, exercises } = get();
     if (!sessionId) return;
 
@@ -325,7 +331,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
 
     const { data: se, error } = await supabase
       .from("session_exercises")
-      .insert({ session_id: sessionId, exercise_id: exercise.id, order })
+      .insert({ session_id: sessionId, exercise_id: exercise.id, order, rest_seconds: restSeconds })
       .select("id")
       .single();
 
@@ -352,6 +358,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
           trackingType: ((exercise as any).tracking_type ?? 'weight_reps') as 'weight_reps' | 'duration' | 'cardio',
           order,
           supersetGroup: null,
+          restSeconds,
           sets: previousSets
             ? previousSets.map((prev, i) => ({
                 localId: uuid(),
@@ -393,13 +400,13 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     supabase.from("session_exercises").delete().eq("id", sessionExerciseId);
   },
 
-  swapExercise: async (sessionExerciseId, newExercise) => {
+  swapExercise: async (sessionExerciseId, newExercise, restSeconds = 120) => {
     const supabase = createClient();
 
     await Promise.all([
       supabase
         .from("session_exercises")
-        .update({ exercise_id: newExercise.id })
+        .update({ exercise_id: newExercise.id, rest_seconds: restSeconds })
         .eq("id", sessionExerciseId),
       supabase.from("sets").delete().eq("session_exercise_id", sessionExerciseId),
     ]);
@@ -423,6 +430,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
               muscleGroup: newExercise.muscle_group,
               equipment: newExercise.equipment,
               trackingType: ((newExercise as any).tracking_type ?? 'weight_reps') as 'weight_reps' | 'duration' | 'cardio',
+              restSeconds,
               sets: previousSets
                 ? previousSets.map((prev, i) => ({
                     localId: uuid(),
@@ -455,6 +463,19 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
           : e
       ),
     }));
+  },
+
+  setExerciseRestSeconds: async (sessionExerciseId, seconds) => {
+    set((state) => ({
+      exercises: state.exercises.map((e) =>
+        e.sessionExerciseId === sessionExerciseId ? { ...e, restSeconds: seconds } : e
+      ),
+    }));
+    const supabase = createClient();
+    await supabase
+      .from("session_exercises")
+      .update({ rest_seconds: seconds })
+      .eq("id", sessionExerciseId);
   },
 
   reorderExercises: async (activeId, overId) => {

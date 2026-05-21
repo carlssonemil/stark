@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import { createClient } from "@/lib/supabase/client";
 import { useWorkoutStore } from "@/stores/workout-store";
+import { useUserPreferences } from "@/contexts/user-preferences-context";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 
 const MUSCLE_GROUPS = [
@@ -102,6 +103,7 @@ export function AddExerciseSheet({
   const [saving, setSaving] = useState(false);
 
   const { addExercise } = useWorkoutStore();
+  const { defaultRestSeconds } = useUserPreferences();
 
   useEffect(() => {
     if (!isOpen) {
@@ -176,7 +178,7 @@ export function AddExerciseSheet({
       name: exercise.name,
       muscle_group: exercise.muscle_group,
       equipment: exercise.equipment,
-    });
+    }, defaultRestSeconds);
     toast.success(`${exercise.name} added`);
     setIsOpen(false);
     setAdding(null);

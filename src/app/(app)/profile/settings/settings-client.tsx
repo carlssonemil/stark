@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
-import { Bell, BellOff, CheckCircle2, ChevronLeft, Loader, LogOut, Monitor, Moon, Sun } from "lucide-react";
+import { Bell, BellOff, CheckCircle2, ChevronLeft, Loader, LogOut, Monitor, Moon, Sun, Timer } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { subscribeToPush } from "@/lib/push-subscription";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,15 @@ import { Field, FieldContent, FieldDescription, FieldLabel, FieldTitle } from "@
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
 import { FitbodImport } from "./fitbod-import";
+
+const REST_PRESETS = [
+  { value: 45, label: "45s" },
+  { value: 60, label: "1 min" },
+  { value: 90, label: "1:30" },
+  { value: 120, label: "2 min" },
+  { value: 180, label: "3 min" },
+  { value: 300, label: "5 min" },
+] as const;
 
 const THEMES = [
   { value: "light", label: "Light", icon: Sun },
@@ -23,15 +32,18 @@ const THEMES = [
 interface Props {
   preferredUnit: "kg" | "lbs";
   preferredDistanceUnit: "km" | "mi";
+  defaultRestSeconds: number;
 }
 
-export function SettingsClient({ preferredUnit: initialUnit, preferredDistanceUnit: initialDistanceUnit }: Props) {
+export function SettingsClient({ preferredUnit: initialUnit, preferredDistanceUnit: initialDistanceUnit, defaultRestSeconds: initialRestSeconds }: Props) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const [unit, setUnit] = useState<"kg" | "lbs">(initialUnit);
   const [savingUnit, setSavingUnit] = useState(false);
   const [distanceUnit, setDistanceUnit] = useState<"km" | "mi">(initialDistanceUnit);
   const [savingDistanceUnit, setSavingDistanceUnit] = useState(false);
+  const [restSeconds, setRestSeconds] = useState(initialRestSeconds);
+  const [savingRest, setSavingRest] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [notifPermission, setNotifPermission] = useState<NotificationPermission | "unsupported">("default");
   const [requestingPermission, setRequestingPermission] = useState(false);
@@ -91,6 +103,27 @@ export function SettingsClient({ preferredUnit: initialUnit, preferredDistanceUn
       setDistanceUnit(distanceUnit);
     } finally {
       setSavingDistanceUnit(false);
+    }
+  }
+
+  async function handleRestSecondsChange(newSeconds: number) {
+    if (newSeconds === restSeconds) return;
+    setRestSeconds(newSeconds);
+    setSavingRest(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.rpc("set_profile_preference", {
+        p_key: "default_rest_seconds",
+        p_value: newSeconds,
+      });
+      if (error) throw error;
+      toast.success("Rest timer updated");
+      router.refresh();
+    } catch {
+      toast.error("Failed to save setting");
+      setRestSeconds(initialRestSeconds);
+    } finally {
+      setSavingRest(false);
     }
   }
 
@@ -187,6 +220,34 @@ export function SettingsClient({ preferredUnit: initialUnit, preferredDistanceUn
                     </FieldTitle>
                   </FieldContent>
                   <RadioGroupItem value={value} id={`distance-${value}`} />
+                </Field>
+              </FieldLabel>
+            ))}
+          </RadioGroup>
+        </CardContent>
+      </Card>
+
+      {/* Rest timer */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base font-semibold">
+            <Timer className="mr-2 inline-block h-4 w-4" />
+            Default Rest Timer
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <RadioGroup
+            value={String(restSeconds)}
+            onValueChange={(v) => handleRestSecondsChange(Number(v))}
+            disabled={savingRest}
+          >
+            {REST_PRESETS.map(({ value, label }) => (
+              <FieldLabel key={value} htmlFor={`rest-${value}`}>
+                <Field orientation="horizontal">
+                  <FieldContent>
+                    <FieldTitle>{label}</FieldTitle>
+                  </FieldContent>
+                  <RadioGroupItem value={String(value)} id={`rest-${value}`} />
                 </Field>
               </FieldLabel>
             ))}

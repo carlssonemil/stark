@@ -59,9 +59,10 @@ type Props = {
   /** If the exercise is in a superset, only the last exercise should start the rest timer */
   isLastInSuperset: boolean;
   trackingType: 'weight_reps' | 'duration' | 'cardio';
+  restSeconds: number;
 };
 
-export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, trackingType }: Props) {
+export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, trackingType, restSeconds }: Props) {
   const { updateSet, toggleWarmup, completeSet, uncompleteSet, deleteSet } = useWorkoutStore();
   const { start: startTimer } = useTimerStore();
 
@@ -76,7 +77,7 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
       await uncompleteSet(sessionExerciseId, set.localId);
     } else {
       if (isLastInSuperset) {
-        startTimer(120, sessionExerciseId);
+        startTimer(restSeconds, sessionExerciseId);
         if (typeof Notification !== "undefined" && Notification.permission === "default") {
           Notification.requestPermission();
         }

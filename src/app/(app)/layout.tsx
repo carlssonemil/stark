@@ -20,7 +20,7 @@ export default async function AppLayout({
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("onboarded, preferred_distance_unit, preferred_unit")
+    .select("onboarded, preferred_distance_unit, preferred_unit, preferences")
     .eq("id", user.id)
     .single();
 
@@ -30,9 +30,11 @@ export default async function AppLayout({
     profile?.preferred_distance_unit === "mi" ? "mi" : "km";
   const weightUnit: WeightUnit =
     profile?.preferred_unit === "lbs" ? "lbs" : "kg";
+  const defaultRestSeconds: number =
+    (profile?.preferences as any)?.default_rest_seconds ?? 120;
 
   return (
-    <UserPreferencesProvider distanceUnit={distanceUnit} weightUnit={weightUnit}>
+    <UserPreferencesProvider distanceUnit={distanceUnit} weightUnit={weightUnit} defaultRestSeconds={defaultRestSeconds}>
       <PushSubscriptionSync />
       <div className="flex h-dvh overflow-hidden">
         <SideNav className="hidden lg:flex" />
