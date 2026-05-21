@@ -510,20 +510,36 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
   },
 
   updateSet: (sessionExerciseId, localId, updates) => {
+    const cascadedLocalIds: string[] = [];
+
     set((state) => ({
       exercises: state.exercises.map((e) => {
         if (e.sessionExerciseId !== sessionExerciseId) return e;
+
+        const currentIndex = e.sets.findIndex((s) => s.localId === localId);
+        const cascadeFields: Partial<WorkoutSet> = {};
+        if ("weight" in updates) cascadeFields.weight = updates.weight;
+        if ("reps" in updates) cascadeFields.reps = updates.reps;
+        const hasCascade = Object.keys(cascadeFields).length > 0;
+
         return {
           ...e,
-          sets: e.sets.map((s) => (s.localId === localId ? { ...s, ...updates } : s)),
+          sets: e.sets.map((s, idx) => {
+            if (s.localId === localId) return { ...s, ...updates };
+            if (hasCascade && idx > currentIndex && !s.completed) {
+              cascadedLocalIds.push(s.localId);
+              return { ...s, ...cascadeFields };
+            }
+            return s;
+          }),
         };
       }),
     }));
 
-    scheduleSave(localId, 300, async () => {
+    const saveSet = async (targetLocalId: string) => {
       const { exercises } = get();
       const exercise = exercises.find((e) => e.sessionExerciseId === sessionExerciseId);
-      const s = exercise?.sets.find((s) => s.localId === localId);
+      const s = exercise?.sets.find((s) => s.localId === targetLocalId);
       if (!s || s.completed) return;
 
       const supabase = createClient();
@@ -566,14 +582,22 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
               return {
                 ...e,
                 sets: e.sets.map((s) =>
-                  s.localId === localId ? { ...s, supabaseId: (data as { id: string }).id } : s
+                  s.localId === targetLocalId
+                    ? { ...s, supabaseId: (data as { id: string }).id }
+                    : s
                 ),
               };
             }),
           }));
         }
       }
-    });
+    };
+
+    scheduleSave(localId, 300, () => saveSet(localId));
+
+    for (const cascadedId of cascadedLocalIds) {
+      scheduleSave(cascadedId, 300, () => saveSet(cascadedId));
+    }
   },
 
   completeSet: async (sessionExerciseId, localId) => {
