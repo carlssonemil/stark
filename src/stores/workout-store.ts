@@ -395,10 +395,14 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
 
   swapExercise: async (sessionExerciseId, newExercise) => {
     const supabase = createClient();
-    await supabase
-      .from("session_exercises")
-      .update({ exercise_id: newExercise.id })
-      .eq("id", sessionExerciseId);
+
+    await Promise.all([
+      supabase
+        .from("session_exercises")
+        .update({ exercise_id: newExercise.id })
+        .eq("id", sessionExerciseId),
+      supabase.from("sets").delete().eq("session_exercise_id", sessionExerciseId),
+    ]);
 
     const {
       data: { user },
@@ -419,7 +423,33 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
               muscleGroup: newExercise.muscle_group,
               equipment: newExercise.equipment,
               trackingType: ((newExercise as any).tracking_type ?? 'weight_reps') as 'weight_reps' | 'duration' | 'cardio',
-              sets: [],
+              sets: previousSets
+                ? previousSets.map((prev, i) => ({
+                    localId: uuid(),
+                    supabaseId: null,
+                    setNumber: i + 1,
+                    weight: prev.weight,
+                    reps: prev.reps,
+                    rir: prev.rir,
+                    isWarmup: false,
+                    completed: false,
+                    durationSeconds: prev.durationSeconds,
+                    distance: prev.distance,
+                    incline: prev.incline,
+                  }))
+                : [{
+                    localId: uuid(),
+                    supabaseId: null,
+                    setNumber: 1,
+                    weight: 0,
+                    reps: 0,
+                    rir: null,
+                    isWarmup: false,
+                    completed: false,
+                    durationSeconds: null,
+                    distance: null,
+                    incline: null,
+                  }],
               previousSets,
             }
           : e
