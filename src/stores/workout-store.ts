@@ -58,7 +58,7 @@ type WorkoutActions = {
     muscle_group: string;
     equipment: string;
   }) => Promise<void>;
-  removeExercise: (sessionExerciseId: string) => Promise<void>;
+  removeExercise: (sessionExerciseId: string) => void;
   swapExercise: (
     sessionExerciseId: string,
     newExercise: { id: string; name: string; muscle_group: string; equipment: string; tracking_type?: string }
@@ -77,7 +77,7 @@ type WorkoutActions = {
   deleteSet: (sessionExerciseId: string, localId: string) => Promise<void>;
   groupAsSuperset: (ids: string[]) => Promise<void>;
   ungroupSuperset: (sessionExerciseId: string) => Promise<void>;
-  cancelWorkout: () => Promise<void>;
+  cancelWorkout: () => void;
   endWorkout: () => Promise<string | null>;
   reset: () => void;
 };
@@ -385,12 +385,12 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     }));
   },
 
-  removeExercise: async (sessionExerciseId) => {
-    const supabase = createClient();
-    await supabase.from("session_exercises").delete().eq("id", sessionExerciseId);
+  removeExercise: (sessionExerciseId) => {
     set((state) => ({
       exercises: state.exercises.filter((e) => e.sessionExerciseId !== sessionExerciseId),
     }));
+    const supabase = createClient();
+    supabase.from("session_exercises").delete().eq("id", sessionExerciseId);
   },
 
   swapExercise: async (sessionExerciseId, newExercise) => {
@@ -804,12 +804,12 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     );
   },
 
-  cancelWorkout: async () => {
+  cancelWorkout: () => {
     const { sessionId } = get();
+    set(initialState);
     if (!sessionId) return;
     const supabase = createClient();
-    await supabase.from("workout_sessions").delete().eq("id", sessionId);
-    set(initialState);
+    supabase.from("workout_sessions").delete().eq("id", sessionId);
   },
 
   endWorkout: async () => {

@@ -37,7 +37,7 @@ type Actions = {
     name: string,
     exercises: TemplateExerciseInput[]
   ) => Promise<void>;
-  deleteTemplate: (id: string) => Promise<void>;
+  deleteTemplate: (id: string) => void;
   syncFromSession: (templateId: string, sessionId: string) => Promise<void>;
   createFromSession: (
     name: string,
@@ -148,10 +148,10 @@ export const useTemplateStore = create<State & Actions>()((set, get) => ({
     await get().loadTemplates();
   },
 
-  deleteTemplate: async (id) => {
-    const supabase = createClient();
-    await supabase.from("workout_templates").delete().eq("id", id);
+  deleteTemplate: (id) => {
     set((state) => ({ templates: state.templates.filter((t) => t.id !== id) }));
+    const supabase = createClient();
+    supabase.from("workout_templates").delete().eq("id", id);
   },
 
   syncFromSession: async (templateId, sessionId) => {

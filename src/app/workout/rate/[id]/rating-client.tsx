@@ -2,8 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 
@@ -19,28 +17,14 @@ export function RatingClient({ sessionId }: { sessionId: string }) {
   const router = useRouter();
   const [rating, setRating] = useState<number | null>(null);
   const [comment, setComment] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  async function handleSubmit(skipRating = false) {
-    setSaving(true);
-    const supabase = createClient();
-
+  function handleSubmit(skipRating = false) {
     if (!skipRating && rating !== null) {
-      const { error } = await supabase
+      const supabase = createClient();
+      supabase
         .from("workout_sessions")
-        .update({
-          rating,
-          rating_comment: comment.trim() || null,
-        })
+        .update({ rating, rating_comment: comment.trim() || null })
         .eq("id", sessionId);
-
-      if (error) {
-        toast.error("Failed to save rating");
-        setSaving(false);
-        return;
-      }
     }
-
     router.push(`/workout/summary/${sessionId}`);
   }
 
@@ -86,17 +70,15 @@ export function RatingClient({ sessionId }: { sessionId: string }) {
           <Button
             className="w-full"
             size="lg"
-            disabled={rating === null || saving}
+            disabled={rating === null}
             onClick={() => handleSubmit(false)}
           >
-            {saving ? <Loader className="mr-2 h-4 w-4 animate-spin" /> : null}
             Save &amp; continue
           </Button>
           <Button
             variant="ghost"
             className="w-full text-muted-foreground"
             onClick={() => handleSubmit(true)}
-            disabled={saving}
           >
             Skip
           </Button>

@@ -209,7 +209,6 @@ export function ProfileClient({
   const [editDate, setEditDate] = useState<Date | undefined>(undefined);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
-  const [savingEdit, setSavingEdit] = useState(false);
 
   async function handleLogWeight(e: React.FormEvent) {
     e.preventDefault();
@@ -254,43 +253,28 @@ export function ProfileClient({
     }
   }
 
-  async function handleUpdateLog(e: React.FormEvent) {
+  function handleUpdateLog(e: React.FormEvent) {
     e.preventDefault();
     if (!editingLog) return;
     const val = parseFloat(editWeight);
     if (!val || val <= 0 || val > 500) { toast.error("Enter a valid weight"); return; }
     if (!editDate) { toast.error("Pick a date"); return; }
-    setSavingEdit(true);
-    try {
-      const supabase = createClient();
-      const { error } = await supabase
-        .from("body_weight_logs")
-        .update({ weight: val, logged_at: editDate.toISOString() })
-        .eq("id", editingLog.id);
-      if (error) throw error;
-      setLogs((prev) => prev.map((l) => l.id === editingLog.id ? { ...l, weight: val, loggedAt: editDate.toISOString() } : l));
-      setEditingLog(null);
-      toast.success("Updated");
-    } catch {
-      toast.error("Failed to update");
-    } finally {
-      setSavingEdit(false);
-    }
+    const logId = editingLog.id;
+    setLogs((prev) => prev.map((l) => l.id === logId ? { ...l, weight: val, loggedAt: editDate.toISOString() } : l));
+    setEditingLog(null);
+    toast.success("Updated");
+    const supabase = createClient();
+    supabase.from("body_weight_logs").update({ weight: val, logged_at: editDate.toISOString() }).eq("id", logId);
   }
 
-  async function handleDeleteLog() {
+  function handleDeleteLog() {
     if (!deletingId) return;
     const idToDelete = deletingId;
     setDeletingId(null);
-    try {
-      const supabase = createClient();
-      const { error } = await supabase.from("body_weight_logs").delete().eq("id", idToDelete);
-      if (error) throw error;
-      setLogs((prev) => prev.filter((l) => l.id !== idToDelete));
-      toast.success("Removed");
-    } catch {
-      toast.error("Failed to remove entry");
-    }
+    setLogs((prev) => prev.filter((l) => l.id !== idToDelete));
+    toast.success("Removed");
+    const supabase = createClient();
+    supabase.from("body_weight_logs").delete().eq("id", idToDelete);
   }
 
   // Weight chart: raw entries + 7-day rolling average
@@ -629,7 +613,7 @@ export function ProfileClient({
           </form>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditingLog(null)}>Cancel</Button>
-            <Button type="submit" form="edit-weight-form" disabled={savingEdit}>Save</Button>
+            <Button type="submit" form="edit-weight-form">Save</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

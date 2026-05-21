@@ -162,13 +162,12 @@ export function PlannerClient({ initialSchedule, exercises, countMap, recoveryMa
   }
 
   async function handleDeleteTemplate(id: string) {
-    // Also remove from schedule
     await Promise.all(
       schedule
         .filter((s) => s.templateId === id)
         .map((s) => assignTemplate(s.dayOfWeek, null))
     );
-    await deleteTemplate(id);
+    deleteTemplate(id);
     toast.success("Template deleted");
     setDeleteId(null);
   }

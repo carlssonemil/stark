@@ -76,14 +76,12 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
   const [elapsed, setElapsed] = useState(0);
   const [ending, setEnding] = useState(false);
   const [endDialogOpen, setEndDialogOpen] = useState(false);
-  const [canceling, setCanceling] = useState(false);
   const startRef = useRef<Date>(new Date());
 
   // Template update prompt state
   const [templatePromptOpen, setTemplatePromptOpen] = useState(false);
   const [pendingCompletedId, setPendingCompletedId] = useState<string | null>(null);
   const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null);
-  const [savingTemplate, setSavingTemplate] = useState(false);
   const [newTemplateName, setNewTemplateName] = useState("");
   const [templatePromptView, setTemplatePromptView] = useState<"main" | "newName">("main");
 
@@ -124,15 +122,9 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
     }
   }
 
-  async function handleCancelWorkout() {
-    setCanceling(true);
-    try {
-      await cancelWorkout();
-      router.push("/");
-    } catch {
-      toast.error("Failed to discard workout");
-      setCanceling(false);
-    }
+  function handleCancelWorkout() {
+    cancelWorkout();
+    router.push("/");
   }
 
   async function handleEndWorkout() {
@@ -166,22 +158,18 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
     }
   }
 
-  async function handleSyncTemplate() {
+  function handleSyncTemplate() {
     if (!pendingTemplateId || !pendingCompletedId) return;
-    setSavingTemplate(true);
-    await syncFromSession(pendingTemplateId, pendingCompletedId);
-    setSavingTemplate(false);
     setTemplatePromptOpen(false);
     router.push(`/workout/rate/${pendingCompletedId}`);
+    syncFromSession(pendingTemplateId, pendingCompletedId);
   }
 
-  async function handleCreateNewTemplate() {
+  function handleCreateNewTemplate() {
     if (!pendingCompletedId || !newTemplateName.trim()) return;
-    setSavingTemplate(true);
-    await createFromSession(newTemplateName.trim(), pendingCompletedId);
-    setSavingTemplate(false);
     setTemplatePromptOpen(false);
     router.push(`/workout/rate/${pendingCompletedId}`);
+    createFromSession(newTemplateName.trim(), pendingCompletedId);
   }
 
   const exerciseIds = exercises.map((e) => e.sessionExerciseId);
@@ -238,11 +226,8 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Keep going</AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={handleCancelWorkout}
-                  disabled={canceling}
-                >
-                  {canceling ? "Discarding…" : "Discard workout"}
+                <AlertDialogAction onClick={handleCancelWorkout}>
+                  Discard workout
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
@@ -412,25 +397,19 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
                 <Button
                   className="w-full"
                   onClick={handleSyncTemplate}
-                  disabled={savingTemplate}
                 >
-                  {savingTemplate ? (
-                    <Loader className="mr-2 h-4 w-4 animate-spin" />
-                  ) : null}
                   Yes, update template
                 </Button>
                 <Button
                   variant="outline"
                   className="w-full"
                   onClick={() => setTemplatePromptView("newName")}
-                  disabled={savingTemplate}
                 >
                   Save as new template
                 </Button>
                 <Button
                   variant="ghost"
                   className="w-full text-muted-foreground"
-                  disabled={savingTemplate}
                   onClick={() => {
                     setTemplatePromptOpen(false);
                     router.push(`/workout/rate/${pendingCompletedId}`);
@@ -458,18 +437,14 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
                 <Button
                   className="w-full"
                   onClick={handleCreateNewTemplate}
-                  disabled={savingTemplate || !newTemplateName.trim()}
+                  disabled={!newTemplateName.trim()}
                 >
-                  {savingTemplate ? (
-                    <Loader className="mr-2 h-4 w-4 animate-spin" />
-                  ) : null}
                   Create &amp; continue
                 </Button>
                 <Button
                   variant="ghost"
                   className="w-full"
                   onClick={() => setTemplatePromptView("main")}
-                  disabled={savingTemplate}
                 >
                   Back
                 </Button>
