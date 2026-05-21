@@ -102,7 +102,7 @@ async function fetchPreviousSets(
     .eq("exercise_id", exerciseId)
     .eq("workout_sessions.user_id", userId)
     .eq("workout_sessions.status", "completed")
-    .order("started_at", { ascending: false, referencedTable: "workout_sessions" })
+    .order("started_at", { ascending: false })
     .limit(1);
 
   if (!ses?.length) return null;
