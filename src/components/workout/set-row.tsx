@@ -29,7 +29,7 @@ function DecimalInput({ value, onCommit, placeholder, disabled, className }: {
       placeholder={placeholder}
       value={raw}
       disabled={disabled}
-      onFocus={() => { focused.current = true; }}
+      onFocus={(e) => { focused.current = true; e.target.select(); }}
       onBlur={() => {
         focused.current = false;
         const v = parseFloat(raw);
@@ -160,6 +160,7 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
           className="w-full rounded-md bg-muted/50 px-2 py-1.5 text-center text-sm font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
           placeholder={previousSet?.durationSeconds ? formatSetDuration(previousSet.durationSeconds) : "sec"}
           value={set.durationSeconds != null && set.durationSeconds > 0 ? set.durationSeconds : ""}
+          onFocus={(e) => e.target.select()}
           onChange={(e) => {
             const v = parseInt(e.target.value);
             updateSet(sessionExerciseId, set.localId, { durationSeconds: isNaN(v) ? null : v });
@@ -212,6 +213,7 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
               : "sec"
           }
           value={set.durationSeconds != null && set.durationSeconds > 0 ? set.durationSeconds : ""}
+          onFocus={(e) => e.target.select()}
           onChange={(e) => {
             const v = parseInt(e.target.value);
             updateSet(sessionExerciseId, set.localId, { durationSeconds: isNaN(v) ? null : v });
@@ -250,6 +252,7 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
         className="w-full rounded-md bg-muted/50 px-2 py-1.5 text-center text-sm font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
         placeholder={previousSet ? String(previousSet.reps) : "0"}
         value={set.reps > 0 ? set.reps : ""}
+        onFocus={(e) => e.target.select()}
         onChange={(e) => {
           const v = parseInt(e.target.value);
           updateSet(sessionExerciseId, set.localId, { reps: isNaN(v) ? 0 : v });
