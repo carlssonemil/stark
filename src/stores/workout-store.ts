@@ -706,10 +706,11 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
         if (e.sessionExerciseId !== sessionExerciseId) return e;
 
         const currentIndex = e.sets.findIndex((s) => s.localId === localId);
+        const currentSet = e.sets[currentIndex];
         const cascadeFields: Partial<WorkoutSet> = {};
         if ("weight" in updates) cascadeFields.weight = updates.weight;
         if ("reps" in updates) cascadeFields.reps = updates.reps;
-        const hasCascade = Object.keys(cascadeFields).length > 0;
+        const hasCascade = Object.keys(cascadeFields).length > 0 && !currentSet?.isWarmup;
 
         return {
           ...e,
