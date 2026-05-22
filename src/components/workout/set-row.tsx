@@ -66,10 +66,20 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
   const { updateSet, toggleWarmup, completeSet, uncompleteSet, deleteSet } = useWorkoutStore();
   const { start: startTimer } = useTimerStore();
 
+  const desiredRirRef = useRef<number | null>(set.rir);
+  const [displayRir, setDisplayRir] = useState<number | null>(set.rir);
+  const rirTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   function cycleRir() {
-    const idx = RIR_CYCLE.indexOf(set.rir);
+    const idx = RIR_CYCLE.indexOf(desiredRirRef.current);
     const next = RIR_CYCLE[(idx + 1) % RIR_CYCLE.length];
-    updateSet(sessionExerciseId, set.localId, { rir: next });
+    desiredRirRef.current = next;
+    setDisplayRir(next);
+    if (rirTimerRef.current) clearTimeout(rirTimerRef.current);
+    rirTimerRef.current = setTimeout(() => {
+      rirTimerRef.current = null;
+      updateSet(sessionExerciseId, set.localId, { rir: desiredRirRef.current });
+    }, 300);
   }
 
   async function handleComplete() {
@@ -264,10 +274,10 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
       {/* RIR tap-to-cycle */}
       <button
         className="mx-auto flex w-full items-center justify-center rounded-md bg-muted/50 px-2 py-2.5 text-base font-medium transition-colors hover:bg-muted disabled:cursor-default"
-        onClick={cycleRir}
+        onPointerDown={cycleRir}
         title="Reps In Reserve — tap to cycle"
       >
-        {set.rir === null ? "—" : String(set.rir)}
+        {displayRir === null ? "—" : String(displayRir)}
       </button>
 
       {completeDeleteButtons}
