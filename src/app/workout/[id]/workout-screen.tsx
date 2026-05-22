@@ -73,6 +73,7 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
   const { weightUnit } = useUserPreferences();
 
   const [sessionLoading, setSessionLoading] = useState(storedId !== sessionId);
+  const [discarding, setDiscarding] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [ending, setEnding] = useState(false);
   const [endDialogOpen, setEndDialogOpen] = useState(false);
@@ -123,8 +124,9 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
   }
 
   function handleCancelWorkout() {
+    setDiscarding(true);
     cancelWorkout();
-    router.push("/");
+    router.push(`/?discarded=${storedId}`);
   }
 
   async function handleEndWorkout() {
@@ -194,6 +196,8 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
     const sorted = [...groupMembers].sort((a, b) => a.order - b.order);
     return sorted[sorted.length - 1]?.sessionExerciseId === exercise.sessionExerciseId;
   }
+
+  if (discarding) return null;
 
   return (
     <div className="flex h-full flex-col">

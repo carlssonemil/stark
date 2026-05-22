@@ -4,7 +4,12 @@ import { StartWorkoutButton } from "@/components/workout/start-workout-button";
 import { TodayWorkoutCard } from "@/components/workout/today-workout-card";
 import { ResumeWorkoutBanner } from "@/components/workout/resume-workout-banner";
 
-export default async function HomePage() {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ discarded?: string }>;
+}) {
+  const { discarded } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -58,7 +63,7 @@ export default async function HomePage() {
         .single(),
     ]);
 
-    if (orphan) activeSession = orphan;
+    if (orphan && orphan.id !== discarded) activeSession = orphan;
 
     if (schedule) {
       const wt = schedule.workout_templates as any;
