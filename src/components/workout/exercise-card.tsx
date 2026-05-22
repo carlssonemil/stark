@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, History, Link2, Link2Off, MoreHorizontal, Plus, RefreshCw, Timer, Trash2 } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, GripVertical, History, Link2, Link2Off, MoreHorizontal, Plus, RefreshCw, Timer, Trash2 } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -60,6 +60,27 @@ export function muscleColor(muscle: string): string {
   return map[muscle] ?? "bg-muted text-muted-foreground border-border";
 }
 
+function buildSetsSummary(exercise: WorkoutExercise, weightUnit: string): string {
+  const working = exercise.sets.filter(s => !s.isWarmup && s.completed);
+  if (working.length === 0) return "Done";
+
+  if (exercise.trackingType === "weight_reps") {
+    const weights = [...new Set(working.map(s => s.weight))];
+    if (weights.length === 1) {
+      const repsSet = [...new Set(working.map(s => s.reps))];
+      if (repsSet.length === 1)
+        return `${working.length} × ${repsSet[0]} @ ${weights[0]} ${weightUnit}`;
+      return `${working.length} sets @ ${weights[0]} ${weightUnit}`;
+    }
+    return `${working.length} sets done`;
+  }
+  if (exercise.trackingType === "duration") {
+    const totalSec = working.reduce((acc, s) => acc + (s.durationSeconds ?? 0), 0);
+    return `${working.length} sets · ${formatSetDuration(totalSec)}`;
+  }
+  return `${working.length} sets done`;
+}
+
 const REST_PRESETS = [
   { value: 45, label: "45s" },
   { value: 60, label: "1 min" },
@@ -77,7 +98,19 @@ type Props = {
 
 export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props) {
   const { addSet, addWarmupSet, removeExercise, swapExercise, groupAsSuperset, ungroupSuperset, setExerciseRestSeconds } = useWorkoutStore();
+  const isFinished = useWorkoutStore(state => {
+    const ex = state.exercises.find(e => e.sessionExerciseId === exercise.sessionExerciseId);
+    if (!ex) return false;
+    const working = ex.sets.filter(s => !s.isWarmup);
+    return working.length > 0 && working.every(s => s.completed);
+  });
   const { weightUnit, defaultRestSeconds } = useUserPreferences();
+  const [isManuallyExpanded, setIsManuallyExpanded] = useState(false);
+  const isCollapsed = isFinished && !isManuallyExpanded;
+
+  function handleToggleCollapse() {
+    setIsManuallyExpanded(prev => !prev);
+  }
   const [showHistory, setShowHistory] = useState(false);
   const [showSwap, setShowSwap] = useState(false);
   const [showGroupPicker, setShowGroupPicker] = useState(false);
@@ -111,6 +144,30 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
           isInSuperset ? "border-amber-500/40" : "border-border/60"
         }`}
       >
+        {isCollapsed ? (
+          <button
+            className="flex w-full items-center gap-2 px-3 py-3 text-left"
+            onClick={handleToggleCollapse}
+          >
+            <span
+              className="touch-none cursor-grab text-muted-foreground/40 active:cursor-grabbing"
+              {...attributes}
+              {...listeners}
+              onClick={e => e.stopPropagation()}
+            >
+              <GripVertical className="h-5 w-5" />
+            </span>
+            <span className="min-w-0 flex-1 truncate font-semibold">{exercise.name}</span>
+            <span className="shrink-0 text-sm text-muted-foreground">
+              {buildSetsSummary(exercise, weightUnit)}
+            </span>
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary">
+              <Check className="h-3 w-3 text-primary-foreground" />
+            </span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </button>
+        ) : (
+        <>
         {/* Card header */}
         <div className="flex items-center gap-2 px-3 py-2.5">
           <button
@@ -124,6 +181,15 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
           <div className="min-w-0 flex-1">
             <p className="truncate font-semibold">{exercise.name}</p>
           </div>
+
+          {isFinished && (
+            <button
+              className="p-1 text-muted-foreground/40 hover:text-muted-foreground"
+              onClick={handleToggleCollapse}
+            >
+              <ChevronUp className="h-4 w-4" />
+            </button>
+          )}
 
           <button
             className="p-1 text-muted-foreground/40 hover:text-muted-foreground"
@@ -239,6 +305,8 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
             Add set
           </button>
         </div>
+        </>
+        )}
       </div>
 
       {/* Superset group picker dialog */}

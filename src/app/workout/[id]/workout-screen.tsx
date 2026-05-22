@@ -323,7 +323,6 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
                 const isLastInGroup =
                   inSuperset &&
                   nextEx?.supersetGroup !== exercise.supersetGroup;
-
                 return (
                   <div key={exercise.sessionExerciseId} className="relative">
                     {/* Superset: top bracket */}
