@@ -291,14 +291,14 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
         {/* Add set */}
         <div className="flex divide-x divide-border/40 border-t border-border/40">
           <button
-            className="flex flex-1 items-center justify-center gap-1.5 px-3 py-2 text-sm text-amber-400 transition-colors hover:bg-amber-500/10"
+            className="flex flex-1 items-center justify-center gap-1.5 px-3 py-3 text-sm text-amber-400 transition-colors hover:bg-amber-500/10"
             onClick={() => addWarmupSet(exercise.sessionExerciseId)}
           >
             <Plus className="h-4 w-4" />
             Warm-up
           </button>
           <button
-            className="flex flex-1 items-center justify-center gap-1.5 px-3 py-2 text-sm text-primary transition-colors hover:bg-primary/10"
+            className="flex flex-1 items-center justify-center gap-1.5 px-3 py-3 text-sm text-primary transition-colors hover:bg-primary/10"
             onClick={() => addSet(exercise.sessionExerciseId)}
           >
             <Plus className="h-4 w-4" />

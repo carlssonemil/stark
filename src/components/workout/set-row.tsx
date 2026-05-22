@@ -99,20 +99,20 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
     <div className="mx-auto flex items-center gap-0.5">
       {set.completed ? (
         <button
-          className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-foreground"
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground"
           onClick={handleComplete}
           title="Tap to undo"
         >
-          <Check className="h-4 w-4" />
+          <Check className="h-5 w-5" />
         </button>
       ) : (
         <>
           <button
-            className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-muted-foreground/30 text-transparent transition-colors hover:border-primary hover:text-primary"
+            className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-muted-foreground/30 text-transparent transition-colors hover:border-primary hover:text-primary"
             onClick={handleComplete}
             title="Mark set complete"
           >
-            <Check className="h-4 w-4" />
+            <Check className="h-5 w-5" />
           </button>
           <button
             className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground/25 transition-colors hover:text-destructive"
@@ -129,7 +129,7 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
   const setNumberButton = (
     <button
       className={cn(
-        "mx-auto flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-colors",
+        "mx-auto flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition-colors",
         set.isWarmup
           ? "bg-amber-500/20 text-amber-400"
           : "bg-muted/50 text-muted-foreground hover:bg-muted"
@@ -147,7 +147,7 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
     return (
       <div
         className={cn(
-          "grid grid-cols-[36px_1fr_1fr_1fr_52px] items-center gap-1 px-3 py-1.5 transition-colors",
+          "grid grid-cols-[36px_1fr_1fr_1fr_52px] items-center gap-1 px-3 py-2 transition-colors",
           set.isWarmup && "opacity-60",
           set.completed && "bg-primary/5"
         )}
@@ -158,7 +158,7 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
         <input
           type="text"
           inputMode="numeric"
-          className="w-full rounded-md bg-muted/50 px-2 py-1.5 text-center text-sm font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
+          className="w-full rounded-md bg-muted/50 px-2 py-2.5 text-center text-base font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
           placeholder={previousSet?.durationSeconds ? formatSetDuration(previousSet.durationSeconds) : "sec"}
           value={set.durationSeconds != null && set.durationSeconds > 0 ? set.durationSeconds : ""}
           onFocus={(e) => e.target.select()}
@@ -171,7 +171,7 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
 
         {/* Distance input */}
         <DecimalInput
-          className="w-full rounded-md bg-muted/50 px-2 py-1.5 text-center text-sm font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
+          className="w-full rounded-md bg-muted/50 px-2 py-2.5 text-center text-base font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
           placeholder={previousSet?.distance ? String(previousSet.distance) : "dist"}
           value={set.distance ?? 0}
           onCommit={(v) => updateSet(sessionExerciseId, set.localId, { distance: v === 0 ? null : v })}
@@ -180,7 +180,7 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
 
         {/* Incline input */}
         <DecimalInput
-          className="w-full rounded-md bg-muted/50 px-2 py-1.5 text-center text-sm font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
+          className="w-full rounded-md bg-muted/50 px-2 py-2.5 text-center text-base font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
           placeholder={previousSet?.incline ? `${previousSet.incline}%` : "incl%"}
           value={set.incline ?? 0}
           onCommit={(v) => updateSet(sessionExerciseId, set.localId, { incline: v === 0 ? null : v })}
@@ -196,7 +196,7 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
     return (
       <div
         className={cn(
-          "grid grid-cols-[36px_1fr_52px] items-center gap-1 px-3 py-1.5 transition-colors",
+          "grid grid-cols-[36px_1fr_52px] items-center gap-1 px-3 py-2 transition-colors",
           set.isWarmup && "opacity-60",
           set.completed && "bg-primary/5"
         )}
@@ -207,7 +207,7 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
         <input
           type="text"
           inputMode="numeric"
-          className="w-full rounded-md bg-muted/50 px-2 py-1.5 text-center text-sm font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
+          className="w-full rounded-md bg-muted/50 px-2 py-2.5 text-center text-base font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
           placeholder={
             previousSet?.durationSeconds
               ? formatSetDuration(previousSet.durationSeconds)
@@ -230,7 +230,7 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
   return (
     <div
       className={cn(
-        "grid grid-cols-[36px_1fr_60px_52px_52px] items-center gap-1 px-3 py-1.5 transition-colors",
+        "grid grid-cols-[36px_1fr_60px_52px_52px] items-center gap-1 px-3 py-2 transition-colors",
         set.isWarmup && "opacity-60",
         set.completed && "bg-primary/5"
       )}
@@ -239,7 +239,7 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
 
       {/* Weight */}
       <DecimalInput
-        className="w-full rounded-md bg-muted/50 px-2 py-1.5 text-center text-sm font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
+        className="w-full rounded-md bg-muted/50 px-2 py-2.5 text-center text-base font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
         placeholder={previousSet ? String(previousSet.weight) : "0"}
         value={set.weight}
         onCommit={(v) => updateSet(sessionExerciseId, set.localId, { weight: v })}
@@ -250,7 +250,7 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
       <input
         type="text"
         inputMode="numeric"
-        className="w-full rounded-md bg-muted/50 px-2 py-1.5 text-center text-sm font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
+        className="w-full rounded-md bg-muted/50 px-2 py-2.5 text-center text-base font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
         placeholder={previousSet ? String(previousSet.reps) : "0"}
         value={set.reps > 0 ? set.reps : ""}
         onFocus={(e) => e.target.select()}
@@ -263,7 +263,7 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
 
       {/* RIR tap-to-cycle */}
       <button
-        className="mx-auto flex h-8 w-full items-center justify-center rounded-md bg-muted/50 text-xs font-medium transition-colors hover:bg-muted disabled:cursor-default"
+        className="mx-auto flex w-full items-center justify-center rounded-md bg-muted/50 py-2.5 text-sm font-medium transition-colors hover:bg-muted disabled:cursor-default"
         onClick={cycleRir}
         title="Reps In Reserve — tap to cycle"
       >
