@@ -32,7 +32,7 @@ function DecimalInput({ value, onCommit, placeholder, disabled, className }: {
       onFocus={(e) => { focused.current = true; e.target.select(); }}
       onBlur={() => {
         focused.current = false;
-        const v = parseFloat(raw);
+        const v = parseFloat(raw.replace(",", "."));
         const num = isNaN(v) ? 0 : v;
         onCommit(num);
         setRaw(num > 0 ? String(num) : "");
@@ -40,8 +40,8 @@ function DecimalInput({ value, onCommit, placeholder, disabled, className }: {
       onChange={(e) => {
         const next = e.target.value;
         setRaw(next);
-        if (!next.endsWith(".")) {
-          const v = parseFloat(next);
+        if (!next.endsWith(".") && !next.endsWith(",")) {
+          const v = parseFloat(next.replace(",", "."));
           if (!isNaN(v)) onCommit(v);
           else if (next === "" || next === "-") onCommit(0);
         }
