@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Check, ChevronDown, ChevronUp, GripVertical, History, Link2, Link2Off, MoreHorizontal, Plus, RefreshCw, Timer, Trash2 } from "lucide-react";
@@ -60,25 +60,12 @@ export function muscleColor(muscle: string): string {
   return map[muscle] ?? "bg-muted text-muted-foreground border-border";
 }
 
-function buildSetsSummary(exercise: WorkoutExercise, weightUnit: string): string {
-  const working = exercise.sets.filter(s => !s.isWarmup && s.completed);
-  if (working.length === 0) return "Done";
-
-  if (exercise.trackingType === "weight_reps") {
-    const weights = [...new Set(working.map(s => s.weight))];
-    if (weights.length === 1) {
-      const repsSet = [...new Set(working.map(s => s.reps))];
-      if (repsSet.length === 1)
-        return `${working.length} × ${repsSet[0]} @ ${weights[0]} ${weightUnit}`;
-      return `${working.length} sets @ ${weights[0]} ${weightUnit}`;
-    }
-    return `${working.length} sets done`;
-  }
-  if (exercise.trackingType === "duration") {
-    const totalSec = working.reduce((acc, s) => acc + (s.durationSeconds ?? 0), 0);
-    return `${working.length} sets · ${formatSetDuration(totalSec)}`;
-  }
-  return `${working.length} sets done`;
+function buildSetsProgress(exercise: WorkoutExercise): string {
+  const working = exercise.sets.filter(s => !s.isWarmup);
+  const completed = working.filter(s => s.completed).length;
+  const total = working.length;
+  if (total === 0) return "No sets";
+  return `${completed}/${total} sets`;
 }
 
 const REST_PRESETS = [
@@ -105,11 +92,14 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
     return working.length > 0 && working.every(s => s.completed);
   });
   const { weightUnit, defaultRestSeconds } = useUserPreferences();
-  const [isManuallyExpanded, setIsManuallyExpanded] = useState(false);
-  const isCollapsed = isFinished && !isManuallyExpanded;
+  const [isCollapsed, setIsCollapsed] = useState(false);
+
+  useEffect(() => {
+    if (isFinished) setIsCollapsed(true);
+  }, [isFinished]);
 
   function handleToggleCollapse() {
-    setIsManuallyExpanded(prev => !prev);
+    setIsCollapsed(prev => !prev);
   }
   const [showHistory, setShowHistory] = useState(false);
   const [showSwap, setShowSwap] = useState(false);
@@ -159,11 +149,13 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
             </span>
             <span className="min-w-0 flex-1 truncate font-semibold">{exercise.name}</span>
             <span className="shrink-0 text-sm text-muted-foreground">
-              {buildSetsSummary(exercise, weightUnit)}
+              {buildSetsProgress(exercise)}
             </span>
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary">
-              <Check className="h-3 w-3 text-primary-foreground" />
-            </span>
+            {isFinished && (
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary">
+                <Check className="h-3 w-3 text-primary-foreground" />
+              </span>
+            )}
             <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
           </button>
         ) : (
@@ -182,14 +174,12 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
             <p className="truncate font-semibold">{exercise.name}</p>
           </div>
 
-          {isFinished && (
-            <button
-              className="p-1 text-muted-foreground/40 hover:text-muted-foreground"
-              onClick={handleToggleCollapse}
-            >
-              <ChevronUp className="h-4 w-4" />
-            </button>
-          )}
+          <button
+            className="p-1 text-muted-foreground/40 hover:text-muted-foreground"
+            onClick={handleToggleCollapse}
+          >
+            <ChevronUp className="h-4 w-4" />
+          </button>
 
           <button
             className="p-1 text-muted-foreground/40 hover:text-muted-foreground"

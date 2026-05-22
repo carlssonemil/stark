@@ -263,7 +263,7 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
 
       {/* RIR tap-to-cycle */}
       <button
-        className="mx-auto flex w-full items-center justify-center rounded-md bg-muted/50 py-2.5 text-sm font-medium transition-colors hover:bg-muted disabled:cursor-default"
+        className="mx-auto flex w-full items-center justify-center rounded-md bg-muted/50 px-2 py-2.5 text-base font-medium transition-colors hover:bg-muted disabled:cursor-default"
         onClick={cycleRir}
         title="Reps In Reserve — tap to cycle"
       >
