@@ -8,7 +8,7 @@ export default async function WorkoutLayout({ children }: { children: React.Reac
 
   let weightUnit: WeightUnit = "kg";
   let distanceUnit: DistanceUnit = "km";
-  let defaultRestSeconds = 120;
+  let defaultRestSeconds = 60;
   if (user) {
     const { data: profile } = await supabase
       .from("profiles")

@@ -18,6 +18,7 @@ import {
   type Template,
   type TemplateExerciseInput,
 } from "@/stores/template-store";
+import { useUserPreferences } from "@/contexts/user-preferences-context";
 
 type Exercise = {
   id: string;
@@ -60,6 +61,7 @@ export function CreateEditTemplateSheet({
   onSaved,
 }: Props) {
   const { createTemplate, updateTemplate } = useTemplateStore();
+  const { defaultRestSeconds } = useUserPreferences();
 
   const [name, setName] = useState("");
   const [exercisesToBuild, setExercisesToBuild] = useState<ExerciseToBuild[]>([]);
@@ -132,7 +134,7 @@ export function CreateEditTemplateSheet({
         supersetGroup: null,
         targetSets: 3,
         targetReps: "8-12",
-        restSeconds: 120,
+        restSeconds: defaultRestSeconds,
       },
     ]);
     setPickerOpen(false);

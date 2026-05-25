@@ -12,7 +12,7 @@ interface UserPreferences {
 const UserPreferencesContext = createContext<UserPreferences>({
   distanceUnit: "km",
   weightUnit: "kg",
-  defaultRestSeconds: 120,
+  defaultRestSeconds: 60,
 });
 
 export function UserPreferencesProvider({

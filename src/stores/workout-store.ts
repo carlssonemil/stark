@@ -52,7 +52,7 @@ type WorkoutState = {
 type WorkoutActions = {
   initSession: (sessionId: string) => void;
   loadSession: (sessionId: string) => Promise<void>;
-  startFromTemplate: (templateId: string) => Promise<string | null>;
+  startFromTemplate: (templateId: string, defaultRestSeconds?: number) => Promise<string | null>;
   addExercise: (exercise: {
     id: string;
     name: string;
@@ -163,7 +163,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     set({ sessionId, status: "active", startedAt: new Date() });
   },
 
-  startFromTemplate: async (templateId) => {
+  startFromTemplate: async (templateId, defaultRestSeconds = 60) => {
     const supabase = createClient();
     const {
       data: { user },
@@ -201,7 +201,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
           exercise_id: te.exercise_id,
           order: te.order,
           superset_group: te.superset_group,
-          rest_seconds: te.rest_seconds ?? 120,
+          rest_seconds: defaultRestSeconds,
         }))
       )
       .select("id, exercise_id, order, superset_group, rest_seconds");
@@ -262,7 +262,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
           trackingType: ((te.exercises as any)?.tracking_type ?? 'weight_reps') as 'weight_reps' | 'duration' | 'cardio',
           order: te.order,
           supersetGroup: te.superset_group,
-          restSeconds: se?.rest_seconds ?? te.rest_seconds ?? 120,
+          restSeconds: se?.rest_seconds ?? defaultRestSeconds,
           sets,
           previousSets,
         };

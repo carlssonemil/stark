@@ -31,7 +31,7 @@ export default async function AppLayout({
   const weightUnit: WeightUnit =
     profile?.preferred_unit === "lbs" ? "lbs" : "kg";
   const defaultRestSeconds: number =
-    (profile?.preferences as any)?.default_rest_seconds ?? 120;
+    (profile?.preferences as any)?.default_rest_seconds ?? 60;
 
   return (
     <UserPreferencesProvider distanceUnit={distanceUnit} weightUnit={weightUnit} defaultRestSeconds={defaultRestSeconds}>

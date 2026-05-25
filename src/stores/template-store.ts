@@ -178,7 +178,7 @@ export const useTemplateStore = create<State & Actions>()((set, get) => ({
           superset_group: se.superset_group,
           target_sets: 3,
           target_reps: "8-12",
-          rest_seconds: 120,
+          rest_seconds: 60,
         }))
       );
     }
@@ -207,7 +207,7 @@ export const useTemplateStore = create<State & Actions>()((set, get) => ({
       supersetGroup: se.superset_group,
       targetSets: 3,
       targetReps: "8-12",
-      restSeconds: 120,
+      restSeconds: 60,
     }));
 
     return get().createTemplate(name, exercises);

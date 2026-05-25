@@ -15,6 +15,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { useWorkoutStore } from "@/stores/workout-store";
 import { useTemplateStore } from "@/stores/template-store";
+import { useUserPreferences } from "@/contexts/user-preferences-context";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 
 type View = "main" | "templates";
@@ -26,6 +27,7 @@ export function StartWorkoutButton({ variant = "default" }: { variant?: "default
   const [loading, setLoading] = useState<string | null>(null); // null | "blank" | templateId
   const { initSession, startFromTemplate } = useWorkoutStore();
   const { templates, loaded, loadTemplates } = useTemplateStore();
+  const { defaultRestSeconds } = useUserPreferences();
 
   // Load templates when dialog opens to template view
   useEffect(() => {
@@ -69,7 +71,7 @@ export function StartWorkoutButton({ variant = "default" }: { variant?: "default
 
   async function startTemplate(templateId: string) {
     setLoading(templateId);
-    const sessionId = await startFromTemplate(templateId);
+    const sessionId = await startFromTemplate(templateId, defaultRestSeconds);
     if (!sessionId) {
       toast.error("Failed to start workout");
       setLoading(null);

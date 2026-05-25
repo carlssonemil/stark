@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useWorkoutStore } from "@/stores/workout-store";
+import { useUserPreferences } from "@/contexts/user-preferences-context";
 
 type TodayExercise = { name: string; muscleGroup: string };
 
@@ -19,11 +20,12 @@ type Props = {
 export function TodayWorkoutCard({ templateId, templateName, exercises }: Props) {
   const router = useRouter();
   const { startFromTemplate } = useWorkoutStore();
+  const { defaultRestSeconds } = useUserPreferences();
   const [starting, setStarting] = useState(false);
 
   async function handleStart() {
     setStarting(true);
-    const sessionId = await startFromTemplate(templateId);
+    const sessionId = await startFromTemplate(templateId, defaultRestSeconds);
     if (!sessionId) {
       toast.error("Failed to start workout");
       setStarting(false);
