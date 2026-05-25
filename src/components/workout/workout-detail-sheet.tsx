@@ -268,6 +268,7 @@ export function WorkoutDetailSheet({ sessionId, onClose, onDeleted }: Props) {
     setDeleting(false);
     setDeleteOpen(false);
     toast.success("Workout deleted");
+    router.refresh();
     onDeleted?.(sessionId);
     onClose();
   }

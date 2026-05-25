@@ -3,6 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { StartWorkoutButton } from "@/components/workout/start-workout-button";
 import { TodayWorkoutCard } from "@/components/workout/today-workout-card";
 import { ResumeWorkoutBanner } from "@/components/workout/resume-workout-banner";
+import { HomeRefresher } from "@/components/home-refresher";
 
 export default async function HomePage({
   searchParams,
@@ -86,6 +87,7 @@ export default async function HomePage({
 
   return (
     <div className="space-y-4 p-4 pt-6">
+      <HomeRefresher />
       <header>
         <p className="text-sm text-muted-foreground">{today}</p>
         <h1 className="text-2xl font-bold">Hey, {firstName} 👋</h1>

@@ -80,7 +80,7 @@ type WorkoutActions = {
   deleteSet: (sessionExerciseId: string, localId: string) => Promise<void>;
   groupAsSuperset: (ids: string[]) => Promise<void>;
   ungroupSuperset: (sessionExerciseId: string) => Promise<void>;
-  cancelWorkout: () => void;
+  cancelWorkout: () => Promise<void>;
   endWorkout: () => Promise<string | null>;
   reset: () => void;
 };
@@ -1020,12 +1020,17 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     );
   },
 
-  cancelWorkout: () => {
+  cancelWorkout: async () => {
     const { sessionId } = get();
     set(initialState);
     if (!sessionId) return;
     const supabase = createClient();
-    supabase.from("workout_sessions").delete().eq("id", sessionId);
+    try {
+      await supabase.from("workout_sessions").delete().eq("id", sessionId);
+    } catch {
+      // Network failure — session stays active in DB but HomeRefresher
+      // will re-check next time the user returns to the home page.
+    }
   },
 
   endWorkout: async () => {

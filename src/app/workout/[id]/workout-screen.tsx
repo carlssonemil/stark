@@ -123,10 +123,11 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
     }
   }
 
-  function handleCancelWorkout() {
+  async function handleCancelWorkout() {
+    const capturedId = storedId;
     setDiscarding(true);
-    cancelWorkout();
-    router.push(`/?discarded=${storedId}`);
+    await cancelWorkout();
+    router.push(`/?discarded=${capturedId}`);
   }
 
   async function handleEndWorkout() {
