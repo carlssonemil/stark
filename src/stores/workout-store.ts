@@ -573,21 +573,23 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
   addSet: async (sessionExerciseId) => {
     const exercise = get().exercises.find((e) => e.sessionExerciseId === sessionExerciseId);
     if (!exercise) return;
-    const workingCount = exercise.sets.filter((s) => !s.isWarmup).length;
-    const prev = exercise.previousSets?.[workingCount] ?? null;
+    const workingSets = exercise.sets.filter((s) => !s.isWarmup);
+    const workingCount = workingSets.length;
+    const prevSession = exercise.previousSets?.[workingCount] ?? null;
+    const lastCurrentSet = workingSets[workingCount - 1] ?? null;
     const localId = uuid();
     const newSet: WorkoutSet = {
       localId,
       supabaseId: null,
       setNumber: workingCount + 1,
-      weight: prev?.weight ?? 0,
-      reps: prev?.reps ?? 0,
+      weight: prevSession?.weight ?? lastCurrentSet?.weight ?? 0,
+      reps: prevSession?.reps ?? lastCurrentSet?.reps ?? 0,
       rir: null,
       isWarmup: false,
       completed: false,
-      durationSeconds: prev?.durationSeconds ?? null,
-      distance: prev?.distance ?? null,
-      incline: prev?.incline ?? null,
+      durationSeconds: prevSession?.durationSeconds ?? lastCurrentSet?.durationSeconds ?? null,
+      distance: prevSession?.distance ?? lastCurrentSet?.distance ?? null,
+      incline: prevSession?.incline ?? lastCurrentSet?.incline ?? null,
     };
 
     set((state) => ({
