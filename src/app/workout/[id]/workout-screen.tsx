@@ -142,6 +142,7 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
     try {
       const completedId = await endWorkout();
       if (!completedId) {
+        router.refresh();
         router.push("/");
         return;
       }

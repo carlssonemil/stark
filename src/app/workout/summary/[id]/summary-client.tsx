@@ -208,7 +208,7 @@ export function SummaryClient({ session, exercises, newPRs }: Props) {
         <Button
           className="w-full"
           size="lg"
-          onClick={() => router.push("/")}
+          onClick={() => { router.refresh(); router.push("/"); }}
         >
           Done
           <ChevronRight className="ml-1 h-4 w-4" />
