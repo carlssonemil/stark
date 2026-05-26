@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { createClient } from "@/lib/supabase/client";
-import { applyDoubleProgression, DEFAULT_PROGRESSION_REP_TARGET } from "@/lib/workout/progression";
+import { applyDoubleProgression, topSetForProgression, DEFAULT_PROGRESSION_REP_TARGET } from "@/lib/workout/progression";
 
 function uuid(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -285,8 +285,9 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
         const trackingType = ((te.exercises as any)?.tracking_type ?? 'weight_reps') as 'weight_reps' | 'duration' | 'cardio';
         const increment: number = se?.progression_increment ?? 2.5;
 
+        const topPrev = topSetForProgression(previousSets);
         const setsBase = Array.from({ length: targetSets }, (_, i) => {
-          const { weight, reps } = applyDoubleProgression(previousSets?.[i], trackingType, increment, progressionRepTarget);
+          const { weight, reps } = applyDoubleProgression(topPrev, trackingType, increment, progressionRepTarget);
           return {
             localId: uuid(),
             supabaseId: null as string | null,
@@ -464,9 +465,10 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     const addTrackingType = (exercise as any).tracking_type ?? 'weight_reps';
     const addIncrement = 2.5;
     const addRepTarget = get().progressionRepTarget;
+    const addTopPrev = topSetForProgression(previousSets);
     const setsBase = previousSets
       ? previousSets.map((prev, i) => {
-          const { weight, reps } = applyDoubleProgression(prev, addTrackingType, addIncrement, addRepTarget);
+          const { weight, reps } = applyDoubleProgression(addTopPrev, addTrackingType, addIncrement, addRepTarget);
           return {
             localId: uuid(),
             supabaseId: null as string | null,
@@ -588,9 +590,10 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     const swapTrackingType = ((newExercise as any).tracking_type ?? 'weight_reps') as 'weight_reps' | 'duration' | 'cardio';
     const swapIncrement = 2.5;
     const swapRepTarget = get().progressionRepTarget;
+    const swapTopPrev = topSetForProgression(previousSets);
     const swapSetsBase = previousSets
       ? previousSets.map((prev, i) => {
-          const { weight, reps } = applyDoubleProgression(prev, swapTrackingType, swapIncrement, swapRepTarget);
+          const { weight, reps } = applyDoubleProgression(swapTopPrev, swapTrackingType, swapIncrement, swapRepTarget);
           return {
             localId: uuid(),
             supabaseId: null as string | null,
