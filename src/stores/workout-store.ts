@@ -161,6 +161,48 @@ function cancelSave(localId: string): void {
   if (t) { clearTimeout(t); saveTimers.delete(localId); }
 }
 
+function fisherYates<T>(arr: T[]): void {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+}
+
+function shuffleExercisesGrouped(exercises: any[]): any[] {
+  // Group into atomic units: standalone exercises or superset blocks
+  const supersetMap = new Map<number, any[]>();
+  const standalone: any[] = [];
+  for (const ex of exercises) {
+    if (ex.superset_group !== null && ex.superset_group !== undefined) {
+      if (!supersetMap.has(ex.superset_group)) supersetMap.set(ex.superset_group, []);
+      supersetMap.get(ex.superset_group)!.push(ex);
+    } else {
+      standalone.push(ex);
+    }
+  }
+  for (const g of supersetMap.values()) g.sort((a, b) => a.order - b.order);
+
+  type Unit = { equipment: string; exercises: any[] };
+  const units: Unit[] = [
+    ...standalone.map((ex) => ({ equipment: (ex.exercises?.equipment ?? ex.equipment ?? 'other') as string, exercises: [ex] })),
+    ...Array.from(supersetMap.values()).map((g) => ({ equipment: (g[0].exercises?.equipment ?? g[0].equipment ?? 'other') as string, exercises: g })),
+  ];
+
+  // Group units by equipment type
+  const byEquipment = new Map<string, Unit[]>();
+  for (const u of units) {
+    if (!byEquipment.has(u.equipment)) byEquipment.set(u.equipment, []);
+    byEquipment.get(u.equipment)!.push(u);
+  }
+
+  // Shuffle within each equipment group, then shuffle the groups
+  for (const group of byEquipment.values()) fisherYates(group);
+  const groups = Array.from(byEquipment.values());
+  fisherYates(groups);
+
+  return groups.flat().flatMap((u) => u.exercises);
+}
+
 export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get) => ({
   ...initialState,
 
@@ -184,18 +226,30 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     if (error || !session) return null;
     const sessionId = (session as any).id;
 
-    const { data: templateExercises } = await supabase
-      .from("template_exercises")
-      .select(
-        "exercise_id, order, superset_group, target_sets, rest_seconds, progression_increment, exercises(id, name, muscle_group, equipment, tracking_type)"
-      )
-      .eq("template_id", templateId)
-      .order("order");
+    const [{ data: templateMeta }, { data: templateExercisesRaw }] = await Promise.all([
+      supabase.from("workout_templates").select("randomize_order").eq("id", templateId).single(),
+      supabase
+        .from("template_exercises")
+        .select(
+          "exercise_id, order, superset_group, target_sets, rest_seconds, progression_increment, exercises(id, name, muscle_group, equipment, tracking_type)"
+        )
+        .eq("template_id", templateId)
+        .order("order"),
+    ]);
 
-    if (!templateExercises || templateExercises.length === 0) {
+    if (!templateExercisesRaw || templateExercisesRaw.length === 0) {
       set({ sessionId, status: "active", startedAt: new Date(), templateId, initialTemplateExerciseIds: [] });
       return sessionId;
     }
+
+    let orderedExercises: any[] = templateExercisesRaw as any[];
+    if ((templateMeta as any)?.randomize_order) {
+      orderedExercises = shuffleExercisesGrouped(orderedExercises);
+    }
+    // Reassign order values 0, 1, 2, … after any shuffle
+    orderedExercises = orderedExercises.map((te, i) => ({ ...te, order: i }));
+
+    const templateExercises = orderedExercises;
 
     // Insert session_exercises
     const { data: sessionExercises } = await supabase

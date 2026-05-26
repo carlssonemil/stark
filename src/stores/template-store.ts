@@ -18,6 +18,7 @@ export type TemplateExercise = TemplateExerciseInput & { id: string };
 export type Template = {
   id: string;
   name: string;
+  randomizeOrder: boolean;
   exercises: TemplateExercise[];
 };
 
@@ -30,12 +31,14 @@ type Actions = {
   loadTemplates: () => Promise<void>;
   createTemplate: (
     name: string,
-    exercises: TemplateExerciseInput[]
+    exercises: TemplateExerciseInput[],
+    randomizeOrder?: boolean
   ) => Promise<Template | null>;
   updateTemplate: (
     id: string,
     name: string,
-    exercises: TemplateExerciseInput[]
+    exercises: TemplateExerciseInput[],
+    randomizeOrder?: boolean
   ) => Promise<void>;
   deleteTemplate: (id: string) => void;
   syncFromSession: (templateId: string, sessionId: string) => Promise<void>;
@@ -54,7 +57,7 @@ export const useTemplateStore = create<State & Actions>()((set, get) => ({
     const { data } = await supabase
       .from("workout_templates")
       .select(
-        `id, name,
+        `id, name, randomize_order,
          template_exercises(
            id, exercise_id, order, superset_group, target_sets, target_reps, rest_seconds,
            exercises(id, name, muscle_group, equipment)
@@ -67,6 +70,7 @@ export const useTemplateStore = create<State & Actions>()((set, get) => ({
     const templates: Template[] = (data as any[]).map((t) => ({
       id: t.id,
       name: t.name,
+      randomizeOrder: t.randomize_order ?? false,
       exercises: ((t.template_exercises ?? []) as any[])
         .sort((a: any, b: any) => a.order - b.order)
         .map((te: any) => ({
@@ -86,7 +90,7 @@ export const useTemplateStore = create<State & Actions>()((set, get) => ({
     set({ templates, loaded: true });
   },
 
-  createTemplate: async (name, exercises) => {
+  createTemplate: async (name, exercises, randomizeOrder = false) => {
     const supabase = createClient();
     const {
       data: { user },
@@ -95,8 +99,8 @@ export const useTemplateStore = create<State & Actions>()((set, get) => ({
 
     const { data: template, error } = await supabase
       .from("workout_templates")
-      .insert({ user_id: user.id, name })
-      .select("id, name")
+      .insert({ user_id: user.id, name, randomize_order: randomizeOrder })
+      .select("id, name, randomize_order")
       .single();
 
     if (error || !template) return null;
@@ -119,6 +123,7 @@ export const useTemplateStore = create<State & Actions>()((set, get) => ({
     const newTemplate: Template = {
       id: templateId,
       name: (template as any).name,
+      randomizeOrder: (template as any).randomize_order ?? false,
       exercises: exercises.map((e, i) => ({ ...e, id: `local-${i}` })),
     };
 
@@ -126,9 +131,9 @@ export const useTemplateStore = create<State & Actions>()((set, get) => ({
     return newTemplate;
   },
 
-  updateTemplate: async (id, name, exercises) => {
+  updateTemplate: async (id, name, exercises, randomizeOrder = false) => {
     const supabase = createClient();
-    await supabase.from("workout_templates").update({ name }).eq("id", id);
+    await supabase.from("workout_templates").update({ name, randomize_order: randomizeOrder }).eq("id", id);
     await supabase.from("template_exercises").delete().eq("template_id", id);
 
     if (exercises.length > 0) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { Loader, Minus, Plus, Search, Trash2, X } from "lucide-react";
+import { Loader, Minus, Plus, Search, Shuffle, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   Sheet,
@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -65,6 +66,7 @@ export function CreateEditTemplateSheet({
 
   const [name, setName] = useState("");
   const [exercisesToBuild, setExercisesToBuild] = useState<ExerciseToBuild[]>([]);
+  const [randomizeOrder, setRandomizeOrder] = useState(false);
   const [saving, setSaving] = useState(false);
 
   // Exercise picker sub-sheet state
@@ -77,6 +79,7 @@ export function CreateEditTemplateSheet({
   useEffect(() => {
     if (open) {
       setName(template?.name ?? "");
+      setRandomizeOrder(template?.randomizeOrder ?? false);
       setExercisesToBuild(
         template?.exercises.map((e) => ({
           exerciseId: e.exerciseId,
@@ -167,10 +170,10 @@ export function CreateEditTemplateSheet({
     const exercises = exercisesToBuild.map((e, i) => ({ ...e, order: i }));
 
     if (template) {
-      await updateTemplate(template.id, trimmedName, exercises);
+      await updateTemplate(template.id, trimmedName, exercises, randomizeOrder);
       toast.success("Template updated");
     } else {
-      const created = await createTemplate(trimmedName, exercises);
+      const created = await createTemplate(trimmedName, exercises, randomizeOrder);
       if (!created) {
         toast.error("Failed to create template");
         setSaving(false);
@@ -263,6 +266,19 @@ export function CreateEditTemplateSheet({
 
             {/* Footer buttons */}
             <div className="shrink-0 space-y-2 border-t border-border/50 pt-3">
+              <div className="flex items-center justify-between rounded-xl border border-border/60 bg-card px-3 py-2.5">
+                <div className="flex items-center gap-2">
+                  <Shuffle className="h-4 w-4 text-muted-foreground" />
+                  <div>
+                    <p className="text-sm font-medium">Randomize order</p>
+                    <p className="text-xs text-muted-foreground">Shuffles exercises each session, keeping same-equipment together</p>
+                  </div>
+                </div>
+                <Switch
+                  checked={randomizeOrder}
+                  onCheckedChange={setRandomizeOrder}
+                />
+              </div>
               <Button
                 variant="outline"
                 className="w-full"
