@@ -582,14 +582,14 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
       localId,
       supabaseId: null,
       setNumber: workingCount + 1,
-      weight: prevSession?.weight ?? lastCurrentSet?.weight ?? 0,
-      reps: prevSession?.reps ?? lastCurrentSet?.reps ?? 0,
+      weight: lastCurrentSet?.weight ?? prevSession?.weight ?? 0,
+      reps: lastCurrentSet?.reps ?? prevSession?.reps ?? 0,
       rir: null,
       isWarmup: false,
       completed: false,
-      durationSeconds: prevSession?.durationSeconds ?? lastCurrentSet?.durationSeconds ?? null,
-      distance: prevSession?.distance ?? lastCurrentSet?.distance ?? null,
-      incline: prevSession?.incline ?? lastCurrentSet?.incline ?? null,
+      durationSeconds: lastCurrentSet?.durationSeconds ?? prevSession?.durationSeconds ?? null,
+      distance: lastCurrentSet?.distance ?? prevSession?.distance ?? null,
+      incline: lastCurrentSet?.incline ?? prevSession?.incline ?? null,
     };
 
     set((state) => ({
