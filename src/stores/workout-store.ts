@@ -135,6 +135,11 @@ async function fetchPreviousSets(
     : null;
 }
 
+function roundToIncrement(value: number, increment: number): number {
+  if (increment <= 0) return value;
+  return Math.round(value / increment) * increment;
+}
+
 // Sorts warmup sets to the front and renumbers working sets 1, 2, 3…
 function reorderAndRenumber(sets: WorkoutSet[]): WorkoutSet[] {
   const warmups = sets.filter((s) => s.isWarmup);
@@ -297,9 +302,27 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
           };
         });
 
+        const warmupBase = (trackingType === 'weight_reps' && (setsBase[0]?.weight ?? 0) > 0)
+          ? [{
+              localId: uuid(),
+              supabaseId: null as string | null,
+              setNumber: 0,
+              weight: roundToIncrement(setsBase[0].weight * 0.45, increment),
+              reps: setsBase[0].reps,
+              rir: null,
+              isWarmup: true,
+              completed: false,
+              durationSeconds: null,
+              distance: null,
+              incline: null,
+            }]
+          : [];
+
+        const allSetsBase = [...warmupBase, ...setsBase];
+
         const { data: insertedSets } = await supabase
           .from("sets")
-          .insert(setsBase.map((s) => ({
+          .insert(allSetsBase.map((s) => ({
             session_exercise_id: se?.id ?? "",
             set_number: s.setNumber,
             weight: s.weight,
@@ -311,11 +334,13 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
             incline: s.incline,
             completed_at: null,
           })))
-          .select("id, set_number");
+          .select("id, set_number, is_warmup");
 
-        const sets: WorkoutSet[] = setsBase.map((s) => ({
+        const sets: WorkoutSet[] = allSetsBase.map((s) => ({
           ...s,
-          supabaseId: (insertedSets as any[] | null)?.find((r) => r.set_number === s.setNumber)?.id ?? null,
+          supabaseId: (insertedSets as any[] | null)?.find(
+            (r) => r.set_number === s.setNumber && r.is_warmup === s.isWarmup
+          )?.id ?? null,
         }));
 
         return {
@@ -470,9 +495,27 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
           incline: null,
         }];
 
+    const addWarmupBase = (addTrackingType === 'weight_reps' && (setsBase[0]?.weight ?? 0) > 0)
+      ? [{
+          localId: uuid(),
+          supabaseId: null as string | null,
+          setNumber: 0,
+          weight: roundToIncrement(setsBase[0].weight * 0.45, addIncrement),
+          reps: setsBase[0].reps,
+          rir: null,
+          isWarmup: true,
+          completed: false,
+          durationSeconds: null,
+          distance: null,
+          incline: null,
+        }]
+      : [];
+
+    const addAllSetsBase = [...addWarmupBase, ...setsBase];
+
     const { data: insertedSets } = await supabase
       .from("sets")
-      .insert(setsBase.map((s) => ({
+      .insert(addAllSetsBase.map((s) => ({
         session_exercise_id: sessionExerciseId,
         set_number: s.setNumber,
         weight: s.weight,
@@ -484,11 +527,13 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
         incline: s.incline,
         completed_at: null,
       })))
-      .select("id, set_number");
+      .select("id, set_number, is_warmup");
 
-    const sets: WorkoutSet[] = setsBase.map((s) => ({
+    const sets: WorkoutSet[] = addAllSetsBase.map((s) => ({
       ...s,
-      supabaseId: (insertedSets as any[] | null)?.find((r) => r.set_number === s.setNumber)?.id ?? null,
+      supabaseId: (insertedSets as any[] | null)?.find(
+        (r) => r.set_number === s.setNumber && r.is_warmup === s.isWarmup
+      )?.id ?? null,
     }));
 
     set((state) => ({
@@ -574,9 +619,27 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
           incline: null,
         }];
 
+    const swapWarmupBase = (swapTrackingType === 'weight_reps' && (swapSetsBase[0]?.weight ?? 0) > 0)
+      ? [{
+          localId: uuid(),
+          supabaseId: null as string | null,
+          setNumber: 0,
+          weight: roundToIncrement(swapSetsBase[0].weight * 0.45, swapIncrement),
+          reps: swapSetsBase[0].reps,
+          rir: null,
+          isWarmup: true,
+          completed: false,
+          durationSeconds: null,
+          distance: null,
+          incline: null,
+        }]
+      : [];
+
+    const swapAllSetsBase = [...swapWarmupBase, ...swapSetsBase];
+
     const { data: swapInsertedSets } = await supabase
       .from("sets")
-      .insert(swapSetsBase.map((s) => ({
+      .insert(swapAllSetsBase.map((s) => ({
         session_exercise_id: sessionExerciseId,
         set_number: s.setNumber,
         weight: s.weight,
@@ -588,11 +651,13 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
         incline: s.incline,
         completed_at: null,
       })))
-      .select("id, set_number");
+      .select("id, set_number, is_warmup");
 
-    const swapSets: WorkoutSet[] = swapSetsBase.map((s) => ({
+    const swapSets: WorkoutSet[] = swapAllSetsBase.map((s) => ({
       ...s,
-      supabaseId: (swapInsertedSets as any[] | null)?.find((r) => r.set_number === s.setNumber)?.id ?? null,
+      supabaseId: (swapInsertedSets as any[] | null)?.find(
+        (r) => r.set_number === s.setNumber && r.is_warmup === s.isWarmup
+      )?.id ?? null,
     }));
 
     set((state) => ({
