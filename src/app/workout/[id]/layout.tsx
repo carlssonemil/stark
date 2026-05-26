@@ -9,6 +9,7 @@ export default async function WorkoutLayout({ children }: { children: React.Reac
   let weightUnit: WeightUnit = "kg";
   let distanceUnit: DistanceUnit = "km";
   let defaultRestSeconds = 60;
+  let progressionRepTarget = 8;
   if (user) {
     const { data: profile } = await supabase
       .from("profiles")
@@ -19,10 +20,11 @@ export default async function WorkoutLayout({ children }: { children: React.Reac
     if (profile?.preferred_distance_unit === "mi") distanceUnit = "mi";
     const prefs = profile?.preferences as any;
     if (typeof prefs?.default_rest_seconds === "number") defaultRestSeconds = prefs.default_rest_seconds;
+    if (typeof prefs?.progression_rep_target === "number") progressionRepTarget = prefs.progression_rep_target;
   }
 
   return (
-    <UserPreferencesProvider weightUnit={weightUnit} distanceUnit={distanceUnit} defaultRestSeconds={defaultRestSeconds}>
+    <UserPreferencesProvider weightUnit={weightUnit} distanceUnit={distanceUnit} defaultRestSeconds={defaultRestSeconds} progressionRepTarget={progressionRepTarget}>
       <div className="flex h-dvh flex-col items-center overflow-hidden bg-background">
         <div className="flex h-full w-full max-w-3xl flex-col overflow-hidden">
           {children}

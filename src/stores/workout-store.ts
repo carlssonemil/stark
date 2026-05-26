@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { createClient } from "@/lib/supabase/client";
+import { applyDoubleProgression, DEFAULT_PROGRESSION_REP_TARGET } from "@/lib/workout/progression";
 
 function uuid(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -36,6 +37,7 @@ export type WorkoutExercise = {
   order: number;
   supersetGroup: number | null;
   restSeconds: number;
+  progressionIncrement: number;
   sets: WorkoutSet[];
   previousSets: Array<{ weight: number; reps: number; rir: number | null; durationSeconds: number | null; distance: number | null; incline: number | null }> | null;
 };
@@ -47,12 +49,13 @@ type WorkoutState = {
   startedAt: Date | null;
   templateId: string | null;
   initialTemplateExerciseIds: string[];
+  progressionRepTarget: number;
 };
 
 type WorkoutActions = {
   initSession: (sessionId: string) => void;
   loadSession: (sessionId: string) => Promise<void>;
-  startFromTemplate: (templateId: string, defaultRestSeconds?: number) => Promise<string | null>;
+  startFromTemplate: (templateId: string, defaultRestSeconds?: number, progressionRepTarget?: number) => Promise<string | null>;
   addExercise: (exercise: {
     id: string;
     name: string;
@@ -66,6 +69,7 @@ type WorkoutActions = {
     restSeconds?: number
   ) => Promise<void>;
   setExerciseRestSeconds: (sessionExerciseId: string, seconds: number) => Promise<void>;
+  setExerciseProgressionIncrement: (sessionExerciseId: string, increment: number) => Promise<void>;
   reorderExercises: (activeId: string, overId: string) => Promise<void>;
   addSet: (sessionExerciseId: string) => Promise<void>;
   addWarmupSet: (sessionExerciseId: string) => Promise<void>;
@@ -92,6 +96,7 @@ const initialState: WorkoutState = {
   startedAt: null,
   templateId: null,
   initialTemplateExerciseIds: [],
+  progressionRepTarget: DEFAULT_PROGRESSION_REP_TARGET,
 };
 
 async function fetchPreviousSets(
@@ -163,7 +168,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     set({ sessionId, status: "active", startedAt: new Date() });
   },
 
-  startFromTemplate: async (templateId, defaultRestSeconds = 60) => {
+  startFromTemplate: async (templateId, defaultRestSeconds = 60, progressionRepTarget = DEFAULT_PROGRESSION_REP_TARGET) => {
     const supabase = createClient();
     const {
       data: { user },
@@ -182,7 +187,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     const { data: templateExercises } = await supabase
       .from("template_exercises")
       .select(
-        "exercise_id, order, superset_group, target_sets, rest_seconds, exercises(id, name, muscle_group, equipment, tracking_type)"
+        "exercise_id, order, superset_group, target_sets, rest_seconds, progression_increment, exercises(id, name, muscle_group, equipment, tracking_type)"
       )
       .eq("template_id", templateId)
       .order("order");
@@ -202,9 +207,10 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
           order: te.order,
           superset_group: te.superset_group,
           rest_seconds: defaultRestSeconds,
+          progression_increment: te.progression_increment ?? 2.5,
         }))
       )
-      .select("id, exercise_id, order, superset_group, rest_seconds");
+      .select("id, exercise_id, order, superset_group, rest_seconds, progression_increment");
 
     if (!sessionExercises) return null;
 
@@ -217,20 +223,25 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
         const se = seByOrder.get(te.order);
         const previousSets = await fetchPreviousSets(supabase, te.exercise_id, user.id);
         const targetSets: number = te.target_sets ?? 3;
+        const trackingType = ((te.exercises as any)?.tracking_type ?? 'weight_reps') as 'weight_reps' | 'duration' | 'cardio';
+        const increment: number = se?.progression_increment ?? 2.5;
 
-        const setsBase = Array.from({ length: targetSets }, (_, i) => ({
-          localId: uuid(),
-          supabaseId: null as string | null,
-          setNumber: i + 1,
-          weight: previousSets?.[i]?.weight ?? 0,
-          reps: previousSets?.[i]?.reps ?? 0,
-          rir: null,
-          isWarmup: false,
-          completed: false,
-          durationSeconds: previousSets?.[i]?.durationSeconds ?? null,
-          distance: previousSets?.[i]?.distance ?? null,
-          incline: previousSets?.[i]?.incline ?? null,
-        }));
+        const setsBase = Array.from({ length: targetSets }, (_, i) => {
+          const { weight, reps } = applyDoubleProgression(previousSets?.[i], trackingType, increment, progressionRepTarget);
+          return {
+            localId: uuid(),
+            supabaseId: null as string | null,
+            setNumber: i + 1,
+            weight,
+            reps,
+            rir: null,
+            isWarmup: false,
+            completed: false,
+            durationSeconds: previousSets?.[i]?.durationSeconds ?? null,
+            distance: previousSets?.[i]?.distance ?? null,
+            incline: previousSets?.[i]?.incline ?? null,
+          };
+        });
 
         const { data: insertedSets } = await supabase
           .from("sets")
@@ -259,10 +270,11 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
           name: (te.exercises as any)?.name ?? "",
           muscleGroup: (te.exercises as any)?.muscle_group ?? "",
           equipment: (te.exercises as any)?.equipment ?? "",
-          trackingType: ((te.exercises as any)?.tracking_type ?? 'weight_reps') as 'weight_reps' | 'duration' | 'cardio',
+          trackingType,
           order: te.order,
           supersetGroup: te.superset_group,
           restSeconds: se?.rest_seconds ?? defaultRestSeconds,
+          progressionIncrement: increment,
           sets,
           previousSets,
         };
@@ -278,6 +290,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
       startedAt: new Date(),
       templateId,
       initialTemplateExerciseIds,
+      progressionRepTarget,
     });
 
     return sessionId;
@@ -295,7 +308,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     const { data } = await supabase
       .from("session_exercises")
       .select(
-        "id, exercise_id, order, superset_group, rest_seconds, exercises(id, name, muscle_group, equipment, tracking_type), sets(id, set_number, weight, reps, rir, is_warmup, duration_seconds, distance, incline, completed_at)"
+        "id, exercise_id, order, superset_group, rest_seconds, progression_increment, exercises(id, name, muscle_group, equipment, tracking_type), sets(id, set_number, weight, reps, rir, is_warmup, duration_seconds, distance, incline, completed_at)"
       )
       .eq("session_id", sessionId)
       .order("order");
@@ -318,6 +331,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
         order: se.order,
         supersetGroup: se.superset_group,
         restSeconds: se.rest_seconds ?? 120,
+        progressionIncrement: se.progression_increment ?? 2.5,
         sets: rawSets.map((s: any) => ({
           localId: s.id,
           supabaseId: s.id,
@@ -368,20 +382,26 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     }
 
     const sessionExerciseId = (se as any).id;
+    const addTrackingType = (exercise as any).tracking_type ?? 'weight_reps';
+    const addIncrement = 2.5;
+    const addRepTarget = get().progressionRepTarget;
     const setsBase = previousSets
-      ? previousSets.map((prev, i) => ({
-          localId: uuid(),
-          supabaseId: null as string | null,
-          setNumber: i + 1,
-          weight: prev.weight,
-          reps: prev.reps,
-          rir: null,
-          isWarmup: false,
-          completed: false,
-          durationSeconds: prev.durationSeconds,
-          distance: prev.distance,
-          incline: prev.incline,
-        }))
+      ? previousSets.map((prev, i) => {
+          const { weight, reps } = applyDoubleProgression(prev, addTrackingType, addIncrement, addRepTarget);
+          return {
+            localId: uuid(),
+            supabaseId: null as string | null,
+            setNumber: i + 1,
+            weight,
+            reps,
+            rir: null,
+            isWarmup: false,
+            completed: false,
+            durationSeconds: prev.durationSeconds,
+            distance: prev.distance,
+            incline: prev.incline,
+          };
+        })
       : [{
           localId: uuid(),
           supabaseId: null as string | null,
@@ -426,10 +446,11 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
           name: exercise.name,
           muscleGroup: exercise.muscle_group,
           equipment: exercise.equipment,
-          trackingType: ((exercise as any).tracking_type ?? 'weight_reps') as 'weight_reps' | 'duration' | 'cardio',
+          trackingType: (addTrackingType) as 'weight_reps' | 'duration' | 'cardio',
           order,
           supersetGroup: null,
           restSeconds,
+          progressionIncrement: addIncrement,
           sets,
           previousSets,
         },
@@ -465,20 +486,26 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
       previousSets = await fetchPreviousSets(supabase, newExercise.id, user.id);
     }
 
+    const swapTrackingType = ((newExercise as any).tracking_type ?? 'weight_reps') as 'weight_reps' | 'duration' | 'cardio';
+    const swapIncrement = 2.5;
+    const swapRepTarget = get().progressionRepTarget;
     const swapSetsBase = previousSets
-      ? previousSets.map((prev, i) => ({
-          localId: uuid(),
-          supabaseId: null as string | null,
-          setNumber: i + 1,
-          weight: prev.weight,
-          reps: prev.reps,
-          rir: null,
-          isWarmup: false,
-          completed: false,
-          durationSeconds: prev.durationSeconds,
-          distance: prev.distance,
-          incline: prev.incline,
-        }))
+      ? previousSets.map((prev, i) => {
+          const { weight, reps } = applyDoubleProgression(prev, swapTrackingType, swapIncrement, swapRepTarget);
+          return {
+            localId: uuid(),
+            supabaseId: null as string | null,
+            setNumber: i + 1,
+            weight,
+            reps,
+            rir: null,
+            isWarmup: false,
+            completed: false,
+            durationSeconds: prev.durationSeconds,
+            distance: prev.distance,
+            incline: prev.incline,
+          };
+        })
       : [{
           localId: uuid(),
           supabaseId: null as string | null,
@@ -523,7 +550,8 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
               name: newExercise.name,
               muscleGroup: newExercise.muscle_group,
               equipment: newExercise.equipment,
-              trackingType: ((newExercise as any).tracking_type ?? 'weight_reps') as 'weight_reps' | 'duration' | 'cardio',
+              trackingType: swapTrackingType,
+              progressionIncrement: swapIncrement,
               restSeconds,
               sets: swapSets,
               previousSets,
@@ -544,6 +572,56 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
       .from("session_exercises")
       .update({ rest_seconds: seconds })
       .eq("id", sessionExerciseId);
+  },
+
+  setExerciseProgressionIncrement: async (sessionExerciseId, increment) => {
+    const { exercises, progressionRepTarget, templateId } = get();
+    const exercise = exercises.find((e) => e.sessionExerciseId === sessionExerciseId);
+    if (!exercise) return;
+
+    // Recalculate weights for uncompleted working sets in weight-progression mode
+    const setsToUpdate = exercise.sets
+      .filter((s) => {
+        if (s.isWarmup || s.completed) return false;
+        const prev = exercise.previousSets?.[s.setNumber - 1];
+        return prev != null && prev.reps >= progressionRepTarget;
+      })
+      .map((s) => {
+        const prev = exercise.previousSets![s.setNumber - 1];
+        return { ...s, weight: prev.weight + increment };
+      });
+
+    const updatedSetMap = new Map(setsToUpdate.map((s) => [s.localId, s]));
+
+    set((state) => ({
+      exercises: state.exercises.map((e) =>
+        e.sessionExerciseId !== sessionExerciseId ? e : {
+          ...e,
+          progressionIncrement: increment,
+          sets: e.sets.map((s) => updatedSetMap.get(s.localId) ?? s),
+        }
+      ),
+    }));
+
+    const supabase = createClient();
+    await Promise.all([
+      supabase
+        .from("session_exercises")
+        .update({ progression_increment: increment })
+        .eq("id", sessionExerciseId),
+      ...(templateId
+        ? [supabase
+            .from("template_exercises")
+            .update({ progression_increment: increment })
+            .eq("template_id", templateId)
+            .eq("exercise_id", exercise.exerciseId)]
+        : []),
+      ...setsToUpdate
+        .filter((s) => s.supabaseId)
+        .map((s) =>
+          supabase.from("sets").update({ weight: s.weight }).eq("id", s.supabaseId!)
+        ),
+    ]);
   },
 
   reorderExercises: async (activeId, overId) => {

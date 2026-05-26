@@ -32,9 +32,11 @@ export default async function AppLayout({
     profile?.preferred_unit === "lbs" ? "lbs" : "kg";
   const defaultRestSeconds: number =
     (profile?.preferences as any)?.default_rest_seconds ?? 60;
+  const progressionRepTarget: number =
+    (profile?.preferences as any)?.progression_rep_target ?? 8;
 
   return (
-    <UserPreferencesProvider distanceUnit={distanceUnit} weightUnit={weightUnit} defaultRestSeconds={defaultRestSeconds}>
+    <UserPreferencesProvider distanceUnit={distanceUnit} weightUnit={weightUnit} defaultRestSeconds={defaultRestSeconds} progressionRepTarget={progressionRepTarget}>
       <PushSubscriptionSync />
       <div className="flex h-dvh overflow-hidden">
         <SideNav className="hidden lg:flex" />

@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Check, ChevronDown, ChevronUp, GripVertical, History, Link2, Link2Off, MoreHorizontal, Plus, RefreshCw, Timer, Trash2 } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, GripVertical, History, Link2, Link2Off, MoreHorizontal, Plus, RefreshCw, Timer, Trash2, TrendingUp } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -77,6 +77,8 @@ const REST_PRESETS = [
   { value: 300, label: "5 min" },
 ] as const;
 
+const PROGRESSION_PRESETS = [1.25, 2.5, 5, 10] as const;
+
 type Props = {
   exercise: WorkoutExercise;
   allExercises: WorkoutExercise[];
@@ -84,7 +86,7 @@ type Props = {
 };
 
 export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props) {
-  const { addSet, addWarmupSet, removeExercise, swapExercise, groupAsSuperset, ungroupSuperset, setExerciseRestSeconds } = useWorkoutStore();
+  const { addSet, addWarmupSet, removeExercise, swapExercise, groupAsSuperset, ungroupSuperset, setExerciseRestSeconds, setExerciseProgressionIncrement } = useWorkoutStore();
   const isFinished = useWorkoutStore(state => {
     const ex = state.exercises.find(e => e.sessionExerciseId === exercise.sessionExerciseId);
     if (!ex) return false;
@@ -107,6 +109,9 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
   const [showRestTimer, setShowRestTimer] = useState(false);
   const [pendingRestSeconds, setPendingRestSeconds] = useState(exercise.restSeconds);
+  const [showProgressionPicker, setShowProgressionPicker] = useState(false);
+  const [pendingIncrement, setPendingIncrement] = useState(exercise.progressionIncrement);
+  const [customIncrement, setCustomIncrement] = useState("");
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: exercise.sessionExerciseId });
@@ -203,6 +208,10 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
                 <Timer className="mr-2 h-4 w-4" />
                 Edit rest timer
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => { setPendingIncrement(exercise.progressionIncrement); setCustomIncrement(""); setShowProgressionPicker(true); }}>
+                <TrendingUp className="mr-2 h-4 w-4" />
+                Edit progression
+              </DropdownMenuItem>
               {isInSuperset ? (
                 <DropdownMenuItem onClick={() => ungroupSuperset(exercise.sessionExerciseId)}>
                   <Link2Off className="mr-2 h-4 w-4" />
@@ -274,6 +283,7 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
               isLastInSuperset={isLastInSuperset}
               trackingType={exercise.trackingType}
               restSeconds={exercise.restSeconds}
+              progressionIncrement={exercise.progressionIncrement}
             />
           ))}
         </div>
@@ -399,6 +409,57 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
               onClick={() => {
                 setExerciseRestSeconds(exercise.sessionExerciseId, pendingRestSeconds);
                 setShowRestTimer(false);
+              }}
+            >
+              Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showProgressionPicker} onOpenChange={setShowProgressionPicker}>
+        <DialogContent className="sm:max-w-xs">
+          <DialogHeader>
+            <DialogTitle>Weight Increment</DialogTitle>
+          </DialogHeader>
+          <RadioGroup
+            value={customIncrement ? "" : String(pendingIncrement)}
+            onValueChange={(v) => { setPendingIncrement(Number(v)); setCustomIncrement(""); }}
+            className="gap-1 py-1"
+          >
+            {PROGRESSION_PRESETS.map((value) => (
+              <label
+                key={value}
+                htmlFor={`prog-ex-${value}`}
+                className="flex cursor-pointer items-center justify-between rounded-lg px-3 py-2.5 transition-colors hover:bg-muted/50 has-[[data-state=checked]]:bg-primary/10"
+              >
+                <span className="text-sm font-medium">{value} {weightUnit}</span>
+                <RadioGroupItem value={String(value)} id={`prog-ex-${value}`} />
+              </label>
+            ))}
+          </RadioGroup>
+          <div className="flex items-center gap-2 px-1">
+            <input
+              type="text"
+              inputMode="decimal"
+              placeholder="Custom (e.g. 3.75)"
+              value={customIncrement}
+              onChange={(e) => {
+                const raw = e.target.value.replace(",", ".");
+                setCustomIncrement(e.target.value);
+                const parsed = parseFloat(raw);
+                if (!isNaN(parsed) && parsed > 0) setPendingIncrement(parsed);
+              }}
+              className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            />
+            <span className="shrink-0 text-sm text-muted-foreground">{weightUnit}</span>
+          </div>
+          <DialogFooter>
+            <Button
+              className="w-full"
+              onClick={() => {
+                setExerciseProgressionIncrement(exercise.sessionExerciseId, pendingIncrement);
+                setShowProgressionPicker(false);
               }}
             >
               Save

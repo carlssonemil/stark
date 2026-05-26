@@ -5,6 +5,7 @@ import { useRef, useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { useWorkoutStore, type WorkoutSet } from "@/stores/workout-store";
 import { useTimerStore } from "@/stores/timer-store";
+import { useUserPreferences } from "@/contexts/user-preferences-context";
 import { formatSetDuration } from "./exercise-card";
 
 function DecimalInput({ value, onCommit, placeholder, disabled, className }: {
@@ -60,11 +61,13 @@ type Props = {
   isLastInSuperset: boolean;
   trackingType: 'weight_reps' | 'duration' | 'cardio';
   restSeconds: number;
+  progressionIncrement: number;
 };
 
-export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, trackingType, restSeconds }: Props) {
+export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, trackingType, restSeconds, progressionIncrement }: Props) {
   const { updateSet, toggleWarmup, completeSet, uncompleteSet, deleteSet } = useWorkoutStore();
   const { start: startTimer } = useTimerStore();
+  const { progressionRepTarget } = useUserPreferences();
 
   const desiredRirRef = useRef<number | null>(set.rir);
   const [displayRir, setDisplayRir] = useState<number | null>(set.rir);
@@ -237,6 +240,12 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
     );
   }
 
+  const weightProgression = !set.isWarmup && !set.completed
+    && previousSet != null && previousSet.reps >= progressionRepTarget;
+  const repProgression = !set.isWarmup && !set.completed
+    && previousSet != null && previousSet.reps > 0
+    && previousSet.reps < progressionRepTarget;
+
   return (
     <div
       className={cn(
@@ -248,28 +257,38 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
       {setNumberButton}
 
       {/* Weight */}
-      <DecimalInput
-        className="w-full rounded-md bg-muted/50 px-2 py-2.5 text-center text-base font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
-        placeholder={previousSet ? String(previousSet.weight) : "0"}
-        value={set.weight}
-        onCommit={(v) => updateSet(sessionExerciseId, set.localId, { weight: v })}
-        disabled={set.completed}
-      />
+      <div className="relative">
+        <DecimalInput
+          className="w-full rounded-md bg-muted/50 px-2 py-2.5 text-center text-base font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
+          placeholder={previousSet ? String(previousSet.weight) : "0"}
+          value={set.weight}
+          onCommit={(v) => updateSet(sessionExerciseId, set.localId, { weight: v })}
+          disabled={set.completed}
+        />
+        {weightProgression && (
+          <span className="pointer-events-none absolute right-1 top-0.5 text-[10px] font-bold leading-none text-green-400">+{progressionIncrement}</span>
+        )}
+      </div>
 
       {/* Reps */}
-      <input
-        type="text"
-        inputMode="numeric"
-        className="w-full rounded-md bg-muted/50 px-2 py-2.5 text-center text-base font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
-        placeholder={previousSet ? String(previousSet.reps) : "0"}
-        value={set.reps > 0 ? set.reps : ""}
-        onFocus={(e) => e.target.select()}
-        onChange={(e) => {
-          const v = parseInt(e.target.value);
-          updateSet(sessionExerciseId, set.localId, { reps: isNaN(v) ? 0 : v });
-        }}
-        disabled={set.completed}
-      />
+      <div className="relative">
+        <input
+          type="text"
+          inputMode="numeric"
+          className="w-full rounded-md bg-muted/50 px-2 py-2.5 text-center text-base font-medium focus:bg-muted focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-default"
+          placeholder={previousSet ? String(previousSet.reps) : "0"}
+          value={set.reps > 0 ? set.reps : ""}
+          onFocus={(e) => e.target.select()}
+          onChange={(e) => {
+            const v = parseInt(e.target.value);
+            updateSet(sessionExerciseId, set.localId, { reps: isNaN(v) ? 0 : v });
+          }}
+          disabled={set.completed}
+        />
+        {repProgression && (
+          <span className="pointer-events-none absolute right-1 top-0.5 text-[10px] font-bold leading-none text-blue-400">↑</span>
+        )}
+      </div>
 
       {/* RIR tap-to-cycle */}
       <button

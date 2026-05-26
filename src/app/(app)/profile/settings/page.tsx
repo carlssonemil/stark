@@ -10,6 +10,7 @@ export default async function SettingsPage() {
   let preferredUnit: "kg" | "lbs" = "kg";
   let preferredDistanceUnit: "km" | "mi" = "km";
   let defaultRestSeconds = 120;
+  let progressionRepTarget = 8;
   if (user) {
     const { data: profile } = await supabase
       .from("profiles")
@@ -20,7 +21,8 @@ export default async function SettingsPage() {
     if (profile?.preferred_distance_unit === "mi") preferredDistanceUnit = "mi";
     const prefs = profile?.preferences as any;
     if (typeof prefs?.default_rest_seconds === "number") defaultRestSeconds = prefs.default_rest_seconds;
+    if (typeof prefs?.progression_rep_target === "number") progressionRepTarget = prefs.progression_rep_target;
   }
 
-  return <SettingsClient preferredUnit={preferredUnit} preferredDistanceUnit={preferredDistanceUnit} defaultRestSeconds={defaultRestSeconds} />;
+  return <SettingsClient preferredUnit={preferredUnit} preferredDistanceUnit={preferredDistanceUnit} defaultRestSeconds={defaultRestSeconds} progressionRepTarget={progressionRepTarget} />;
 }

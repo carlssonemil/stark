@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
-import { Bell, BellOff, CheckCircle2, ChevronLeft, Loader, LogOut, Monitor, Moon, Sun, Timer } from "lucide-react";
+import { Bell, BellOff, CheckCircle2, ChevronLeft, Loader, LogOut, Monitor, Moon, Sun, Timer, TrendingUp } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { subscribeToPush } from "@/lib/push-subscription";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,15 @@ const REST_PRESETS = [
   { value: 300, label: "5 min" },
 ] as const;
 
+const REP_TARGET_PRESETS = [
+  { value: 4, label: "4 reps" },
+  { value: 5, label: "5 reps" },
+  { value: 6, label: "6 reps" },
+  { value: 8, label: "8 reps" },
+  { value: 10, label: "10 reps" },
+  { value: 12, label: "12 reps" },
+] as const;
+
 const THEMES = [
   { value: "light", label: "Light", icon: Sun },
   { value: "dark", label: "Dark", icon: Moon },
@@ -33,9 +42,10 @@ interface Props {
   preferredUnit: "kg" | "lbs";
   preferredDistanceUnit: "km" | "mi";
   defaultRestSeconds: number;
+  progressionRepTarget: number;
 }
 
-export function SettingsClient({ preferredUnit: initialUnit, preferredDistanceUnit: initialDistanceUnit, defaultRestSeconds: initialRestSeconds }: Props) {
+export function SettingsClient({ preferredUnit: initialUnit, preferredDistanceUnit: initialDistanceUnit, defaultRestSeconds: initialRestSeconds, progressionRepTarget: initialRepTarget }: Props) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const [unit, setUnit] = useState<"kg" | "lbs">(initialUnit);
@@ -44,6 +54,8 @@ export function SettingsClient({ preferredUnit: initialUnit, preferredDistanceUn
   const [savingDistanceUnit, setSavingDistanceUnit] = useState(false);
   const [restSeconds, setRestSeconds] = useState(initialRestSeconds);
   const [savingRest, setSavingRest] = useState(false);
+  const [repTarget, setRepTarget] = useState(initialRepTarget);
+  const [savingRepTarget, setSavingRepTarget] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [notifPermission, setNotifPermission] = useState<NotificationPermission | "unsupported">("default");
   const [requestingPermission, setRequestingPermission] = useState(false);
@@ -124,6 +136,27 @@ export function SettingsClient({ preferredUnit: initialUnit, preferredDistanceUn
       setRestSeconds(initialRestSeconds);
     } finally {
       setSavingRest(false);
+    }
+  }
+
+  async function handleRepTargetChange(newTarget: number) {
+    if (newTarget === repTarget) return;
+    setRepTarget(newTarget);
+    setSavingRepTarget(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.rpc("set_profile_preference", {
+        p_key: "progression_rep_target",
+        p_value: newTarget,
+      });
+      if (error) throw error;
+      toast.success("Progression target updated");
+      router.refresh();
+    } catch {
+      toast.error("Failed to save setting");
+      setRepTarget(initialRepTarget);
+    } finally {
+      setSavingRepTarget(false);
     }
   }
 
@@ -248,6 +281,37 @@ export function SettingsClient({ preferredUnit: initialUnit, preferredDistanceUn
                     <FieldTitle>{label}</FieldTitle>
                   </FieldContent>
                   <RadioGroupItem value={String(value)} id={`rest-${value}`} />
+                </Field>
+              </FieldLabel>
+            ))}
+          </RadioGroup>
+        </CardContent>
+      </Card>
+
+      {/* Progression rep target */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base font-semibold">
+            <TrendingUp className="mr-2 inline-block h-4 w-4" />
+            Progression Target
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="mb-3 text-sm text-muted-foreground">
+            Hit this many reps and the weight increases next session. Fall short and reps increase by 1 instead.
+          </p>
+          <RadioGroup
+            value={String(repTarget)}
+            onValueChange={(v) => handleRepTargetChange(Number(v))}
+            disabled={savingRepTarget}
+          >
+            {REP_TARGET_PRESETS.map(({ value, label }) => (
+              <FieldLabel key={value} htmlFor={`rep-target-${value}`}>
+                <Field orientation="horizontal">
+                  <FieldContent>
+                    <FieldTitle>{label}</FieldTitle>
+                  </FieldContent>
+                  <RadioGroupItem value={String(value)} id={`rep-target-${value}`} />
                 </Field>
               </FieldLabel>
             ))}

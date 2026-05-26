@@ -27,7 +27,7 @@ export function StartWorkoutButton({ variant = "default" }: { variant?: "default
   const [loading, setLoading] = useState<string | null>(null); // null | "blank" | templateId
   const { initSession, startFromTemplate } = useWorkoutStore();
   const { templates, loaded, loadTemplates } = useTemplateStore();
-  const { defaultRestSeconds } = useUserPreferences();
+  const { defaultRestSeconds, progressionRepTarget } = useUserPreferences();
 
   // Load templates when dialog opens to template view
   useEffect(() => {
@@ -71,7 +71,7 @@ export function StartWorkoutButton({ variant = "default" }: { variant?: "default
 
   async function startTemplate(templateId: string) {
     setLoading(templateId);
-    const sessionId = await startFromTemplate(templateId, defaultRestSeconds);
+    const sessionId = await startFromTemplate(templateId, defaultRestSeconds, progressionRepTarget);
     if (!sessionId) {
       toast.error("Failed to start workout");
       setLoading(null);

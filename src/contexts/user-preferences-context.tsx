@@ -7,12 +7,14 @@ interface UserPreferences {
   distanceUnit: DistanceUnit;
   weightUnit: WeightUnit;
   defaultRestSeconds: number;
+  progressionRepTarget: number;
 }
 
 const UserPreferencesContext = createContext<UserPreferences>({
   distanceUnit: "km",
   weightUnit: "kg",
   defaultRestSeconds: 60,
+  progressionRepTarget: 8,
 });
 
 export function UserPreferencesProvider({
@@ -20,14 +22,16 @@ export function UserPreferencesProvider({
   distanceUnit,
   weightUnit,
   defaultRestSeconds,
+  progressionRepTarget,
 }: {
   children: React.ReactNode;
   distanceUnit: DistanceUnit;
   weightUnit: WeightUnit;
   defaultRestSeconds: number;
+  progressionRepTarget: number;
 }) {
   return (
-    <UserPreferencesContext.Provider value={{ distanceUnit, weightUnit, defaultRestSeconds }}>
+    <UserPreferencesContext.Provider value={{ distanceUnit, weightUnit, defaultRestSeconds, progressionRepTarget }}>
       {children}
     </UserPreferencesContext.Provider>
   );

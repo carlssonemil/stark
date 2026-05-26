@@ -20,12 +20,12 @@ type Props = {
 export function TodayWorkoutCard({ templateId, templateName, exercises }: Props) {
   const router = useRouter();
   const { startFromTemplate } = useWorkoutStore();
-  const { defaultRestSeconds } = useUserPreferences();
+  const { defaultRestSeconds, progressionRepTarget } = useUserPreferences();
   const [starting, setStarting] = useState(false);
 
   async function handleStart() {
     setStarting(true);
-    const sessionId = await startFromTemplate(templateId, defaultRestSeconds);
+    const sessionId = await startFromTemplate(templateId, defaultRestSeconds, progressionRepTarget);
     if (!sessionId) {
       toast.error("Failed to start workout");
       setStarting(false);
