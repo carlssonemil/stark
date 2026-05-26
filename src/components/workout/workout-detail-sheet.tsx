@@ -445,17 +445,26 @@ export function WorkoutDetailSheet({ sessionId, onClose, onDeleted }: Props) {
             ) : (
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <SheetTitle className="text-left">
-                    {loading ? "Loading…" : data ? data.templateName ?? "Custom Workout" : "Workout"}
-                  </SheetTitle>
-                  {data && !loading && (
-                    <p className="text-left text-sm text-muted-foreground">
-                      {new Date(data.startedAt).toLocaleDateString(undefined, {
-                        weekday: "long",
-                        month: "long",
-                        day: "numeric",
-                      })}
-                    </p>
+                  {loading ? (
+                    <>
+                      <div className="h-5 w-36 animate-pulse rounded-md bg-muted" />
+                      <div className="mt-1.5 h-3.5 w-28 animate-pulse rounded-md bg-muted" />
+                    </>
+                  ) : (
+                    <>
+                      <SheetTitle className="text-left">
+                        {data ? data.templateName ?? "Custom Workout" : "Workout"}
+                      </SheetTitle>
+                      {data && (
+                        <p className="text-left text-sm text-muted-foreground">
+                          {new Date(data.startedAt).toLocaleDateString(undefined, {
+                            weekday: "long",
+                            month: "long",
+                            day: "numeric",
+                          })}
+                        </p>
+                      )}
+                    </>
                   )}
                 </div>
                 <div className="flex shrink-0 items-center gap-1">

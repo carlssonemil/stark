@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent } from "@/components/ui/card";
 import { StartWorkoutButton } from "@/components/workout/start-workout-button";
 import { TodayWorkoutCard } from "@/components/workout/today-workout-card";
+import { TodayWorkoutSummaryCard } from "@/components/workout/today-workout-summary-card";
 import { ResumeWorkoutBanner } from "@/components/workout/resume-workout-banner";
 import { HomeRefresher } from "@/components/home-refresher";
 
@@ -43,28 +44,79 @@ export default async function HomePage({
   } | null = null;
 
   let activeSession: { id: string; started_at: string } | null = null;
+  let completedToday: {
+    id: string;
+    startedAt: string;
+    endedAt: string | null;
+    totalVolume: number | null;
+    rating: number | null;
+    templateName: string | null;
+    exerciseCount: number;
+    prItems: Array<{ exerciseName: string; recordType: string; value: number }>;
+  } | null = null;
 
   if (user) {
-    const [{ data: orphan }, { data: schedule }] = await Promise.all([
-      supabase
-        .from("workout_sessions")
-        .select("id, started_at")
-        .eq("user_id", user.id)
-        .eq("status", "active")
-        .order("started_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-      supabase
-        .from("weekly_schedule")
-        .select(
-          "template_id, workout_templates(id, name, template_exercises(order, exercises(name, muscle_group)))"
-        )
-        .eq("user_id", user.id)
-        .eq("day_of_week", todayDow)
-        .single(),
-    ]);
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    const [{ data: orphan }, { data: schedule }, { data: doneToday }, { data: todayPRs }] =
+      await Promise.all([
+        supabase
+          .from("workout_sessions")
+          .select("id, started_at")
+          .eq("user_id", user.id)
+          .eq("status", "active")
+          .order("started_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        supabase
+          .from("weekly_schedule")
+          .select(
+            "template_id, workout_templates(id, name, template_exercises(order, exercises(name, muscle_group)))"
+          )
+          .eq("user_id", user.id)
+          .eq("day_of_week", todayDow)
+          .single(),
+        supabase
+          .from("workout_sessions")
+          .select(
+            "id, started_at, ended_at, total_volume, rating, workout_templates(name), session_exercises(id)"
+          )
+          .eq("user_id", user.id)
+          .eq("status", "completed")
+          .gte("started_at", todayStart.toISOString())
+          .order("started_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        supabase
+          .from("personal_records")
+          .select("exercise_id, record_type, value, exercises(name)")
+          .eq("user_id", user.id)
+          .gte("achieved_at", todayStart.toISOString()),
+      ]);
 
     if (orphan && orphan.id !== discarded) activeSession = orphan;
+
+    if (doneToday) {
+      const prItems = ((todayPRs ?? []) as any[])
+        .map((pr) => ({
+          exerciseName: pr.exercises?.name as string,
+          recordType: pr.record_type as string,
+          value: pr.value as number,
+        }))
+        .filter((pr) => pr.exerciseName);
+
+      completedToday = {
+        id: doneToday.id,
+        startedAt: doneToday.started_at,
+        endedAt: doneToday.ended_at,
+        totalVolume: doneToday.total_volume,
+        rating: doneToday.rating,
+        templateName: (doneToday.workout_templates as any)?.name ?? null,
+        exerciseCount: ((doneToday.session_exercises as any[]) ?? []).length,
+        prItems,
+      };
+    }
 
     if (schedule) {
       const wt = schedule.workout_templates as any;
@@ -100,27 +152,48 @@ export default async function HomePage({
         />
       ) : null}
 
-      {todayTemplate ? (
-        <TodayWorkoutCard
-          templateId={todayTemplate.id}
-          templateName={todayTemplate.name}
-          exercises={todayTemplate.exercises}
-        />
-      ) : null}
-
-      <Card>
-        <CardContent className="flex flex-col items-center gap-4 p-6 text-center">
-          <div className="space-y-1">
-            <p className="font-semibold">
-              {todayTemplate ? "Or start a different workout" : "Ready to train?"}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              Start a blank session or choose a template
-            </p>
+      {completedToday ? (
+        <>
+          <TodayWorkoutSummaryCard
+            sessionId={completedToday.id}
+            startedAt={completedToday.startedAt}
+            endedAt={completedToday.endedAt}
+            totalVolume={completedToday.totalVolume}
+            rating={completedToday.rating}
+            templateName={completedToday.templateName}
+            exerciseCount={completedToday.exerciseCount}
+            prItems={completedToday.prItems}
+          />
+          <div className="space-y-2 pt-1">
+            <p className="text-center text-xs text-muted-foreground">Want another session?</p>
+            <StartWorkoutButton variant="outline" />
           </div>
-          <StartWorkoutButton variant={todayTemplate ? "outline" : "default"} />
-        </CardContent>
-      </Card>
+        </>
+      ) : (
+        <>
+          {todayTemplate ? (
+            <TodayWorkoutCard
+              templateId={todayTemplate.id}
+              templateName={todayTemplate.name}
+              exercises={todayTemplate.exercises}
+            />
+          ) : null}
+
+          <Card>
+            <CardContent className="flex flex-col items-center gap-4 p-6 text-center">
+              <div className="space-y-1">
+                <p className="font-semibold">
+                  {todayTemplate ? "Or start a different workout" : "Ready to train?"}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  Start a blank session or choose a template
+                </p>
+              </div>
+              <StartWorkoutButton variant={todayTemplate ? "outline" : "default"} />
+            </CardContent>
+          </Card>
+        </>
+      )}
     </div>
   );
 }
