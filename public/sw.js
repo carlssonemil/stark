@@ -54,6 +54,7 @@ self.addEventListener("fetch", (event) => {
 
 self.addEventListener("push", (event) => {
   clearTimeout(notifTimeout);
+  if (timerCancelled) return;
   const data = event.data?.json() ?? {};
   event.waitUntil(
     self.registration.showNotification(data.title ?? "Stark", {
@@ -71,12 +72,16 @@ self.addEventListener("notificationclick", (event) => {
 });
 
 let notifTimeout = null;
+let timerCancelled = false;
+let cancelResetTimeout = null;
 
 self.addEventListener("message", (event) => {
   const { type, endsAt, title, body } = event.data ?? {};
 
   if (type === "SCHEDULE_NOTIFICATION") {
     clearTimeout(notifTimeout);
+    clearTimeout(cancelResetTimeout);
+    timerCancelled = false;
     const delay = Math.max(0, endsAt - Date.now());
     notifTimeout = setTimeout(() => {
       self.registration.showNotification(title, {
@@ -90,5 +95,9 @@ self.addEventListener("message", (event) => {
 
   if (type === "CANCEL_NOTIFICATION") {
     clearTimeout(notifTimeout);
+    clearTimeout(cancelResetTimeout);
+    timerCancelled = true;
+    // Reset after 10s so future timers aren't blocked
+    cancelResetTimeout = setTimeout(() => { timerCancelled = false; }, 10000);
   }
 });

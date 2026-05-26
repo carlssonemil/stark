@@ -29,6 +29,11 @@ function schedulePushNotif(endsAt: number) {
 function cancelPushNotif() {
   if (typeof window === "undefined") return;
   fetch("/api/push/cancel", { method: "POST" }).catch(() => {});
+  // Second attempt a few seconds later in case the first request was slow and
+  // QStash is still in-flight when the DB cancel lands.
+  setTimeout(() => {
+    fetch("/api/push/cancel", { method: "POST" }).catch(() => {});
+  }, 4000);
 }
 
 type TimerState = {
