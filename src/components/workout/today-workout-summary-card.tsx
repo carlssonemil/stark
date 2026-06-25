@@ -53,15 +53,15 @@ export function TodayWorkoutSummaryCard({
 
         <div className="grid grid-cols-3 divide-x divide-white/10 rounded-xl bg-black/20 text-center">
           <div className="py-3 pr-3 pl-2">
-            <p className="text-xl font-semibold tabular-nums">{duration ?? "—"}</p>
+            <p className="text-lg font-semibold tabular-nums">{duration ?? "—"}</p>
             <p className="text-xs text-muted-foreground">Duration</p>
           </div>
           <div className="px-3 py-3">
-            <p className="text-xl font-semibold tabular-nums">{volume ?? "—"}</p>
+            <p className="text-lg font-semibold tabular-nums">{volume ?? "—"}</p>
             <p className="text-xs text-muted-foreground">Volume</p>
           </div>
           <div className="py-3 pl-3 pr-2">
-            <p className="text-xl font-semibold tabular-nums">{exerciseCount}</p>
+            <p className="text-lg font-semibold tabular-nums">{exerciseCount}</p>
             <p className="text-xs text-muted-foreground">Exercises</p>
           </div>
         </div>
