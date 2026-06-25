@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { useTimerStore } from "@/stores/timer-store";
-import { NOTIF_TITLE, NOTIF_BODY } from "@/lib/rest-timer-notification";
 
 const SIZE = 128;
 const STROKE = 10;
@@ -23,7 +22,7 @@ function formatTime(s: number): string {
 }
 
 export function RestTimerSheet() {
-  const { isRunning, remaining, duration, endsAt, addTime, skip, sync, reset } = useTimerStore();
+  const { isRunning, remaining, duration, addTime, skip, sync, reset } = useTimerStore();
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [expanded, setExpanded] = useState(false);
 
@@ -59,28 +58,13 @@ export function RestTimerSheet() {
     return () => document.removeEventListener("visibilitychange", handleVisibility);
   }, [sync]);
 
-  // Notify + auto-dismiss when countdown reaches zero naturally (not when skipped)
+  // Auto-dismiss when countdown reaches zero (SW handles the notification)
   useEffect(() => {
-    if (remaining === 0 && duration > 0 && !isRunning && endsAt !== null) {
-      if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-        const payload = { title: NOTIF_TITLE, body: NOTIF_BODY };
-        if ("serviceWorker" in navigator) {
-          navigator.serviceWorker.ready.then((reg) =>
-            reg.showNotification(payload.title, {
-              body: payload.body,
-              icon: "/icons/icon-192.png",
-              badge: "/icons/icon-192.png",
-              tag: "rest-timer",
-            })
-          );
-        } else {
-          new Notification(payload.title, { body: payload.body, icon: "/icons/icon-192.png", tag: "rest-timer" } as NotificationOptions);
-        }
-      }
+    if (remaining === 0 && duration > 0 && !isRunning) {
       const t = setTimeout(reset, 600);
       return () => clearTimeout(t);
     }
-  }, [remaining, duration, isRunning, endsAt, reset]);
+  }, [remaining, duration, isRunning, reset]);
 
   if (!isActive) return null;
 
