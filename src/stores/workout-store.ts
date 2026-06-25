@@ -286,8 +286,9 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
         const increment: number = se?.progression_increment ?? 2.5;
 
         const topPrev = topSetForProgression(previousSets);
+        const lastPrev = previousSets?.length ? previousSets[previousSets.length - 1] : undefined;
         const setsBase = Array.from({ length: targetSets }, (_, i) => {
-          const { weight, reps } = applyDoubleProgression(topPrev, trackingType, increment, progressionRepTarget);
+          const { weight, reps } = applyDoubleProgression(topPrev, lastPrev, trackingType, increment, progressionRepTarget);
           return {
             localId: uuid(),
             supabaseId: null as string | null,
@@ -466,9 +467,10 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     const addIncrement = 2.5;
     const addRepTarget = get().progressionRepTarget;
     const addTopPrev = topSetForProgression(previousSets);
+    const addLastPrev = previousSets?.length ? previousSets[previousSets.length - 1] : undefined;
     const setsBase = previousSets
       ? previousSets.map((prev, i) => {
-          const { weight, reps } = applyDoubleProgression(addTopPrev, addTrackingType, addIncrement, addRepTarget);
+          const { weight, reps } = applyDoubleProgression(addTopPrev, addLastPrev, addTrackingType, addIncrement, addRepTarget);
           return {
             localId: uuid(),
             supabaseId: null as string | null,
@@ -591,9 +593,10 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     const swapIncrement = 2.5;
     const swapRepTarget = get().progressionRepTarget;
     const swapTopPrev = topSetForProgression(previousSets);
+    const swapLastPrev = previousSets?.length ? previousSets[previousSets.length - 1] : undefined;
     const swapSetsBase = previousSets
       ? previousSets.map((prev, i) => {
-          const { weight, reps } = applyDoubleProgression(swapTopPrev, swapTrackingType, swapIncrement, swapRepTarget);
+          const { weight, reps } = applyDoubleProgression(swapTopPrev, swapLastPrev, swapTrackingType, swapIncrement, swapRepTarget);
           return {
             localId: uuid(),
             supabaseId: null as string | null,

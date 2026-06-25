@@ -93,7 +93,11 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
     const working = ex.sets.filter(s => !s.isWarmup);
     return working.length > 0 && working.every(s => s.completed);
   });
-  const { weightUnit, defaultRestSeconds } = useUserPreferences();
+  const { weightUnit, defaultRestSeconds, progressionRepTarget } = useUserPreferences();
+  const lastPrevSet = exercise.previousSets?.length ? exercise.previousSets[exercise.previousSets.length - 1] : null;
+  const weightWillProgress = exercise.trackingType === 'weight_reps'
+    && lastPrevSet != null
+    && lastPrevSet.reps >= progressionRepTarget;
   const [isCollapsed, setIsCollapsed] = useState(false);
 
   useEffect(() => {
@@ -284,6 +288,7 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
               trackingType={exercise.trackingType}
               restSeconds={exercise.restSeconds}
               progressionIncrement={exercise.progressionIncrement}
+              weightWillProgress={weightWillProgress}
             />
           ))}
         </div>
