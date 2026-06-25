@@ -5,7 +5,6 @@ import { useRef, useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { useWorkoutStore, type WorkoutSet } from "@/stores/workout-store";
 import { useTimerStore } from "@/stores/timer-store";
-import { useUserPreferences } from "@/contexts/user-preferences-context";
 import { formatSetDuration } from "./exercise-card";
 
 function DecimalInput({ value, onCommit, placeholder, disabled, className }: {
@@ -62,12 +61,13 @@ type Props = {
   trackingType: 'weight_reps' | 'duration' | 'cardio';
   restSeconds: number;
   progressionIncrement: number;
+  /** Pre-computed at the exercise level: true when the last previous set hit the rep target */
+  weightWillProgress: boolean;
 };
 
-export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, trackingType, restSeconds, progressionIncrement }: Props) {
+export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, trackingType, restSeconds, progressionIncrement, weightWillProgress }: Props) {
   const { updateSet, toggleWarmup, completeSet, uncompleteSet, deleteSet } = useWorkoutStore();
   const { start: startTimer } = useTimerStore();
-  const { progressionRepTarget } = useUserPreferences();
 
   const desiredRirRef = useRef<number | null>(set.rir);
   const [displayRir, setDisplayRir] = useState<number | null>(set.rir);
@@ -240,11 +240,9 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
     );
   }
 
-  const weightProgression = !set.isWarmup && !set.completed
-    && previousSet != null && previousSet.reps >= progressionRepTarget;
-  const repProgression = !set.isWarmup && !set.completed
-    && previousSet != null && previousSet.reps > 0
-    && previousSet.reps < progressionRepTarget;
+  const weightProgression = !set.isWarmup && !set.completed && weightWillProgress;
+  const repProgression = !set.isWarmup && !set.completed && !weightWillProgress
+    && previousSet != null && previousSet.reps > 0;
 
   return (
     <div
