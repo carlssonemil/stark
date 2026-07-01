@@ -278,19 +278,24 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
 
         {/* Set rows */}
         <div className="divide-y divide-border/40">
-          {exercise.sets.map((set) => (
-            <SetRow
-              key={set.localId}
-              set={set}
-              sessionExerciseId={exercise.sessionExerciseId}
-              previousSet={exercise.previousSets?.[set.setNumber - 1] ?? null}
-              isLastInSuperset={isLastInSuperset}
-              trackingType={exercise.trackingType}
-              restSeconds={exercise.restSeconds}
-              progressionIncrement={exercise.progressionIncrement}
-              weightWillProgress={weightWillProgress}
-            />
-          ))}
+          {(() => {
+            const workingSets = exercise.sets.filter(s => !s.isWarmup);
+            const lastWorkingSetId = workingSets.length > 0 ? workingSets[workingSets.length - 1].localId : null;
+            return exercise.sets.map((set) => (
+              <SetRow
+                key={set.localId}
+                set={set}
+                sessionExerciseId={exercise.sessionExerciseId}
+                previousSet={exercise.previousSets?.[set.setNumber - 1] ?? null}
+                isLastInSuperset={isLastInSuperset}
+                isLastSet={set.localId === lastWorkingSetId}
+                trackingType={exercise.trackingType}
+                restSeconds={exercise.restSeconds}
+                progressionIncrement={exercise.progressionIncrement}
+                weightWillProgress={weightWillProgress}
+              />
+            ));
+          })()}
         </div>
 
         {/* Add set */}

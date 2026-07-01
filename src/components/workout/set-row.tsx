@@ -58,6 +58,8 @@ type Props = {
   previousSet: { weight: number; reps: number; rir: number | null; durationSeconds: number | null; distance: number | null; incline: number | null } | null;
   /** If the exercise is in a superset, only the last exercise should start the rest timer */
   isLastInSuperset: boolean;
+  /** The last working set of an exercise should not start the rest timer */
+  isLastSet: boolean;
   trackingType: 'weight_reps' | 'duration' | 'cardio';
   restSeconds: number;
   progressionIncrement: number;
@@ -65,7 +67,7 @@ type Props = {
   weightWillProgress: boolean;
 };
 
-export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, trackingType, restSeconds, progressionIncrement, weightWillProgress }: Props) {
+export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, isLastSet, trackingType, restSeconds, progressionIncrement, weightWillProgress }: Props) {
   const { updateSet, toggleWarmup, completeSet, uncompleteSet, deleteSet } = useWorkoutStore();
   const { start: startTimer } = useTimerStore();
 
@@ -89,14 +91,14 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
     if (set.completed) {
       await uncompleteSet(sessionExerciseId, set.localId);
     } else {
-      if (isLastInSuperset) {
+      if (isLastInSuperset && !isLastSet) {
         startTimer(restSeconds, sessionExerciseId);
         if (typeof Notification !== "undefined" && Notification.permission === "default") {
           Notification.requestPermission();
         }
       }
       const id = await completeSet(sessionExerciseId, set.localId);
-      if (!id && isLastInSuperset) {
+      if (!id && isLastInSuperset && !isLastSet) {
         // DB write failed — roll back the timer
         const { skip } = useTimerStore.getState();
         skip();
