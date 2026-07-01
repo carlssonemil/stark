@@ -118,7 +118,15 @@ export const useTimerStore = create<TimerState & TimerActions>()(
     set({ remaining, isRunning: remaining > 0, ...(remaining === 0 && { endsAt: null }) });
   },
     }),
-    { name: "rest-timer" }
+    {
+      name: "rest-timer",
+      onRehydrateStorage: () => (state) => {
+        if (state?.isRunning && state.endsAt && state.endsAt > Date.now()) {
+          scheduleSwNotif(state.endsAt);
+          schedulePushNotif(state.endsAt);
+        }
+      },
+    }
   )
 );
 
