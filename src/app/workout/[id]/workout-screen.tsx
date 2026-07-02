@@ -134,10 +134,12 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
     // Capture template change info BEFORE store resets
     const capturedTemplateId = templateId;
     const currentExerciseIds = exercises.map((e) => e.exerciseId);
+    // Ignore order (exercises may be randomized) — only flag a change if the
+    // set of exercises itself differs from the template.
     const hasTemplateChange =
       capturedTemplateId !== null &&
-      JSON.stringify(currentExerciseIds) !==
-        JSON.stringify(initialTemplateExerciseIds);
+      JSON.stringify([...currentExerciseIds].sort()) !==
+        JSON.stringify([...initialTemplateExerciseIds].sort());
 
     setEnding(true);
     try {
