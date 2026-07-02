@@ -32,6 +32,7 @@ import { DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useWorkoutStore, type WorkoutExercise } from "@/stores/workout-store";
 import { useUserPreferences } from "@/contexts/user-preferences-context";
+import { topSetForProgression, lastSetAtTopWeight } from "@/lib/workout/progression";
 import { SetRow } from "./set-row";
 import { ExerciseHistorySheet } from "./exercise-history-sheet";
 import { AddExerciseSheet } from "./add-exercise-sheet";
@@ -94,7 +95,8 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
     return working.length > 0 && working.every(s => s.completed);
   });
   const { weightUnit, defaultRestSeconds, progressionRepTarget } = useUserPreferences();
-  const lastPrevSet = exercise.previousSets?.length ? exercise.previousSets[exercise.previousSets.length - 1] : null;
+  const topPrevSet = topSetForProgression(exercise.previousSets);
+  const lastPrevSet = topPrevSet ? lastSetAtTopWeight(exercise.previousSets, topPrevSet.weight) : null;
   const weightWillProgress = exercise.trackingType === 'weight_reps'
     && lastPrevSet != null
     && lastPrevSet.reps >= progressionRepTarget;

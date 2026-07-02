@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { createClient } from "@/lib/supabase/client";
-import { applyDoubleProgression, topSetForProgression, DEFAULT_PROGRESSION_REP_TARGET } from "@/lib/workout/progression";
+import { applyDoubleProgression, topSetForProgression, lastSetAtTopWeight, DEFAULT_PROGRESSION_REP_TARGET } from "@/lib/workout/progression";
 
 function uuid(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -286,7 +286,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
         const increment: number = se?.progression_increment ?? 2.5;
 
         const topPrev = topSetForProgression(previousSets);
-        const lastPrev = previousSets?.length ? previousSets[previousSets.length - 1] : undefined;
+        const lastPrev = topPrev ? lastSetAtTopWeight(previousSets, topPrev.weight) : undefined;
         const setsBase = Array.from({ length: targetSets }, (_, i) => {
           const { weight, reps } = applyDoubleProgression(topPrev, lastPrev, trackingType, increment, progressionRepTarget);
           return {
@@ -467,7 +467,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     const addIncrement = 2.5;
     const addRepTarget = get().progressionRepTarget;
     const addTopPrev = topSetForProgression(previousSets);
-    const addLastPrev = previousSets?.length ? previousSets[previousSets.length - 1] : undefined;
+    const addLastPrev = addTopPrev ? lastSetAtTopWeight(previousSets, addTopPrev.weight) : undefined;
     const setsBase = previousSets
       ? previousSets.map((prev, i) => {
           const { weight, reps } = applyDoubleProgression(addTopPrev, addLastPrev, addTrackingType, addIncrement, addRepTarget);
@@ -593,7 +593,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     const swapIncrement = 2.5;
     const swapRepTarget = get().progressionRepTarget;
     const swapTopPrev = topSetForProgression(previousSets);
-    const swapLastPrev = previousSets?.length ? previousSets[previousSets.length - 1] : undefined;
+    const swapLastPrev = swapTopPrev ? lastSetAtTopWeight(previousSets, swapTopPrev.weight) : undefined;
     const swapSetsBase = previousSets
       ? previousSets.map((prev, i) => {
           const { weight, reps } = applyDoubleProgression(swapTopPrev, swapLastPrev, swapTrackingType, swapIncrement, swapRepTarget);
@@ -780,13 +780,27 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     const workingCount = workingSets.length;
     const prevSession = exercise.previousSets?.[workingCount] ?? null;
     const lastCurrentSet = workingSets[workingCount - 1] ?? null;
+    const topCurrentSet = topSetForProgression(workingSets);
+    const { weight, reps } =
+      exercise.trackingType === "weight_reps" && topCurrentSet
+        ? applyDoubleProgression(
+            topCurrentSet,
+            lastSetAtTopWeight(workingSets, topCurrentSet.weight),
+            exercise.trackingType,
+            exercise.progressionIncrement,
+            get().progressionRepTarget
+          )
+        : {
+            weight: lastCurrentSet?.weight ?? prevSession?.weight ?? 0,
+            reps: lastCurrentSet?.reps ?? prevSession?.reps ?? 0,
+          };
     const localId = uuid();
     const newSet: WorkoutSet = {
       localId,
       supabaseId: null,
       setNumber: workingCount + 1,
-      weight: lastCurrentSet?.weight ?? prevSession?.weight ?? 0,
-      reps: lastCurrentSet?.reps ?? prevSession?.reps ?? 0,
+      weight,
+      reps,
       rir: null,
       isWarmup: false,
       completed: false,

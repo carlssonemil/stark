@@ -9,8 +9,23 @@ export function topSetForProgression<T extends { weight: number }>(
   return sets.reduce((top, s) => (s.weight > top.weight ? s : top));
 }
 
+// The most recent set performed at the top (working) weight — e.g. for 60/60/50
+// (a drop-set finisher) or 80/70/70 (top set + back-off), this is the last set at
+// the heaviest weight, not the literal last set in the array. That's the set whose
+// rep count is representative of performance at the actual working weight.
+export function lastSetAtTopWeight<T extends { weight: number }>(
+  sets: T[] | null | undefined,
+  topWeight: number
+): T | undefined {
+  if (!sets?.length) return undefined;
+  const atTopWeight = sets.filter((s) => s.weight === topWeight);
+  return atTopWeight[atTopWeight.length - 1];
+}
+
 // topSet: source of the weight value (highest-weight set, normalizes dropsets).
 // lastSet: governs whether to progress — must have hit repTarget to earn a weight increase.
+// Should be the last set at topSet's weight (see lastSetAtTopWeight), not just the
+// last set overall, otherwise a lighter back-off/drop-set masks the target being met.
 export function applyDoubleProgression(
   topSet: { weight: number; reps: number } | undefined,
   lastSet: { reps: number } | undefined,
