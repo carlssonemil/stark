@@ -25,7 +25,8 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/client";
 import { AddExerciseSheet } from "@/components/workout/add-exercise-sheet";
-import { formatSetDuration, muscleColor } from "@/components/workout/exercise-card";
+import { muscleColor } from "@/components/workout/exercise-card";
+import { formatSetDuration } from "@/lib/workout/next-set";
 import { formatDistance, metersToUnit, unitToMeters, type DistanceUnit } from "@/lib/utils";
 import { useUserPreferences } from "@/contexts/user-preferences-context";
 

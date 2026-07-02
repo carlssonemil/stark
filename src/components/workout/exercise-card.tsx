@@ -33,17 +33,10 @@ import { Button } from "@/components/ui/button";
 import { useWorkoutStore, type WorkoutExercise } from "@/stores/workout-store";
 import { useUserPreferences } from "@/contexts/user-preferences-context";
 import { topSetForProgression, lastSetAtTopWeight } from "@/lib/workout/progression";
+import { resolveNextSet, formatNextSetLabel } from "@/lib/workout/next-set";
 import { SetRow } from "./set-row";
 import { ExerciseHistorySheet } from "./exercise-history-sheet";
 import { AddExerciseSheet } from "./add-exercise-sheet";
-
-export function formatSetDuration(seconds: number): string {
-  if (seconds <= 0) return "0s";
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  if (m === 0) return `${s}s`;
-  return s === 0 ? `${m}m` : `${m}:${String(s).padStart(2, "0")}`;
-}
 
 export function muscleColor(muscle: string): string {
   const map: Record<string, string> = {
@@ -283,20 +276,25 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
           {(() => {
             const workingSets = exercise.sets.filter(s => !s.isWarmup);
             const lastWorkingSetId = workingSets.length > 0 ? workingSets[workingSets.length - 1].localId : null;
-            return exercise.sets.map((set) => (
-              <SetRow
-                key={set.localId}
-                set={set}
-                sessionExerciseId={exercise.sessionExerciseId}
-                previousSet={exercise.previousSets?.[set.setNumber - 1] ?? null}
-                isLastInSuperset={isLastInSuperset}
-                isLastSet={set.localId === lastWorkingSetId}
-                trackingType={exercise.trackingType}
-                restSeconds={exercise.restSeconds}
-                progressionIncrement={exercise.progressionIncrement}
-                weightWillProgress={weightWillProgress}
-              />
-            ));
+            return exercise.sets.map((set) => {
+              const nextSet = resolveNextSet(exercise, allExercises, set.localId);
+              const nextSetLabel = nextSet ? formatNextSetLabel(nextSet.exercise, nextSet.set, weightUnit) : null;
+              return (
+                <SetRow
+                  key={set.localId}
+                  set={set}
+                  sessionExerciseId={exercise.sessionExerciseId}
+                  previousSet={exercise.previousSets?.[set.setNumber - 1] ?? null}
+                  isLastInSuperset={isLastInSuperset}
+                  isLastSet={set.localId === lastWorkingSetId}
+                  trackingType={exercise.trackingType}
+                  restSeconds={exercise.restSeconds}
+                  progressionIncrement={exercise.progressionIncrement}
+                  weightWillProgress={weightWillProgress}
+                  nextSetLabel={nextSetLabel}
+                />
+              );
+            });
           })()}
         </div>
 

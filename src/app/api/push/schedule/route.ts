@@ -7,7 +7,7 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { endsAt } = await req.json();
+  const { endsAt, body: notifBody } = await req.json();
   if (typeof endsAt !== "number") {
     return NextResponse.json({ error: "endsAt must be a number" }, { status: 400 });
   }
@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
   await qstash.publishJSON({
     url: `${process.env.NEXT_PUBLIC_APP_URL}/api/push/send`,
     delay: delaySeconds,
-    body: { userId: user.id, notificationId },
+    body: { userId: user.id, notificationId, notifBody: typeof notifBody === "string" ? notifBody : undefined },
   });
 
   return NextResponse.json({ ok: true });

@@ -5,7 +5,7 @@ import { useRef, useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { useWorkoutStore, type WorkoutSet } from "@/stores/workout-store";
 import { useTimerStore } from "@/stores/timer-store";
-import { formatSetDuration } from "./exercise-card";
+import { formatSetDuration } from "@/lib/workout/next-set";
 
 function DecimalInput({ value, onCommit, placeholder, disabled, className }: {
   value: number;
@@ -65,9 +65,11 @@ type Props = {
   progressionIncrement: number;
   /** Pre-computed at the exercise level: true when the last previous set hit the rep target */
   weightWillProgress: boolean;
+  /** Description of the set that follows this one, for the rest-timer notification */
+  nextSetLabel: string | null;
 };
 
-export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, isLastSet, trackingType, restSeconds, progressionIncrement, weightWillProgress }: Props) {
+export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, isLastSet, trackingType, restSeconds, progressionIncrement, weightWillProgress, nextSetLabel }: Props) {
   const { updateSet, toggleWarmup, completeSet, uncompleteSet, deleteSet } = useWorkoutStore();
   const { start: startTimer } = useTimerStore();
 
@@ -92,7 +94,7 @@ export function SetRow({ set, sessionExerciseId, previousSet, isLastInSuperset, 
       await uncompleteSet(sessionExerciseId, set.localId);
     } else {
       if (isLastInSuperset && !isLastSet) {
-        startTimer(restSeconds, sessionExerciseId);
+        startTimer(restSeconds, sessionExerciseId, nextSetLabel ?? undefined);
         if (typeof Notification !== "undefined" && Notification.permission === "default") {
           Notification.requestPermission();
         }

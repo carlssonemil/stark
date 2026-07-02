@@ -10,7 +10,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { createClient } from "@/lib/supabase/client";
-import { formatSetDuration } from "./exercise-card";
+import { formatSetDuration } from "@/lib/workout/next-set";
 import { formatDistance } from "@/lib/utils";
 import { useUserPreferences } from "@/contexts/user-preferences-context";
 

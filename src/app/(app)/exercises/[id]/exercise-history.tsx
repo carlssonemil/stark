@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { Loader } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatSetDuration } from "@/components/workout/exercise-card";
+import { formatSetDuration } from "@/lib/workout/next-set";
 import { formatDistance } from "@/lib/utils";
 import { useUserPreferences } from "@/contexts/user-preferences-context";
 

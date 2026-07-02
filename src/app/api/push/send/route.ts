@@ -31,9 +31,9 @@ export async function POST(req: NextRequest) {
     return new NextResponse("Unauthorized", { status: 401 });
   }
 
-  let userId: string, notificationId: string;
+  let userId: string, notificationId: string, notifBody: string | undefined;
   try {
-    ({ userId, notificationId } = JSON.parse(body));
+    ({ userId, notificationId, notifBody } = JSON.parse(body));
   } catch {
     return NextResponse.json({ error: "Invalid body" }, { status: 400 });
   }
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, noSubscriptions: true });
     }
 
-    const payload = JSON.stringify({ title: NOTIF_TITLE, body: NOTIF_BODY });
+    const payload = JSON.stringify({ title: NOTIF_TITLE, body: notifBody || NOTIF_BODY });
 
     await Promise.allSettled(
       subscriptions.map((sub) =>
