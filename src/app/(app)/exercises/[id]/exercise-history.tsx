@@ -85,7 +85,8 @@ export function ExerciseHistory({ exerciseId, trackingType }: Props) {
       })
     );
 
-    setHistory((prev) => append ? [...prev, ...results] : results);
+    const nonEmpty = results.filter((r) => r.sets.length > 0);
+    setHistory((prev) => append ? [...prev, ...nonEmpty] : nonEmpty);
     setOffset(currentOffset + ses.length);
   }, [exerciseId]);
 

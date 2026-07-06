@@ -1254,6 +1254,28 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     const { sessionId, exercises } = get();
     if (!sessionId) return null;
 
+    const supabase = createClient();
+
+    // Drop any session_exercises with no completed sets — covers exercises
+    // removed from the session whose delete never reached Supabase (e.g. the
+    // user finished the workout before a dropped connection retried), as
+    // well as exercises added but never actually logged.
+    const keepIds = new Set(
+      exercises
+        .filter((e) => e.sets.some((s) => s.completed && !s.isWarmup))
+        .map((e) => e.sessionExerciseId)
+    );
+    const { data: existing } = await supabase
+      .from("session_exercises")
+      .select("id")
+      .eq("session_id", sessionId);
+    const emptyIds = (existing ?? [])
+      .map((row) => row.id as string)
+      .filter((id) => !keepIds.has(id));
+    if (emptyIds.length > 0) {
+      await supabase.from("session_exercises").delete().in("id", emptyIds);
+    }
+
     let totalVolume = 0;
     exercises.forEach((e) => {
       e.sets.forEach((s) => {
@@ -1263,7 +1285,6 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
       });
     });
 
-    const supabase = createClient();
     await supabase
       .from("workout_sessions")
       .update({
