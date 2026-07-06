@@ -80,28 +80,42 @@ describe("resolveNextSet", () => {
 });
 
 describe("formatNextSetLabel", () => {
-  it("shows the previous session's weight and reps for weight_reps exercises", () => {
+  it("shows the set's own current-session weight and reps for weight_reps exercises", () => {
+    const exercise = makeExercise();
+    const set = { ...makeSet(1, "s1"), weight: 30, reps: 6 };
+    expect(formatNextSetLabel(exercise, set, "kg")).toBe("Bench Press — 30kg × 6");
+  });
+
+  it("ignores previous session data even when the current set has its own value", () => {
     const exercise = makeExercise({
       previousSets: [{ weight: 80, reps: 8, rir: 1, durationSeconds: null, distance: null, incline: null }],
     });
-    const set = makeSet(1, "s1");
-    expect(formatNextSetLabel(exercise, set, "kg")).toBe("Bench Press — 80kg × 8");
+    const set = { ...makeSet(1, "s1"), weight: 30, reps: 6 };
+    expect(formatNextSetLabel(exercise, set, "kg")).toBe("Bench Press — 30kg × 6");
   });
 
-  it("falls back to a plain set label when there's no previous data", () => {
-    const exercise = makeExercise({ previousSets: null });
+  it("shows a generic prompt when the set has no weight yet, ignoring previous session data", () => {
+    const exercise = makeExercise({
+      previousSets: [{ weight: 80, reps: 8, rir: 1, durationSeconds: null, distance: null, incline: null }],
+    });
     const set = makeSet(2, "s2");
-    expect(formatNextSetLabel(exercise, set, "kg")).toBe("Bench Press — Set 2");
+    expect(formatNextSetLabel(exercise, set, "kg")).toBe("Bench Press — Time for next set!");
   });
 
-  it("shows previous duration for duration exercises", () => {
+  it("shows the set's own current-session duration for duration exercises", () => {
+    const exercise = makeExercise({ trackingType: "duration", name: "Plank" });
+    const set = { ...makeSet(1, "s1"), durationSeconds: 60 };
+    expect(formatNextSetLabel(exercise, set, "kg")).toBe("Plank — 1m");
+  });
+
+  it("shows a generic prompt when the set has no duration yet, ignoring previous session data", () => {
     const exercise = makeExercise({
       trackingType: "duration",
       name: "Plank",
       previousSets: [{ weight: 0, reps: 0, rir: null, durationSeconds: 45, distance: null, incline: null }],
     });
     const set = makeSet(1, "s1");
-    expect(formatNextSetLabel(exercise, set, "kg")).toBe("Plank — 45s");
+    expect(formatNextSetLabel(exercise, set, "kg")).toBe("Plank — Time for next set!");
   });
 
   it("labels the next set as a warm-up when applicable", () => {

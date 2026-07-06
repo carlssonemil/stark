@@ -33,6 +33,10 @@ export function resolveNextSet(
   return { exercise: targetExercise, set: targetSet };
 }
 
+// Uses the set's own current-session value (auto-filled from last time and
+// editable by the user) so the label stays in sync with in-workout edits.
+// Last session's data is never shown here — it isn't necessarily what the
+// user is about to do, so an unfilled set just gets a generic prompt.
 export function formatNextSetLabel(
   exercise: WorkoutExercise,
   set: WorkoutSet,
@@ -40,17 +44,15 @@ export function formatNextSetLabel(
 ): string {
   if (set.isWarmup) return `${exercise.name} — warm-up`;
 
-  const previousSet = set.setNumber > 0 ? exercise.previousSets?.[set.setNumber - 1] : null;
-
   if (exercise.trackingType === "weight_reps") {
-    if (previousSet && previousSet.weight > 0) {
-      return `${exercise.name} — ${previousSet.weight}${weightUnit} × ${previousSet.reps}`;
+    if (set.weight > 0) {
+      return `${exercise.name} — ${set.weight}${weightUnit} × ${set.reps}`;
     }
-    return `${exercise.name} — Set ${set.setNumber}`;
+    return `${exercise.name} — Time for next set!`;
   }
 
-  if (previousSet?.durationSeconds) {
-    return `${exercise.name} — ${formatSetDuration(previousSet.durationSeconds)}`;
+  if (set.durationSeconds) {
+    return `${exercise.name} — ${formatSetDuration(set.durationSeconds)}`;
   }
-  return exercise.name;
+  return `${exercise.name} — Time for next set!`;
 }
