@@ -9,20 +9,20 @@ function postToSW(message: object) {
   navigator.serviceWorker.ready.then((reg) => reg.active?.postMessage(message));
 }
 
-function scheduleSwNotif(endsAt: number, body: string) {
-  postToSW({ type: "SCHEDULE_NOTIFICATION", endsAt, title: NOTIF_TITLE, body });
+function scheduleSwNotif(endsAt: number, body: string, notificationId: string) {
+  postToSW({ type: "SCHEDULE_NOTIFICATION", endsAt, title: NOTIF_TITLE, body, notificationId });
 }
 
 function cancelSwNotif() {
   postToSW({ type: "CANCEL_NOTIFICATION" });
 }
 
-function schedulePushNotif(endsAt: number, body: string) {
+function schedulePushNotif(endsAt: number, body: string, notificationId: string) {
   if (typeof window === "undefined") return;
   fetch("/api/push/schedule", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ endsAt, body }),
+    body: JSON.stringify({ endsAt, body, notificationId }),
   }).catch(() => {});
 }
 
@@ -67,8 +67,9 @@ export const useTimerStore = create<TimerState & TimerActions>()(
   start: (duration, sessionExerciseId, notifBody) => {
     const endsAt = Date.now() + duration * 1000;
     const body = (notifBody ?? NOTIF_BODY).slice(0, MAX_NOTIF_BODY_LENGTH);
-    scheduleSwNotif(endsAt, body);
-    schedulePushNotif(endsAt, body);
+    const notificationId = crypto.randomUUID();
+    scheduleSwNotif(endsAt, body, notificationId);
+    schedulePushNotif(endsAt, body, notificationId);
     set({ isRunning: true, duration, remaining: duration, endsAt, sessionExerciseId: sessionExerciseId ?? null, notifBody: body });
   },
 
@@ -81,8 +82,9 @@ export const useTimerStore = create<TimerState & TimerActions>()(
   resume: () => {
     set((state) => {
       const endsAt = Date.now() + state.remaining * 1000;
-      scheduleSwNotif(endsAt, state.notifBody);
-      schedulePushNotif(endsAt, state.notifBody);
+      const notificationId = crypto.randomUUID();
+      scheduleSwNotif(endsAt, state.notifBody, notificationId);
+      schedulePushNotif(endsAt, state.notifBody, notificationId);
       return { isRunning: true, endsAt };
     });
   },
@@ -104,8 +106,9 @@ export const useTimerStore = create<TimerState & TimerActions>()(
       const newRemaining = Math.max(0, state.remaining + seconds);
       const newEndsAt = state.isRunning ? Date.now() + newRemaining * 1000 : state.endsAt;
       if (state.isRunning && newEndsAt) {
-        scheduleSwNotif(newEndsAt, state.notifBody);
-        schedulePushNotif(newEndsAt, state.notifBody);
+        const notificationId = crypto.randomUUID();
+        scheduleSwNotif(newEndsAt, state.notifBody, notificationId);
+        schedulePushNotif(newEndsAt, state.notifBody, notificationId);
       }
       return {
         remaining: newRemaining,
@@ -125,8 +128,9 @@ export const useTimerStore = create<TimerState & TimerActions>()(
       name: "rest-timer",
       onRehydrateStorage: () => (state) => {
         if (state?.isRunning && state.endsAt && state.endsAt > Date.now()) {
-          scheduleSwNotif(state.endsAt, state.notifBody);
-          schedulePushNotif(state.endsAt, state.notifBody);
+          const notificationId = crypto.randomUUID();
+          scheduleSwNotif(state.endsAt, state.notifBody, notificationId);
+          schedulePushNotif(state.endsAt, state.notifBody, notificationId);
         }
       },
     }

@@ -76,20 +76,38 @@ let timerCancelled = false;
 let cancelResetTimeout = null;
 
 self.addEventListener("message", (event) => {
-  const { type, endsAt, title, body } = event.data ?? {};
+  const { type, endsAt, title, body, notificationId } = event.data ?? {};
 
   if (type === "SCHEDULE_NOTIFICATION") {
     clearTimeout(notifTimeout);
     clearTimeout(cancelResetTimeout);
     timerCancelled = false;
     const delay = Math.max(0, endsAt - Date.now());
-    notifTimeout = setTimeout(() => {
-      self.registration.showNotification(title, {
-        body,
-        icon: "/icons/icon-192.png",
-        badge: "/icons/icon-192.png",
-        tag: "rest-timer",
-      });
+    notifTimeout = setTimeout(async () => {
+      if (timerCancelled) return;
+      const show = () =>
+        self.registration.showNotification(title, {
+          body,
+          icon: "/icons/icon-192.png",
+          badge: "/icons/icon-192.png",
+          tag: "rest-timer",
+        });
+      // Race against the server-side push for the same notificationId: whichever
+      // side wins the atomic DB claim is the one that actually shows it, so a
+      // slow/duplicate delivery from the other path can't double-notify.
+      try {
+        const res = await fetch("/api/push/claim", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ notificationId }),
+          signal: AbortSignal.timeout(2000),
+        });
+        if (!res.ok) return show();
+        const { claimed } = await res.json();
+        if (claimed) show();
+      } catch {
+        show();
+      }
     }, delay);
   }
 

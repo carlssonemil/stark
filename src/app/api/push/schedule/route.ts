@@ -7,17 +7,13 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { endsAt, body: notifBody } = await req.json();
+  const { endsAt, body: notifBody, notificationId } = await req.json();
   if (typeof endsAt !== "number") {
     return NextResponse.json({ error: "endsAt must be a number" }, { status: 400 });
   }
-
-  const delaySeconds = Math.ceil((endsAt - Date.now()) / 1000);
-  if (delaySeconds <= 0) {
-    return NextResponse.json({ ok: true, skipped: true });
+  if (typeof notificationId !== "string" || !notificationId) {
+    return NextResponse.json({ error: "notificationId must be a non-empty string" }, { status: 400 });
   }
-
-  const notificationId = crypto.randomUUID();
 
   const { error: dbError } = await supabase.from("push_notification_schedule").upsert(
     {
@@ -31,6 +27,13 @@ export async function POST(req: NextRequest) {
   );
 
   if (dbError) return NextResponse.json({ error: dbError.message }, { status: 500 });
+
+  // Row is written even for a near-zero delay so the local SW timer's claim
+  // attempt (racing the same notificationId) still has something to win.
+  const delaySeconds = Math.ceil((endsAt - Date.now()) / 1000);
+  if (delaySeconds <= 0) {
+    return NextResponse.json({ ok: true, skipped: true });
+  }
 
   const qstash = new Client({ token: process.env.QSTASH_TOKEN! });
   await qstash.publishJSON({

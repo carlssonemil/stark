@@ -44,14 +44,22 @@ export async function POST(req: NextRequest) {
       process.env.SUPABASE_SERVICE_ROLE_KEY!
     );
 
-    const { data: schedule } = await supabase
+    // Atomic claim: races the local SW timer's identical claim on the same
+    // notificationId, and closes the TOCTOU window a plain select-then-send
+    // had against a concurrent cancel.
+    const { data: claimed, error: claimError } = await supabase
       .from("push_notification_schedule")
-      .select("cancelled")
+      .delete()
       .eq("user_id", userId)
       .eq("notification_id", notificationId)
-      .single();
+      .eq("cancelled", false)
+      .select("user_id");
 
-    if (!schedule || schedule.cancelled) {
+    if (claimError) {
+      console.error("[push/send] claim error:", claimError);
+      return NextResponse.json({ error: claimError.message }, { status: 500 });
+    }
+    if (!claimed?.length) {
       return NextResponse.json({ ok: true, skipped: true });
     }
 
@@ -84,12 +92,6 @@ export async function POST(req: NextRequest) {
           })
       )
     );
-
-    await supabase
-      .from("push_notification_schedule")
-      .delete()
-      .eq("user_id", userId)
-      .eq("notification_id", notificationId);
 
     return NextResponse.json({ ok: true });
   } catch (err) {
