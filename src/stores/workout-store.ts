@@ -104,12 +104,18 @@ async function fetchPreviousSets(
   exerciseId: string,
   userId: string
 ): Promise<Array<{ weight: number; reps: number; rir: number | null; durationSeconds: number | null; distance: number | null; incline: number | null }> | null> {
+  // sets!inner requires a matching, completed, non-warmup set to exist, so a
+  // session_exercise left empty (exercise added but never logged, or an
+  // orphaned row from a removed exercise) is skipped in favor of the most
+  // recent session that actually has data.
   const { data: ses } = await supabase
     .from("session_exercises")
-    .select("id, workout_sessions!inner(user_id, status, started_at)")
+    .select("id, workout_sessions!inner(user_id, status, started_at), sets!inner(id)")
     .eq("exercise_id", exerciseId)
     .eq("workout_sessions.user_id", userId)
     .eq("workout_sessions.status", "completed")
+    .eq("sets.is_warmup", false)
+    .not("sets.completed_at", "is", null)
     .order("started_at", { ascending: false })
     .limit(1);
 

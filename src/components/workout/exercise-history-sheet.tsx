@@ -68,10 +68,10 @@ export function ExerciseHistorySheet({
   const { distanceUnit, weightUnit } = useUserPreferences();
   const currentYear = new Date().getFullYear();
 
-  async function fetchPage(offset: number): Promise<{ results: SessionHistory[]; hasMore: boolean }> {
+  async function fetchPage(offset: number): Promise<{ results: SessionHistory[]; fetched: number; hasMore: boolean }> {
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return { results: [], hasMore: false };
+    if (!user) return { results: [], fetched: 0, hasMore: false };
 
     // Query from workout_sessions so .order() applies to the primary table
     // and reliably returns sessions newest-first.
@@ -84,7 +84,7 @@ export function ExerciseHistorySheet({
       .order("started_at", { ascending: false })
       .range(offset, offset + PAGE_SIZE - 1);
 
-    if (!sessions?.length) return { results: [], hasMore: false };
+    if (!sessions?.length) return { results: [], fetched: 0, hasMore: false };
 
     const results = await Promise.all(
       (sessions as any[]).map(async (ws) => {
@@ -104,7 +104,8 @@ export function ExerciseHistorySheet({
       })
     );
 
-    return { results, hasMore: sessions.length === PAGE_SIZE };
+    const nonEmpty = results.filter((r) => r.sets.length > 0);
+    return { results: nonEmpty, fetched: sessions.length, hasMore: sessions.length === PAGE_SIZE };
   }
 
   useEffect(() => {
@@ -126,10 +127,10 @@ export function ExerciseHistorySheet({
         .single();
       trackingTypeRef.current = (exData as any)?.tracking_type ?? "weight_reps";
 
-      const { results, hasMore } = await fetchPage(0);
+      const { results, fetched, hasMore } = await fetchPage(0);
       if (cancelled) return;
       setHasMore(hasMore);
-      offsetRef.current = results.length;
+      offsetRef.current = fetched;
       setHistory(results);
       setLoading(false);
     }
@@ -140,8 +141,8 @@ export function ExerciseHistorySheet({
 
   async function handleLoadMore() {
     setLoadingMore(true);
-    const { results, hasMore } = await fetchPage(offsetRef.current);
-    offsetRef.current += results.length;
+    const { results, fetched, hasMore } = await fetchPage(offsetRef.current);
+    offsetRef.current += fetched;
     setHasMore(hasMore);
     setHistory((prev) => [...prev, ...results]);
     setLoadingMore(false);
