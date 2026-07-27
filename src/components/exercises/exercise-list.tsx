@@ -9,6 +9,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/client";
+import { fuzzySearch } from "@/lib/fuzzy-search";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -108,17 +109,15 @@ export function ExerciseList({
   const [creating, setCreating] = useState(false);
 
   const filtered = useMemo(() => {
-    return exercises.filter((e) => {
-      const matchQuery =
-        !query ||
-        e.name.toLowerCase().includes(query.toLowerCase()) ||
-        e.muscle_group.toLowerCase().includes(query.toLowerCase());
+    const list = exercises.filter((e) => {
       const matchMuscle =
         muscleFilter === "all" || e.muscle_group === muscleFilter;
       const matchEquipment =
         equipmentFilter === "all" || e.equipment === equipmentFilter;
-      return matchQuery && matchMuscle && matchEquipment;
+      return matchMuscle && matchEquipment;
     });
+    if (!query) return list;
+    return fuzzySearch(list, query, (e) => [e.name, e.muscle_group]);
   }, [exercises, query, muscleFilter, equipmentFilter]);
 
   const {

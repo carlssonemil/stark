@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { createClient } from "@/lib/supabase/client";
+import { fuzzySearch } from "@/lib/fuzzy-search";
 import {
   useTemplateStore,
   type Template,
@@ -117,12 +118,7 @@ export function CreateEditTemplateSheet({
 
   const filteredExercises = useMemo(() => {
     if (!query) return allExercises;
-    const q = query.toLowerCase();
-    return allExercises.filter(
-      (e) =>
-        e.name.toLowerCase().includes(q) ||
-        e.muscle_group.toLowerCase().includes(q)
-    );
+    return fuzzySearch(allExercises, query, (e) => [e.name, e.muscle_group]);
   }, [allExercises, query]);
 
   function addExercise(ex: Exercise) {

@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { createClient } from "@/lib/supabase/client";
+import { fuzzySearch } from "@/lib/fuzzy-search";
 import { useWorkoutStore } from "@/stores/workout-store";
 import { useUserPreferences } from "@/contexts/user-preferences-context";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -154,13 +155,7 @@ export function AddExerciseSheet({
     }
 
     if (query) {
-      const q = query.toLowerCase();
-      list = list.filter(
-        (e) =>
-          e.name.toLowerCase().includes(q) ||
-          e.muscle_group.toLowerCase().includes(q) ||
-          e.equipment.toLowerCase().includes(q)
-      );
+      list = fuzzySearch(list, query, (e) => [e.name, e.muscle_group, e.equipment]);
     }
 
     return list;
