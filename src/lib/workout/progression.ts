@@ -36,8 +36,15 @@ export function applyDoubleProgression(
   if (!topSet || trackingType !== 'weight_reps' || topSet.reps === 0) {
     return { weight: topSet?.weight ?? 0, reps: topSet?.reps ?? 0 };
   }
-  if ((lastSet ?? topSet).reps >= repTarget) {
+  const governingReps = (lastSet ?? topSet).reps;
+  if (governingReps >= repTarget) {
     return { weight: topSet.weight + increment, reps: topSet.reps };
   }
-  return { weight: topSet.weight, reps: topSet.reps + 1 };
+  // Only climb toward repTarget if the prescribed reps were actually met —
+  // falling short (e.g. 6/6/5 against a 6/6/6 prescription) must repeat the
+  // same target, not creep upward regardless of the miss.
+  if (governingReps >= topSet.reps) {
+    return { weight: topSet.weight, reps: topSet.reps + 1 };
+  }
+  return { weight: topSet.weight, reps: topSet.reps };
 }

@@ -26,6 +26,12 @@ describe("applyDoubleProgression", () => {
     const result = applyDoubleProgression(undefined, undefined, "weight_reps", 2.5, 9);
     expect(result).toEqual({ weight: 0, reps: 0 });
   });
+
+  it("repeats the same reps when the last set falls short of the prescribed reps, instead of creeping up", () => {
+    // Reported bug: 6/6/5 was bumping the target to 7/7/7 instead of staying at 6/6/6.
+    const result = applyDoubleProgression({ weight: 40, reps: 6 }, { reps: 5 }, "weight_reps", 2.5, 8);
+    expect(result).toEqual({ weight: 40, reps: 6 });
+  });
 });
 
 describe("topSetForProgression", () => {
