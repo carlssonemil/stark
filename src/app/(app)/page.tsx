@@ -1,5 +1,6 @@
+import { Dumbbell } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { Card, CardContent } from "@/components/ui/card";
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from "@/components/ui/empty";
 import { StartWorkoutButton } from "@/components/workout/start-workout-button";
 import { TodayWorkoutCard } from "@/components/workout/today-workout-card";
 import { TodayWorkoutSummaryCard } from "@/components/workout/today-workout-summary-card";
@@ -179,19 +180,20 @@ export default async function HomePage({
             />
           ) : null}
 
-          <Card>
-            <CardContent className="flex flex-col items-center gap-4 p-6 text-center">
-              <div className="space-y-1">
-                <p className="font-semibold">
-                  {todayTemplate ? "Or start a different workout" : "Ready to train?"}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  Start a blank session or choose a template
-                </p>
-              </div>
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Dumbbell />
+              </EmptyMedia>
+              <EmptyTitle>
+                {todayTemplate ? "Or start a different workout" : "Ready to train?"}
+              </EmptyTitle>
+              <EmptyDescription>Start a blank session or choose a template</EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
               <StartWorkoutButton variant={todayTemplate ? "outline" : "default"} />
-            </CardContent>
-          </Card>
+            </EmptyContent>
+          </Empty>
         </>
       )}
     </div>

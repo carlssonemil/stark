@@ -38,7 +38,7 @@ export function TodayWorkoutCard({ templateId, templateName, exercises }: Props)
   const overflow = exercises.length - 4;
 
   return (
-    <Card className="ring-0 border border-primary/50 bg-primary/12">
+    <Card className="ring-2 ring-primary/50 bg-primary/12">
       <CardContent className="p-4 space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div>

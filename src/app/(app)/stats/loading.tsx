@@ -1,10 +1,5 @@
 import { Card, CardContent } from "@/components/ui/card";
-
-function Skeleton({ className }: { className?: string }) {
-  return (
-    <div className={`animate-pulse rounded-md bg-muted ${className ?? ""}`} />
-  );
-}
+import { Skeleton } from "@/components/ui/skeleton";
 
 function ChartCard({ titleWidth = "w-32" }: { titleWidth?: string }) {
   return (

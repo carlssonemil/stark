@@ -134,8 +134,8 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
       <div
         ref={setNodeRef}
         style={style}
-        className={`rounded-xl border bg-card transition-colors ${
-          isInSuperset ? "border-amber-500/40" : "border-border/60"
+        className={`rounded-xl bg-card shadow-xs ring-1 transition-colors ${
+          isInSuperset ? "ring-amber-500/40" : "ring-foreground/10"
         }`}
       >
         {isCollapsed ? (

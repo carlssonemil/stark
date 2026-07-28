@@ -2,16 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, History, Calendar, BarChart2, User } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-const tabs = [
-  { href: "/", icon: Home, label: "Home" },
-  { href: "/history", icon: History, label: "History" },
-  { href: "/planner", icon: Calendar, label: "Plan" },
-  { href: "/stats", icon: BarChart2, label: "Stats" },
-  { href: "/profile", icon: User, label: "Me" },
-];
+import { NAV_ITEMS } from "@/lib/nav-items";
 
 export function BottomNav({ className }: { className?: string }) {
   const pathname = usePathname();
@@ -24,7 +16,7 @@ export function BottomNav({ className }: { className?: string }) {
       )}
     >
       <div className="flex h-16 items-stretch">
-        {tabs.map(({ href, icon: Icon, label }) => {
+        {NAV_ITEMS.map(({ href, icon: Icon, label }) => {
           const isActive =
             href === "/" ? pathname === "/" : pathname.startsWith(href);
           return (
@@ -33,12 +25,20 @@ export function BottomNav({ className }: { className?: string }) {
               href={href}
               className={cn(
                 "flex flex-1 flex-col items-center justify-center gap-0.5 text-[10px] transition-colors",
-                isActive
-                  ? "text-muted-foreground"
-                  : "text-muted-foreground hover:text-foreground"
+                !isActive && "text-muted-foreground hover:text-foreground"
               )}
             >
-              <Icon className={cn("h-5 w-5", isActive && "text-primary")} strokeWidth={isActive ? 2.5 : 1.75} />
+              <span
+                className={cn(
+                  "flex items-center justify-center rounded-full px-3 py-1 transition-colors",
+                  isActive && "bg-primary/10"
+                )}
+              >
+                <Icon
+                  className={cn("h-5 w-5", isActive && "text-primary")}
+                  strokeWidth={isActive ? 2.5 : 1.75}
+                />
+              </span>
               <span className={cn("font-medium", isActive && "text-foreground")}>{label}</span>
             </Link>
           );

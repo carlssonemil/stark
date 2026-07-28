@@ -17,7 +17,7 @@ export default function RootError({
 
   return (
     <html>
-      <body className="flex min-h-screen items-center justify-center bg-background p-6">
+      <body className="flex min-h-dvh items-center justify-center bg-background p-6">
         <div className="flex flex-col items-center gap-4 text-center">
           <AlertTriangle className="size-10 text-destructive" />
           <h2 className="text-xl font-semibold">Something went wrong</h2>

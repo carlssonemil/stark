@@ -2,16 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, History, Calendar, BarChart2, User, BicepsFlexed } from "lucide-react";
+import { BicepsFlexed } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-const items = [
-  { href: "/", icon: Home, label: "Home" },
-  { href: "/history", icon: History, label: "History" },
-  { href: "/planner", icon: Calendar, label: "Plan" },
-  { href: "/stats", icon: BarChart2, label: "Stats" },
-  { href: "/profile", icon: User, label: "Me" },
-];
+import { NAV_ITEMS } from "@/lib/nav-items";
 
 export function SideNav({ className }: { className?: string }) {
   const pathname = usePathname();
@@ -30,7 +23,7 @@ export function SideNav({ className }: { className?: string }) {
         </span>
       </div>
       <nav className="flex flex-1 flex-col gap-1">
-        {items.map(({ href, icon: Icon, label }) => {
+        {NAV_ITEMS.map(({ href, icon: Icon, label }) => {
           const isActive =
             href === "/" ? pathname === "/" : pathname.startsWith(href);
           return (
