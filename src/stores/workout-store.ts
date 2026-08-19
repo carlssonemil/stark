@@ -38,6 +38,7 @@ export type WorkoutExercise = {
   supersetGroup: number | null;
   restSeconds: number;
   progressionIncrement: number;
+  isMaxedOut: boolean;
   sets: WorkoutSet[];
   previousSets: Array<{ weight: number; reps: number; rir: number | null; durationSeconds: number | null; distance: number | null; incline: number | null }> | null;
 };
@@ -70,6 +71,7 @@ type WorkoutActions = {
   ) => Promise<void>;
   setExerciseRestSeconds: (sessionExerciseId: string, seconds: number) => Promise<void>;
   setExerciseProgressionIncrement: (sessionExerciseId: string, increment: number) => Promise<void>;
+  setExerciseMaxedOut: (sessionExerciseId: string, isMaxedOut: boolean) => Promise<void>;
   reorderExercises: (activeId: string, overId: string) => Promise<void>;
   addSet: (sessionExerciseId: string) => Promise<void>;
   addWarmupSet: (sessionExerciseId: string) => Promise<void>;
@@ -242,7 +244,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
       supabase
         .from("template_exercises")
         .select(
-          "exercise_id, order, superset_group, target_sets, rest_seconds, progression_increment, exercises(id, name, muscle_group, equipment, tracking_type)"
+          "exercise_id, order, superset_group, target_sets, rest_seconds, progression_increment, is_maxed_out, exercises(id, name, muscle_group, equipment, tracking_type)"
         )
         .eq("template_id", templateId)
         .order("order"),
@@ -273,9 +275,10 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
           superset_group: te.superset_group,
           rest_seconds: defaultRestSeconds,
           progression_increment: te.progression_increment ?? 2.5,
+          is_maxed_out: te.is_maxed_out ?? false,
         }))
       )
-      .select("id, exercise_id, order, superset_group, rest_seconds, progression_increment");
+      .select("id, exercise_id, order, superset_group, rest_seconds, progression_increment, is_maxed_out");
 
     if (!sessionExercises) return null;
 
@@ -290,11 +293,12 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
         const targetSets: number = te.target_sets ?? 3;
         const trackingType = ((te.exercises as any)?.tracking_type ?? 'weight_reps') as 'weight_reps' | 'duration' | 'cardio';
         const increment: number = se?.progression_increment ?? 2.5;
+        const isMaxedOut: boolean = se?.is_maxed_out ?? false;
 
         const topPrev = topSetForProgression(previousSets);
         const lastPrev = topPrev ? lastSetAtTopWeight(previousSets, topPrev.weight) : undefined;
         const setsBase = Array.from({ length: targetSets }, (_, i) => {
-          const { weight, reps } = applyDoubleProgression(topPrev, lastPrev, trackingType, increment, progressionRepTarget);
+          const { weight, reps } = applyDoubleProgression(topPrev, lastPrev, trackingType, increment, progressionRepTarget, isMaxedOut);
           return {
             localId: uuid(),
             supabaseId: null as string | null,
@@ -362,6 +366,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
           supersetGroup: te.superset_group,
           restSeconds: se?.rest_seconds ?? defaultRestSeconds,
           progressionIncrement: increment,
+          isMaxedOut,
           sets,
           previousSets,
         };
@@ -395,7 +400,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     const { data } = await supabase
       .from("session_exercises")
       .select(
-        "id, exercise_id, order, superset_group, rest_seconds, progression_increment, exercises(id, name, muscle_group, equipment, tracking_type), sets(id, set_number, weight, reps, rir, is_warmup, duration_seconds, distance, incline, completed_at)"
+        "id, exercise_id, order, superset_group, rest_seconds, progression_increment, is_maxed_out, exercises(id, name, muscle_group, equipment, tracking_type), sets(id, set_number, weight, reps, rir, is_warmup, duration_seconds, distance, incline, completed_at)"
       )
       .eq("session_id", sessionId)
       .order("order");
@@ -419,6 +424,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
         supersetGroup: se.superset_group,
         restSeconds: se.rest_seconds ?? 120,
         progressionIncrement: se.progression_increment ?? 2.5,
+        isMaxedOut: se.is_maxed_out ?? false,
         sets: rawSets.map((s: any) => ({
           localId: s.id,
           supabaseId: s.id,
@@ -471,12 +477,13 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     const sessionExerciseId = (se as any).id;
     const addTrackingType = (exercise as any).tracking_type ?? 'weight_reps';
     const addIncrement = 2.5;
+    const addIsMaxedOut = false;
     const addRepTarget = get().progressionRepTarget;
     const addTopPrev = topSetForProgression(previousSets);
     const addLastPrev = addTopPrev ? lastSetAtTopWeight(previousSets, addTopPrev.weight) : undefined;
     const setsBase = previousSets
       ? previousSets.map((prev, i) => {
-          const { weight, reps } = applyDoubleProgression(addTopPrev, addLastPrev, addTrackingType, addIncrement, addRepTarget);
+          const { weight, reps } = applyDoubleProgression(addTopPrev, addLastPrev, addTrackingType, addIncrement, addRepTarget, addIsMaxedOut);
           return {
             localId: uuid(),
             supabaseId: null as string | null,
@@ -560,6 +567,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
           supersetGroup: null,
           restSeconds,
           progressionIncrement: addIncrement,
+          isMaxedOut: addIsMaxedOut,
           sets,
           previousSets,
         },
@@ -581,7 +589,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     await Promise.all([
       supabase
         .from("session_exercises")
-        .update({ exercise_id: newExercise.id, rest_seconds: restSeconds })
+        .update({ exercise_id: newExercise.id, rest_seconds: restSeconds, is_maxed_out: false })
         .eq("id", sessionExerciseId),
       supabase.from("sets").delete().eq("session_exercise_id", sessionExerciseId),
     ]);
@@ -597,12 +605,13 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
 
     const swapTrackingType = ((newExercise as any).tracking_type ?? 'weight_reps') as 'weight_reps' | 'duration' | 'cardio';
     const swapIncrement = 2.5;
+    const swapIsMaxedOut = false;
     const swapRepTarget = get().progressionRepTarget;
     const swapTopPrev = topSetForProgression(previousSets);
     const swapLastPrev = swapTopPrev ? lastSetAtTopWeight(previousSets, swapTopPrev.weight) : undefined;
     const swapSetsBase = previousSets
       ? previousSets.map((prev, i) => {
-          const { weight, reps } = applyDoubleProgression(swapTopPrev, swapLastPrev, swapTrackingType, swapIncrement, swapRepTarget);
+          const { weight, reps } = applyDoubleProgression(swapTopPrev, swapLastPrev, swapTrackingType, swapIncrement, swapRepTarget, swapIsMaxedOut);
           return {
             localId: uuid(),
             supabaseId: null as string | null,
@@ -683,6 +692,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
               equipment: newExercise.equipment,
               trackingType: swapTrackingType,
               progressionIncrement: swapIncrement,
+              isMaxedOut: swapIsMaxedOut,
               restSeconds,
               sets: swapSets,
               previousSets,
@@ -755,6 +765,62 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     ]);
   },
 
+  setExerciseMaxedOut: async (sessionExerciseId, isMaxedOut) => {
+    const { exercises, progressionRepTarget, templateId } = get();
+    const exercise = exercises.find((e) => e.sessionExerciseId === sessionExerciseId);
+    if (!exercise) return;
+
+    // Recalculate both weight and reps for uncompleted working sets — toggling
+    // maxed-out can change which branch of the progression governs the outcome,
+    // not just the increment amount.
+    const setsToUpdate = exercise.sets
+      .filter((s) => !s.isWarmup && !s.completed && exercise.previousSets?.[s.setNumber - 1] != null)
+      .map((s) => {
+        const prev = exercise.previousSets![s.setNumber - 1];
+        const { weight, reps } = applyDoubleProgression(
+          prev,
+          prev,
+          exercise.trackingType,
+          exercise.progressionIncrement,
+          progressionRepTarget,
+          isMaxedOut
+        );
+        return { ...s, weight, reps };
+      });
+
+    const updatedSetMap = new Map(setsToUpdate.map((s) => [s.localId, s]));
+
+    set((state) => ({
+      exercises: state.exercises.map((e) =>
+        e.sessionExerciseId !== sessionExerciseId ? e : {
+          ...e,
+          isMaxedOut,
+          sets: e.sets.map((s) => updatedSetMap.get(s.localId) ?? s),
+        }
+      ),
+    }));
+
+    const supabase = createClient();
+    await Promise.all([
+      supabase
+        .from("session_exercises")
+        .update({ is_maxed_out: isMaxedOut })
+        .eq("id", sessionExerciseId),
+      ...(templateId
+        ? [supabase
+            .from("template_exercises")
+            .update({ is_maxed_out: isMaxedOut })
+            .eq("template_id", templateId)
+            .eq("exercise_id", exercise.exerciseId)]
+        : []),
+      ...setsToUpdate
+        .filter((s) => s.supabaseId)
+        .map((s) =>
+          supabase.from("sets").update({ weight: s.weight, reps: s.reps }).eq("id", s.supabaseId!)
+        ),
+    ]);
+  },
+
   reorderExercises: async (activeId, overId) => {
     const { exercises } = get();
     const oldIndex = exercises.findIndex((e) => e.sessionExerciseId === activeId);
@@ -794,7 +860,8 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
             lastSetAtTopWeight(workingSets, topCurrentSet.weight),
             exercise.trackingType,
             exercise.progressionIncrement,
-            get().progressionRepTarget
+            get().progressionRepTarget,
+            exercise.isMaxedOut
           )
         : {
             weight: lastCurrentSet?.weight ?? prevSession?.weight ?? 0,

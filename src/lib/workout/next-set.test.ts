@@ -14,6 +14,7 @@ function makeExercise(overrides: Partial<WorkoutExercise> = {}): WorkoutExercise
     supersetGroup: null,
     restSeconds: 90,
     progressionIncrement: 2.5,
+    isMaxedOut: false,
     sets: [],
     previousSets: null,
     ...overrides,

@@ -32,6 +32,21 @@ describe("applyDoubleProgression", () => {
     const result = applyDoubleProgression({ weight: 40, reps: 6 }, { reps: 5 }, "weight_reps", 2.5, 8);
     expect(result).toEqual({ weight: 40, reps: 6 });
   });
+
+  it("adds a rep instead of increasing weight when maxed out, even past the rep target", () => {
+    const result = applyDoubleProgression({ weight: 60, reps: 12 }, { reps: 12 }, "weight_reps", 2.5, 9, true);
+    expect(result).toEqual({ weight: 60, reps: 13 });
+  });
+
+  it("still repeats the same reps when maxed out and the last set fell short", () => {
+    const result = applyDoubleProgression({ weight: 60, reps: 12 }, { reps: 10 }, "weight_reps", 2.5, 9, true);
+    expect(result).toEqual({ weight: 60, reps: 12 });
+  });
+
+  it("never increases weight while maxed out, no matter how many reps were hit", () => {
+    const result = applyDoubleProgression({ weight: 60, reps: 12 }, { reps: 20 }, "weight_reps", 2.5, 9, true);
+    expect(result).toEqual({ weight: 60, reps: 13 });
+  });
 });
 
 describe("topSetForProgression", () => {

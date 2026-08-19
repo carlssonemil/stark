@@ -31,13 +31,16 @@ export function applyDoubleProgression(
   lastSet: { reps: number } | undefined,
   trackingType: 'weight_reps' | 'duration' | 'cardio',
   increment: number,
-  repTarget: number = DEFAULT_PROGRESSION_REP_TARGET
+  repTarget: number = DEFAULT_PROGRESSION_REP_TARGET,
+  isMaxedOut: boolean = false
 ): { weight: number; reps: number } {
   if (!topSet || trackingType !== 'weight_reps' || topSet.reps === 0) {
     return { weight: topSet?.weight ?? 0, reps: topSet?.reps ?? 0 };
   }
   const governingReps = (lastSet ?? topSet).reps;
-  if (governingReps >= repTarget) {
+  // Maxed-out equipment can't take a heavier weight, so never take this branch —
+  // fall through to the reps-increase branch below unconditionally instead.
+  if (!isMaxedOut && governingReps >= repTarget) {
     return { weight: topSet.weight + increment, reps: topSet.reps };
   }
   // Only climb toward repTarget if the prescribed reps were actually met —

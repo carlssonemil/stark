@@ -30,6 +30,8 @@ import {
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { useWorkoutStore, type WorkoutExercise } from "@/stores/workout-store";
 import { useUserPreferences } from "@/contexts/user-preferences-context";
 import { topSetForProgression, lastSetAtTopWeight } from "@/lib/workout/progression";
@@ -80,7 +82,7 @@ type Props = {
 };
 
 export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props) {
-  const { addSet, addWarmupSet, removeExercise, swapExercise, groupAsSuperset, ungroupSuperset, setExerciseRestSeconds, setExerciseProgressionIncrement } = useWorkoutStore();
+  const { addSet, addWarmupSet, removeExercise, swapExercise, groupAsSuperset, ungroupSuperset, setExerciseRestSeconds, setExerciseProgressionIncrement, setExerciseMaxedOut } = useWorkoutStore();
   const isFinished = useWorkoutStore(state => {
     const ex = state.exercises.find(e => e.sessionExerciseId === exercise.sessionExerciseId);
     if (!ex) return false;
@@ -91,6 +93,7 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
   const topPrevSet = topSetForProgression(exercise.previousSets);
   const lastPrevSet = topPrevSet ? lastSetAtTopWeight(exercise.previousSets, topPrevSet.weight) : null;
   const weightWillProgress = exercise.trackingType === 'weight_reps'
+    && !exercise.isMaxedOut
     && lastPrevSet != null
     && lastPrevSet.reps >= progressionRepTarget;
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -110,6 +113,7 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
   const [pendingRestSeconds, setPendingRestSeconds] = useState(exercise.restSeconds);
   const [showProgressionPicker, setShowProgressionPicker] = useState(false);
   const [pendingIncrement, setPendingIncrement] = useState(exercise.progressionIncrement);
+  const [pendingMaxedOut, setPendingMaxedOut] = useState(exercise.isMaxedOut);
   const [customIncrement, setCustomIncrement] = useState("");
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
@@ -152,6 +156,7 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
               <GripVertical className="h-5 w-5" />
             </span>
             <span className="min-w-0 flex-1 truncate font-semibold">{exercise.name}</span>
+            {exercise.isMaxedOut && <Badge variant="outline" className="shrink-0">Maxed</Badge>}
             <span className="shrink-0 text-sm text-muted-foreground">
               {buildSetsProgress(exercise)}
             </span>
@@ -174,8 +179,9 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
             <GripVertical className="h-5 w-5" />
           </button>
 
-          <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
             <p className="truncate font-semibold">{exercise.name}</p>
+            {exercise.isMaxedOut && <Badge variant="outline" className="shrink-0">Maxed</Badge>}
           </div>
 
           <button
@@ -207,7 +213,7 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
                 <Timer className="mr-2 h-4 w-4" />
                 Edit rest timer
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => { setPendingIncrement(exercise.progressionIncrement); setCustomIncrement(""); setShowProgressionPicker(true); }}>
+              <DropdownMenuItem onClick={() => { setPendingIncrement(exercise.progressionIncrement); setPendingMaxedOut(exercise.isMaxedOut); setCustomIncrement(""); setShowProgressionPicker(true); }}>
                 <TrendingUp className="mr-2 h-4 w-4" />
                 Edit progression
               </DropdownMenuItem>
@@ -432,43 +438,55 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
           <DialogHeader>
             <DialogTitle>Weight Increment</DialogTitle>
           </DialogHeader>
-          <RadioGroup
-            value={customIncrement ? "" : String(pendingIncrement)}
-            onValueChange={(v) => { setPendingIncrement(Number(v)); setCustomIncrement(""); }}
-            className="gap-1 py-1"
-          >
-            {PROGRESSION_PRESETS.map((value) => (
-              <label
-                key={value}
-                htmlFor={`prog-ex-${value}`}
-                className="flex cursor-pointer items-center justify-between rounded-lg px-3 py-2.5 transition-colors hover:bg-muted/50 has-[[data-state=checked]]:bg-primary/10"
-              >
-                <span className="text-sm font-medium">{value} {weightUnit}</span>
-                <RadioGroupItem value={String(value)} id={`prog-ex-${value}`} />
-              </label>
-            ))}
-          </RadioGroup>
-          <div className="flex items-center gap-2 px-1">
-            <input
-              type="text"
-              inputMode="decimal"
-              placeholder="Custom (e.g. 3.75)"
-              value={customIncrement}
-              onChange={(e) => {
-                const raw = e.target.value.replace(",", ".");
-                setCustomIncrement(e.target.value);
-                const parsed = parseFloat(raw);
-                if (!isNaN(parsed) && parsed > 0) setPendingIncrement(parsed);
-              }}
-              className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            />
-            <span className="shrink-0 text-sm text-muted-foreground">{weightUnit}</span>
+          <div className="flex items-center justify-between rounded-lg border border-border/60 px-3 py-2.5">
+            <div>
+              <p className="text-sm font-medium">Maxed out</p>
+              <p className="text-xs text-muted-foreground">Equipment can&apos;t go heavier — add reps instead</p>
+            </div>
+            <Switch checked={pendingMaxedOut} onCheckedChange={setPendingMaxedOut} />
           </div>
+          {!pendingMaxedOut && (
+            <>
+              <RadioGroup
+                value={customIncrement ? "" : String(pendingIncrement)}
+                onValueChange={(v) => { setPendingIncrement(Number(v)); setCustomIncrement(""); }}
+                className="gap-1 py-1"
+              >
+                {PROGRESSION_PRESETS.map((value) => (
+                  <label
+                    key={value}
+                    htmlFor={`prog-ex-${value}`}
+                    className="flex cursor-pointer items-center justify-between rounded-lg px-3 py-2.5 transition-colors hover:bg-muted/50 has-[[data-state=checked]]:bg-primary/10"
+                  >
+                    <span className="text-sm font-medium">{value} {weightUnit}</span>
+                    <RadioGroupItem value={String(value)} id={`prog-ex-${value}`} />
+                  </label>
+                ))}
+              </RadioGroup>
+              <div className="flex items-center gap-2 px-1">
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="Custom (e.g. 3.75)"
+                  value={customIncrement}
+                  onChange={(e) => {
+                    const raw = e.target.value.replace(",", ".");
+                    setCustomIncrement(e.target.value);
+                    const parsed = parseFloat(raw);
+                    if (!isNaN(parsed) && parsed > 0) setPendingIncrement(parsed);
+                  }}
+                  className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                />
+                <span className="shrink-0 text-sm text-muted-foreground">{weightUnit}</span>
+              </div>
+            </>
+          )}
           <DialogFooter>
             <Button
               className="w-full"
               onClick={() => {
-                setExerciseProgressionIncrement(exercise.sessionExerciseId, pendingIncrement);
+                if (pendingMaxedOut !== exercise.isMaxedOut) setExerciseMaxedOut(exercise.sessionExerciseId, pendingMaxedOut);
+                if (!pendingMaxedOut) setExerciseProgressionIncrement(exercise.sessionExerciseId, pendingIncrement);
                 setShowProgressionPicker(false);
               }}
             >
