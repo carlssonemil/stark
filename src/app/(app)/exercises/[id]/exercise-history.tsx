@@ -57,7 +57,8 @@ export function ExerciseHistory({ exerciseId, trackingType }: Props) {
       .eq("exercise_id", exerciseId)
       .eq("workout_sessions.user_id", user.id)
       .eq("workout_sessions.status", "completed")
-      .order("started_at", { ascending: false, referencedTable: "workout_sessions" })
+      // Not `referencedTable`: that only orders the embedded rows, not the parent rows.
+      .order("workout_sessions(started_at)", { ascending: false })
       .range(currentOffset, currentOffset + PAGE_SIZE - 1);
 
     if (!ses?.length) {
