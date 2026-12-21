@@ -79,9 +79,11 @@ type Props = {
   exercise: WorkoutExercise;
   allExercises: WorkoutExercise[];
   isLastInSuperset: boolean;
+  /** Superset position, e.g. "A1"; null when the exercise stands alone */
+  supersetLabel: string | null;
 };
 
-export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props) {
+export function ExerciseCard({ exercise, allExercises, isLastInSuperset, supersetLabel }: Props) {
   const { addSet, addWarmupSet, removeExercise, swapExercise, groupAsSuperset, ungroupSuperset, setExerciseRestSeconds, setExerciseProgressionIncrement, setExerciseMaxedOut } = useWorkoutStore();
   const isFinished = useWorkoutStore(state => {
     const ex = state.exercises.find(e => e.sessionExerciseId === exercise.sessionExerciseId);
@@ -132,14 +134,20 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
       (e.supersetGroup === null || e.supersetGroup !== exercise.supersetGroup)
   );
   const isInSuperset = exercise.supersetGroup !== null;
+  const supersetTag = supersetLabel && (
+    <span className="shrink-0 rounded-sm bg-primary/20 px-1.5 py-0.5 text-xs font-bold tabular-nums">
+      {supersetLabel}
+    </span>
+  );
 
   return (
     <>
       <div
         ref={setNodeRef}
         style={style}
-        className={`rounded-xl bg-card shadow-xs ring-1 transition-colors ${
-          isInSuperset ? "ring-amber-500/40" : "ring-foreground/10"
+        className={`rounded-xl bg-card ${
+          // In a superset the surrounding group draws the outline
+          isInSuperset ? "" : "shadow-xs ring-1 ring-foreground/10"
         }`}
       >
         {isCollapsed ? (
@@ -155,6 +163,7 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
             >
               <GripVertical className="h-5 w-5" />
             </span>
+            {supersetTag}
             <span className="min-w-0 flex-1 truncate font-semibold">{exercise.name}</span>
             {exercise.isMaxedOut && <Badge variant="outline" className="shrink-0">Maxed</Badge>}
             <span className="shrink-0 text-sm text-muted-foreground">
@@ -180,6 +189,7 @@ export function ExerciseCard({ exercise, allExercises, isLastInSuperset }: Props
           </button>
 
           <div className="flex min-w-0 flex-1 items-center gap-2">
+            {supersetTag}
             <p className="truncate font-semibold">{exercise.name}</p>
             {exercise.isMaxedOut && <Badge variant="outline" className="shrink-0">Maxed</Badge>}
           </div>
