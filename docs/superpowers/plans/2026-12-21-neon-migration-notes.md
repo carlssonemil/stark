@@ -2,7 +2,17 @@
 
 ## Task 1: how long Stark takes to open
 
-Not measured yet. It has to run after 24 hours without opening Stark.
+Measured 2026-12-21 at 18:06. Stark was last opened "yesterday", so it may have been idle for slightly under 24 hours.
+
+| | First | Second |
+|---|---|---|
+| `hosting` | 2,079 ms | 498 ms |
+| `auth` | 723 ms | 132 ms |
+| `query` | 409 ms | 374 ms |
+
+**Hosting dominates.** Supabase answered in well under a second, faster than Neon's 3.2 s after 5 idle minutes. The `auth` health check may not reach the database, but `query` does.
+
+Opening the home page also makes about four Supabase round trips in a row (login check in the proxy, then login check, profile and data in the page), so the distance between the server and the database counts several times. Supabase's region is unknown: queries from Sweden took about 95–180 ms, which doesn't settle it.
 
 The plan timed `/auth/login`, but Vercel serves that page from its cache. The script times `/auth/callback` instead, which always runs a server function.
 
