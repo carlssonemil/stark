@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/db/server";
 import { PlannerClient } from "./planner-client";
 import { computeRecovery, MUSCLE_GROUPS } from "@/lib/workout/muscle-recovery";
 import type { RecoveryEntry } from "@/lib/workout/muscle-recovery";
@@ -7,9 +8,7 @@ import type { RecoveryEntry } from "@/lib/workout/muscle-recovery";
 export default async function PlannerPage() {
   const supabase = await createClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) redirect("/auth/login");
 
   const since14d = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();

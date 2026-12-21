@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/db/server";
 import { HistoryClient } from "./history-client";
 
 export const metadata = { title: "History | Stark" };
@@ -88,9 +89,7 @@ function computeConsistency(dates: string[]): ConsistencyStats {
 
 export default async function HistoryPage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) redirect("/auth/login");
 
   const [{ data }, { data: prRows }] = await Promise.all([

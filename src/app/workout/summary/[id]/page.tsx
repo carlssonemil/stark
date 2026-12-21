@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/db/server";
 import { detectAndSavePRs } from "@/lib/workout/detect-prs";
 import { SummaryClient } from "./summary-client";
 
@@ -11,9 +12,7 @@ export default async function SummaryPage({
   const { id } = await params;
   const supabase = await createClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) redirect("/auth/login");
 
   // Fetch session

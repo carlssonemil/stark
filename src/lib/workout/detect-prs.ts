@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { NeonPostgrestClient } from "@neon/postgrest-js";
 
 export type PRResult = {
   exerciseId: string;
@@ -15,7 +15,7 @@ function e1rm(weight: number, reps: number): number {
 export async function detectAndSavePRs(
   sessionId: string,
   userId: string,
-  supabase: SupabaseClient
+  supabase: NeonPostgrestClient
 ): Promise<PRResult[]> {
   // Fetch all working sets for the session with exercise info
   const { data: sessionExercises, error } = await supabase

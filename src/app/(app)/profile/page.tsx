@@ -1,4 +1,5 @@
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/db/server";
 import { ProfileClient } from "./profile-client";
 import type { BodyWeightLog } from "./profile-client";
 import { computeRecovery, MUSCLE_GROUPS } from "@/lib/workout/muscle-recovery";
@@ -6,9 +7,7 @@ import type { RecoveryEntry } from "@/lib/workout/muscle-recovery";
 
 export default async function ProfilePage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
   if (!user) {
     return (

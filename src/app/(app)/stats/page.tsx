@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/db/server";
 import { StatsClient } from "./stats-client";
 
 export type SessionSummary = {
@@ -30,9 +31,7 @@ export type ExerciseOption = { id: string; name: string };
 
 export default async function StatsPage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) redirect("/auth/login");
 
   const [{ data: rawSessions }, { data: rawPRs }] = await Promise.all([
