@@ -1,8 +1,10 @@
 const RENEW_BEFORE_EXPIRY_MS = 60_000;
 
+// Counted from now rather than read from `exp`, because the phone's clock can be wrong.
 function expiresAt(token: string): number {
   const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-  return JSON.parse(atob(payload)).exp * 1000;
+  const { iat, exp } = JSON.parse(atob(payload));
+  return Date.now() + (exp - iat) * 1000;
 }
 
 export function createTokenCache(fetchToken: () => Promise<string>) {

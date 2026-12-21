@@ -4,8 +4,9 @@ import { createTokenCache } from "./token-cache";
 const MINUTE = 60_000;
 
 let issued = 0;
-function newToken() {
-  const payload = { n: ++issued, exp: Math.floor((Date.now() + 15 * MINUTE) / 1000) };
+function newToken(serverAhead = 0) {
+  const iat = Math.floor((Date.now() + serverAhead) / 1000);
+  const payload = { n: ++issued, iat, exp: iat + 15 * 60 };
   return `h.${Buffer.from(JSON.stringify(payload)).toString("base64url")}.s`;
 }
 
@@ -34,6 +35,14 @@ describe("createTokenCache", () => {
     vi.advanceTimersByTime(MINUTE + 1000);
     expect(await cache.getToken()).not.toBe(first);
     expect(fetchToken).toHaveBeenCalledTimes(2);
+  });
+
+  it("renews on time when the phone's clock is slow", async () => {
+    fetchToken.mockImplementation(async () => newToken(5 * MINUTE));
+    const cache = createTokenCache(fetchToken);
+    const first = await cache.getToken();
+    vi.advanceTimersByTime(14 * MINUTE + 1000);
+    expect(await cache.getToken()).not.toBe(first);
   });
 
   it("tries again after a failed fetch", async () => {

@@ -38,7 +38,11 @@ export const auth = betterAuth({
   rateLimit: { storage: "database" }, // in-memory counts don't work on serverless
   plugins: [
     // The Data API reads the user from `sub` and the database role from `role`.
-    jwt({ jwt: { expirationTime: "15m", definePayload: () => ({ role: "authenticated" }) } }),
+    jwt({
+      jwt: { expirationTime: "15m", definePayload: () => ({ role: "authenticated" }) },
+      // Otherwise every login check signs a token, which reads the database.
+      disableSettingJwtHeader: true,
+    }),
     nextCookies(), // must be last
   ],
 });

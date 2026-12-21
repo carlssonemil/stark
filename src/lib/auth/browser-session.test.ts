@@ -14,7 +14,8 @@ const fetchMock = vi.fn();
 vi.stubGlobal("fetch", fetchMock);
 
 function jwt(name: string) {
-  const payload = { name, exp: Math.floor(Date.now() / 1000) + 15 * 60 };
+  const iat = Math.floor(Date.now() / 1000);
+  const payload = { name, iat, exp: iat + 15 * 60 };
   return `h.${Buffer.from(JSON.stringify(payload)).toString("base64url")}.s`;
 }
 

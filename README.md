@@ -12,6 +12,8 @@ npm run dev
 
 Requires a Neon database with the Data API turned on, and Google login credentials. Copy `.env.local.example` to `.env.local` and fill in your credentials.
 
+Neon checks logins against the app's public keys and can't reach `localhost`. For local development, publish the output of `http://localhost:3000/api/auth/jwks` at any public address and use that as the Data API's JWKS URL. Otherwise you can log in, but every page fails to load its data.
+
 ## Stack
 
 - **Next.js** — framework

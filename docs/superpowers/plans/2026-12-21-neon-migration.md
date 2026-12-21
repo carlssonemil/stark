@@ -404,11 +404,11 @@ RETURNING user_id
 
 Each step here affects the live app. **Get Emil's go-ahead before starting.**
 
-- [ ] **Step 1: Prepare Neon's main branch:** Data API on, migrations 0000 and 0001 applied, no seed file.
+- [ ] **Step 1: Prepare Neon's main branch:** Data API on with `--jwks-url https://stark.emca.app/api/auth/jwks`, migrations 0000 and 0001 applied, `neonctl data-api refresh-schema`, no seed file. Neon accepts the address before it exists (tested on a temporary branch). The Data API must come before the deploy, because the build needs its address, and before 0001, which uses its `auth.uid()`.
 - [ ] **Step 2: Add the production variables in Vercel**, with `BETTER_AUTH_URL=https://stark.emca.app` and a new `BETTER_AUTH_SECRET`. Emil saves a copy of the secret in his password manager. Keep the Supabase variables for rollback.
 - [ ] **Step 3: Open a pull request** and get checks and review done.
-- [ ] **Step 4: Emil finishes any workout and stops using the app.** Run `db/move-from-supabase.sh` against main. Expected: no differences. Copy the export somewhere safe outside the repo.
-- [ ] **Step 5: Merge and deploy.** Register `https://stark.emca.app/api/auth/jwks` in Neon's Data API settings, and check that address loads.
+- [ ] **Step 4: Emil finishes any workout and stops using the app.** Run `db/move-from-supabase.sh` against main with `CHANGE_EMAIL=yes`. Expected: no differences. Copy the export somewhere safe outside the repo. Nobody can log in on Neon before the deploy, so the move always comes first.
+- [ ] **Step 5: Merge and deploy.** Check that `https://stark.emca.app/api/auth/jwks` loads and that a logged-in page shows data.
 - [ ] **Step 6: Check on the iPhone, in the installed app:**
   - Google login goes straight to the dashboard, with all history.
   - A short workout saves, finishes and shows up in history.

@@ -64,6 +64,8 @@ Three Zustand stores in `src/stores/`:
 
 The two Data API clients use the same query syntax as `supabase-js`. They send a 15-minute token from Better Auth, which Neon checks against `/api/auth/jwks`; `auth.uid()` in the RLS policies reads the user from it. Every `public` table has RLS on, and only the `authenticated` role has access.
 
+Neon can't reach `localhost`, so a development branch's public keys must be published at a public address (see README).
+
 Neon sleeps after five idle minutes, and the first request then takes about three seconds.
 
 ### Database schema (key tables)

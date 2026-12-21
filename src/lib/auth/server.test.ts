@@ -10,6 +10,13 @@ describe("getSession", () => {
   });
 });
 
+describe("a lost idle database connection", () => {
+  it("doesn't crash the server", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(() => pool.emit("error", new Error("terminated"), {} as never)).not.toThrow();
+  });
+});
+
 describe("an expired Google login", () => {
   it("returns to the login page", async () => {
     vi.spyOn(pool, "connect").mockRejectedValue(new Error("no database") as never);
