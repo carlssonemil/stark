@@ -1,9 +1,11 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/db/server";
 import { BottomNav } from "@/components/bottom-nav";
 import { SideNav } from "@/components/side-nav";
 import { UserPreferencesProvider } from "@/contexts/user-preferences-context";
 import { PushSubscriptionSync } from "@/components/push-subscription-sync";
+import { SessionKeepAlive } from "@/components/session-keep-alive";
 import type { DistanceUnit, WeightUnit } from "@/lib/utils";
 
 export default async function AppLayout({
@@ -11,19 +13,18 @@ export default async function AppLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
+  const user = await getCurrentUser();
   if (!user) redirect("/auth/login");
 
-  const { data: profile } = await supabase
+  const supabase = await createClient();
+  const { data: profile, error } = await supabase
     .from("profiles")
     .select("onboarded, preferred_distance_unit, preferred_unit, preferences")
     .eq("id", user.id)
-    .single();
+    .maybeSingle();
 
+  // Onboarding overwrites the profile, so only go there when it's truly missing.
+  if (error) throw new Error("Couldn't load the profile", { cause: error });
   if (!profile?.onboarded) redirect("/onboarding");
 
   const distanceUnit: DistanceUnit =
@@ -37,6 +38,7 @@ export default async function AppLayout({
 
   return (
     <UserPreferencesProvider distanceUnit={distanceUnit} weightUnit={weightUnit} defaultRestSeconds={defaultRestSeconds} progressionRepTarget={progressionRepTarget}>
+      <SessionKeepAlive />
       <PushSubscriptionSync />
       <div className="flex h-dvh overflow-hidden">
         <SideNav className="hidden lg:flex" />

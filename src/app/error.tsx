@@ -6,10 +6,8 @@ import { Button } from "@/components/ui/button";
 
 export default function RootError({
   error,
-  reset,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
 }) {
   useEffect(() => {
     console.error("[RootError]", error);
@@ -22,9 +20,9 @@ export default function RootError({
           <AlertTriangle className="size-10 text-destructive" />
           <h2 className="text-xl font-semibold">Something went wrong</h2>
           <p className="max-w-xs text-sm text-muted-foreground">
-            {error.message || "A critical error occurred. Please refresh the page."}
+            Stark couldn&apos;t load. Check your connection and try again.
           </p>
-          <Button variant="outline" onClick={reset}>
+          <Button variant="outline" onClick={() => window.location.reload()}>
             <RefreshCw data-icon="inline-start" />
             Try again
           </Button>
