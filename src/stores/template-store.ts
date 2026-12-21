@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import { createClient } from "@/lib/supabase/client";
+import { getCurrentUser } from "@/lib/auth/browser-session";
+import { createClient } from "@/lib/db/client";
 
 export type TemplateExerciseInput = {
   exerciseId: string;
@@ -92,9 +93,7 @@ export const useTemplateStore = create<State & Actions>()((set, get) => ({
 
   createTemplate: async (name, exercises, randomizeOrder = false) => {
     const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
     if (!user) return null;
 
     const { data: template, error } = await supabase

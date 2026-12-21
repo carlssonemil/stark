@@ -15,7 +15,8 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
-import { createClient } from "@/lib/supabase/client";
+import { getCurrentUser } from "@/lib/auth/browser-session";
+import { createClient } from "@/lib/db/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -224,9 +225,7 @@ export function ProfileClient({
     setLoggingWeight(true);
     try {
       const supabase = createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+      const user = await getCurrentUser();
       if (!user) throw new Error("Not authenticated");
 
       const { data, error } = await supabase

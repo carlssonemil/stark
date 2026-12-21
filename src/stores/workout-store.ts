@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import { createClient } from "@/lib/supabase/client";
+import { getCurrentUser } from "@/lib/auth/browser-session";
+import { createClient } from "@/lib/db/client";
 import { applyDoubleProgression, topSetForProgression, lastSetAtTopWeight, DEFAULT_PROGRESSION_REP_TARGET } from "@/lib/workout/progression";
 import { groupExercises } from "@/lib/workout/superset";
 
@@ -226,9 +227,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
 
   startFromTemplate: async (templateId, defaultRestSeconds = 60, progressionRepTarget = DEFAULT_PROGRESSION_REP_TARGET) => {
     const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
     if (!user) return null;
 
     const { data: session, error } = await supabase
@@ -466,9 +465,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
 
     if (error || !se) return;
 
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
 
     let previousSets: WorkoutExercise["previousSets"] = null;
     if (user) {
@@ -595,9 +592,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
       supabase.from("sets").delete().eq("session_exercise_id", sessionExerciseId),
     ]);
 
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
 
     let previousSets: WorkoutExercise["previousSets"] = null;
     if (user) {

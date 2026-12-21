@@ -20,7 +20,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { createClient } from "@/lib/supabase/client";
+import { getCurrentUser } from "@/lib/auth/browser-session";
+import { createClient } from "@/lib/db/client";
 import { fuzzySearch } from "@/lib/fuzzy-search";
 import { useWorkoutStore } from "@/stores/workout-store";
 import { useUserPreferences } from "@/contexts/user-preferences-context";
@@ -187,7 +188,7 @@ export function AddExerciseSheet({
     setSaving(true);
     try {
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await getCurrentUser();
       if (!user) throw new Error("Not authenticated");
 
       const { data, error } = await supabase

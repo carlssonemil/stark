@@ -8,7 +8,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
 import { Bell, BellOff, CheckCircle2, Loader, Monitor, Moon, Share, Sun } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { checkSession, getCurrentUser } from "@/lib/auth/browser-session";
+import { createClient } from "@/lib/db/client";
 import { subscribeToPush } from "@/lib/push-subscription";
 import { Button } from "@/components/ui/button";
 import { Field, FieldContent, FieldLabel, FieldTitle } from "@/components/ui/field";
@@ -63,8 +64,7 @@ export default function OnboardingPage() {
   // Prefill display name from email
   useEffect(() => {
     async function prefill() {
-      const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await getCurrentUser();
       if (!user?.email) return;
       const local = user.email.split("@")[0];
       // Capitalise first letter, replace dots/underscores/hyphens with spaces
@@ -79,22 +79,26 @@ export default function OnboardingPage() {
 
   async function onSubmit(values: OnboardingValues) {
     setLoading(true);
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
+    const check = await checkSession();
+    if (check.status === "signed-out") {
       router.push("/auth/login");
       return;
     }
+    if (check.status === "unavailable") {
+      toast.error("Couldn't reach Stark. Check your connection and try again.");
+      setLoading(false);
+      return;
+    }
 
-    const { error } = await supabase
-      .from("profiles")
-      .update({
-        display_name: values.displayName,
-        preferred_unit: values.preferredUnit,
-        preferred_distance_unit: values.preferredDistanceUnit,
-        onboarded: true,
-      })
-      .eq("id", user.id);
+    const { user } = check;
+    const supabase = createClient();
+    const { error } = await supabase.from("profiles").upsert({
+      id: user.id,
+      display_name: values.displayName,
+      preferred_unit: values.preferredUnit,
+      preferred_distance_unit: values.preferredDistanceUnit,
+      onboarded: true,
+    });
 
     if (error) {
       toast.error("Failed to save profile. Please try again.");

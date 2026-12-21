@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Loader } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { getCurrentUser } from "@/lib/auth/browser-session";
+import { createClient } from "@/lib/db/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatSetDuration } from "@/lib/workout/next-set";
 import { formatDistance } from "@/lib/utils";
@@ -48,7 +49,7 @@ export function ExerciseHistory({ exerciseId, trackingType }: Props) {
 
   const loadPage = useCallback(async (currentOffset: number, append: boolean) => {
     const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
     if (!user) return;
 
     const { data: ses } = await supabase

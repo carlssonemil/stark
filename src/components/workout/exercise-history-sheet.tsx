@@ -9,7 +9,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { createClient } from "@/lib/supabase/client";
+import { getCurrentUser } from "@/lib/auth/browser-session";
+import { createClient } from "@/lib/db/client";
 import { formatSetDuration } from "@/lib/workout/next-set";
 import { formatDistance } from "@/lib/utils";
 import { useUserPreferences } from "@/contexts/user-preferences-context";
@@ -70,7 +71,7 @@ export function ExerciseHistorySheet({
 
   async function fetchPage(offset: number): Promise<{ results: SessionHistory[]; fetched: number; hasMore: boolean }> {
     const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
     if (!user) return { results: [], fetched: 0, hasMore: false };
 
     // Query from workout_sessions so .order() applies to the primary table

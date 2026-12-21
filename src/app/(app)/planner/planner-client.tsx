@@ -34,7 +34,8 @@ import { ImportPresetSheet } from "@/components/templates/import-preset-sheet";
 import { ExerciseList } from "@/components/exercises/exercise-list";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useTemplateStore, type Template } from "@/stores/template-store";
-import { createClient } from "@/lib/supabase/client";
+import { getCurrentUser } from "@/lib/auth/browser-session";
+import { createClient } from "@/lib/db/client";
 import { projectRecoveryForDay } from "@/lib/workout/muscle-recovery";
 import type { RecoveryEntry } from "@/lib/workout/muscle-recovery";
 
@@ -137,9 +138,7 @@ export function PlannerClient({ initialSchedule, exercises, countMap, recoveryMa
 
       if (error) {
         // Try insert approach — the upsert needs user_id from RLS
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
+        const user = await getCurrentUser();
         if (!user) return;
 
         await supabase

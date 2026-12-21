@@ -23,7 +23,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/db/client";
 import { AddExerciseSheet } from "@/components/workout/add-exercise-sheet";
 import { muscleColor } from "@/components/workout/exercise-card";
 import { formatSetDuration } from "@/lib/workout/next-set";

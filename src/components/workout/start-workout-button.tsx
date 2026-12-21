@@ -12,7 +12,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { createClient } from "@/lib/supabase/client";
+import { checkSession } from "@/lib/auth/browser-session";
+import { createClient } from "@/lib/db/client";
 import { useWorkoutStore } from "@/stores/workout-store";
 import { useTemplateStore } from "@/stores/template-store";
 import { useUserPreferences } from "@/contexts/user-preferences-context";
@@ -43,19 +44,21 @@ export function StartWorkoutButton({ variant = "default" }: { variant?: "default
 
   async function startBlank() {
     setLoading("blank");
-    const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
+    const check = await checkSession();
+    if (check.status === "signed-out") {
       router.push("/auth/login");
       return;
     }
+    if (check.status === "unavailable") {
+      toast.error("Couldn't reach Stark. Check your connection and try again.");
+      setLoading(null);
+      return;
+    }
 
+    const supabase = createClient();
     const { data: session, error } = await supabase
       .from("workout_sessions")
-      .insert({ user_id: user.id, status: "active" })
+      .insert({ user_id: check.user.id, status: "active" })
       .select("id")
       .single();
 

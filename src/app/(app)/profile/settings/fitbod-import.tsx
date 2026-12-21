@@ -22,7 +22,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { createClient } from "@/lib/supabase/client";
+import { getCurrentUser } from "@/lib/auth/browser-session";
+import { createClient } from "@/lib/db/client";
 
 // ─── CSV parsing ──────────────────────────────────────────────────────────────
 
@@ -445,9 +446,7 @@ export function FitbodImport() {
     setProgress(0);
 
     const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
     if (!user) {
       toast.error("Not signed in");
       setStep("review");

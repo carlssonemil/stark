@@ -8,7 +8,8 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/client";
+import { getCurrentUser } from "@/lib/auth/browser-session";
+import { createClient } from "@/lib/db/client";
 import { fuzzySearch } from "@/lib/fuzzy-search";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -131,9 +132,7 @@ export function ExerciseList({
   async function onCreateSubmit(values: CreateValues) {
     setCreating(true);
     const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
     if (!user) return;
 
     const { data, error } = await supabase

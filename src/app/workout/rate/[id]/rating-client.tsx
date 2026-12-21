@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/db/client";
 
 const RATINGS: { value: number; emoji: string; label: string }[] = [
   { value: 1, emoji: "😫", label: "Terrible" },
