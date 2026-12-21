@@ -27,7 +27,8 @@ Tested on the free plan, Postgres 18, with Better Auth 1.7.31, `@neon/postgrest-
 | Pooled connection with `schemaName` | Pass |
 | Renewal: only POST moves the expiry, and it sends a new cookie | Pass, tested with curl |
 | Renewal on iPhone | Not tested yet |
-| Wake-up | Running |
+| Wake-up | Pass, no errors, but the first request after sleep took 3.2 s (one data query and one login check, each measured once after Neon reported the database asleep) |
+| `db/check-isolation.mjs` against the real tables | Pass for all 12 tables, the function and the login tables |
 
 ### Decisions
 
@@ -43,3 +44,13 @@ Tested on the free plan, Postgres 18, with Better Auth 1.7.31, `@neon/postgrest-
 ## Task 3: database baseline
 
 Compared the seven Supabase migrations with `0001_initial.sql` by applying each to an empty Neon database. Columns, constraints, indexes, rules, triggers, functions and enums match, except for the planned differences: `profiles.id` points to `better_auth."user"`, and the sign-up trigger and its function are gone. Every table has row-level security on.
+
+## Speed on Neon (2026-12-21, measured from Sweden)
+
+| | Asleep | Awake |
+|---|---|---|
+| Data query, new connection | 3.2 s | about 0.4 s |
+| Data query, open connection | | about 0.1 s |
+| Login check | 3.2 s | about 0.5 s |
+
+The free plan puts the database to sleep after 5 idle minutes, so most first opens of the day will include the wake-up, and so can a long pause in a workout. The plan assumed a few hundred milliseconds.
