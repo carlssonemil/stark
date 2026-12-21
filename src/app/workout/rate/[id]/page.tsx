@@ -19,7 +19,8 @@ export default async function RatePage({
     .select("id, status")
     .eq("id", id)
     .eq("user_id", user.id)
-    .single();
+    .maybeSingle()
+    .throwOnError();
 
   if (!session) notFound();
   if (session.status !== "completed") redirect(`/workout/${id}`);

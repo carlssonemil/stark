@@ -46,7 +46,8 @@ export default async function StatsPage() {
       )
       .eq("user_id", user.id)
       .eq("status", "completed")
-      .order("started_at"),
+      .order("started_at")
+      .throwOnError(),
     db
       .from("personal_records")
       .select(
@@ -54,7 +55,8 @@ export default async function StatsPage() {
          exercises(name, muscle_group)`
       )
       .eq("user_id", user.id)
-      .order("achieved_at", { ascending: false }),
+      .order("achieved_at", { ascending: false })
+      .throwOnError(),
   ]);
 
   // Map sessions to compact summaries

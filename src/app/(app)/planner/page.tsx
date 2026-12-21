@@ -18,12 +18,14 @@ export default async function PlannerPage() {
       db
         .from("weekly_schedule")
         .select("day_of_week, template_id, workout_templates(name)")
-        .eq("user_id", user.id),
+        .eq("user_id", user.id)
+        .throwOnError(),
       db
         .from("exercises")
         .select("id, name, muscle_group, secondary_muscles, equipment, is_default")
-        .order("name"),
-      db.rpc("get_exercise_session_counts"),
+        .order("name")
+        .throwOnError(),
+      db.rpc("get_exercise_session_counts").throwOnError(),
       db
         .from("workout_sessions")
         .select(
@@ -33,7 +35,8 @@ export default async function PlannerPage() {
         .eq("user_id", user.id)
         .eq("status", "completed")
         .gte("started_at", since14d)
-        .order("started_at", { ascending: false }),
+        .order("started_at", { ascending: false })
+        .throwOnError(),
     ]);
 
   const initialSchedule = (schedule ?? []).map((s) => ({

@@ -166,7 +166,13 @@ export function CreateEditTemplateSheet({
     const exercises = exercisesToBuild.map((e, i) => ({ ...e, order: i }));
 
     if (template) {
-      await updateTemplate(template.id, trimmedName, exercises, randomizeOrder);
+      try {
+        await updateTemplate(template.id, trimmedName, exercises, randomizeOrder);
+      } catch {
+        toast.error("Failed to update template");
+        setSaving(false);
+        return;
+      }
       toast.success("Template updated");
     } else {
       const created = await createTemplate(trimmedName, exercises, randomizeOrder);

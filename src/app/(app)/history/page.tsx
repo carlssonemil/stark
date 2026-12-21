@@ -103,13 +103,15 @@ export default async function HistoryPage() {
       .eq("user_id", user.id)
       .eq("status", "completed")
       .order("started_at", { ascending: false })
-      .limit(1000),
+      .limit(1000)
+      .throwOnError(),
 
     // Separate query: count PRs per session via set → session_exercise → session
     db
       .from("personal_records")
       .select("sets!inner(session_exercises!inner(session_id))")
-      .eq("user_id", user.id),
+      .eq("user_id", user.id)
+      .throwOnError(),
   ]);
 
   // Build a map of session_id → PR count

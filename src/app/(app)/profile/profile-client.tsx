@@ -252,28 +252,31 @@ export function ProfileClient({
     }
   }
 
-  function handleUpdateLog(e: React.FormEvent) {
+  async function handleUpdateLog(e: React.FormEvent) {
     e.preventDefault();
     if (!editingLog) return;
     const val = parseFloat(editWeight);
     if (!val || val <= 0 || val > 500) { toast.error("Enter a valid weight"); return; }
     if (!editDate) { toast.error("Pick a date"); return; }
     const logId = editingLog.id;
-    setLogs((prev) => prev.map((l) => l.id === logId ? { ...l, weight: val, loggedAt: editDate.toISOString() } : l));
+    const loggedAt = editDate.toISOString();
     setEditingLog(null);
-    toast.success("Updated");
     const db = createClient();
-    db.from("body_weight_logs").update({ weight: val, logged_at: editDate.toISOString() }).eq("id", logId);
+    const { error } = await db.from("body_weight_logs").update({ weight: val, logged_at: loggedAt }).eq("id", logId);
+    if (error) { toast.error("Failed to update weight"); return; }
+    setLogs((prev) => prev.map((l) => l.id === logId ? { ...l, weight: val, loggedAt } : l));
+    toast.success("Updated");
   }
 
-  function handleDeleteLog() {
+  async function handleDeleteLog() {
     if (!deletingId) return;
     const idToDelete = deletingId;
     setDeletingId(null);
+    const db = createClient();
+    const { error } = await db.from("body_weight_logs").delete().eq("id", idToDelete);
+    if (error) { toast.error("Failed to remove weight"); return; }
     setLogs((prev) => prev.filter((l) => l.id !== idToDelete));
     toast.success("Removed");
-    const db = createClient();
-    db.from("body_weight_logs").delete().eq("id", idToDelete);
   }
 
   // Weight chart: raw entries + 7-day rolling average

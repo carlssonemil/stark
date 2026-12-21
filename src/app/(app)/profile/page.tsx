@@ -29,13 +29,15 @@ export default async function ProfilePage() {
         .from("profiles")
         .select("display_name, preferred_unit")
         .eq("id", user.id)
-        .single(),
+        .single()
+        .throwOnError(),
       db
         .from("body_weight_logs")
         .select("id, weight, logged_at")
         .eq("user_id", user.id)
         .order("logged_at", { ascending: false })
-        .limit(60),
+        .limit(60)
+        .throwOnError(),
       db
         .from("workout_sessions")
         .select(
@@ -48,7 +50,8 @@ export default async function ProfilePage() {
         .eq("user_id", user.id)
         .eq("status", "completed")
         .gte("started_at", since14d)
-        .order("started_at", { ascending: false }),
+        .order("started_at", { ascending: false })
+        .throwOnError(),
     ]);
 
   const bodyWeightLogs: BodyWeightLog[] = (rawLogs ?? []).map((l: any) => ({

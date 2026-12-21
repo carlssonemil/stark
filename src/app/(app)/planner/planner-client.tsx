@@ -166,9 +166,13 @@ export function PlannerClient({ initialSchedule, exercises, countMap, recoveryMa
         .filter((s) => s.templateId === id)
         .map((s) => assignTemplate(s.dayOfWeek, null))
     );
-    deleteTemplate(id);
-    toast.success("Template deleted");
     setDeleteId(null);
+    try {
+      await deleteTemplate(id);
+      toast.success("Template deleted");
+    } catch {
+      toast.error("Failed to delete template");
+    }
   }
 
   const templateForDelete = templates.find((t) => t.id === deleteId);

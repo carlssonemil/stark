@@ -65,7 +65,7 @@ type WorkoutActions = {
     muscle_group: string;
     equipment: string;
   }, restSeconds?: number) => Promise<void>;
-  removeExercise: (sessionExerciseId: string) => void;
+  removeExercise: (sessionExerciseId: string) => Promise<void>;
   swapExercise: (
     sessionExerciseId: string,
     newExercise: { id: string; name: string; muscle_group: string; equipment: string; tracking_type?: string },
@@ -573,12 +573,19 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     }));
   },
 
-  removeExercise: (sessionExerciseId) => {
+  removeExercise: async (sessionExerciseId) => {
+    const index = get().exercises.findIndex((e) => e.sessionExerciseId === sessionExerciseId);
+    if (index === -1) return;
+    const removed = get().exercises[index];
     set((state) => ({
       exercises: state.exercises.filter((e) => e.sessionExerciseId !== sessionExerciseId),
     }));
+    const { sessionId } = get();
     const db = createClient();
-    db.from("session_exercises").delete().eq("id", sessionExerciseId);
+    const { error } = await db.from("session_exercises").delete().eq("id", sessionExerciseId);
+    if (error && get().sessionId === sessionId) {
+      set((state) => ({ exercises: state.exercises.toSpliced(index, 0, removed) }));
+    }
   },
 
   swapExercise: async (sessionExerciseId, newExercise, restSeconds = 120) => {
@@ -1359,7 +1366,8 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
         total_volume: totalVolume,
         status: "completed",
       })
-      .eq("id", sessionId);
+      .eq("id", sessionId)
+      .throwOnError();
 
     const completedId = sessionId;
     get().reset();

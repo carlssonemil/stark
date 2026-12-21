@@ -18,14 +18,13 @@ export async function detectAndSavePRs(
   db: NeonPostgrestClient
 ): Promise<PRResult[]> {
   // Fetch all working sets for the session with exercise info
-  const { data: sessionExercises, error } = await db
+  const { data: sessionExercises } = await db
     .from("session_exercises")
     .select(
       `id, exercise_id, exercises(id, name), sets(id, weight, reps, is_warmup)`
     )
-    .eq("session_id", sessionId);
-
-  if (error || !sessionExercises) return [];
+    .eq("session_id", sessionId)
+    .throwOnError();
 
   const newPRs: PRResult[] = [];
 
@@ -80,12 +79,14 @@ export async function detectAndSavePRs(
       }
     }
 
-    // Fetch existing PRs for this exercise
+    // Fetch existing PRs for this exercise. A failure must stop here: with no
+    // records to compare against, a lower value would replace the real one.
     const { data: existingPRs } = await db
       .from("personal_records")
       .select("record_type, value")
       .eq("user_id", userId)
-      .eq("exercise_id", exercise.id);
+      .eq("exercise_id", exercise.id)
+      .throwOnError();
 
     const currentBests = new Map<string, number>(
       (existingPRs ?? []).map((pr) => [pr.record_type, Number(pr.value)])
@@ -107,7 +108,7 @@ export async function detectAndSavePRs(
             achieved_at: new Date().toISOString(),
           },
           { onConflict: "user_id,exercise_id,record_type" }
-        );
+        ).throwOnError();
 
         newPRs.push({
           exerciseId: exercise.id,

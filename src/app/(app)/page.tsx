@@ -68,7 +68,8 @@ export default async function HomePage({
           .eq("status", "active")
           .order("started_at", { ascending: false })
           .limit(1)
-          .maybeSingle(),
+          .maybeSingle()
+          .throwOnError(),
         db
           .from("weekly_schedule")
           .select(
@@ -76,7 +77,8 @@ export default async function HomePage({
           )
           .eq("user_id", user.id)
           .eq("day_of_week", todayDow)
-          .single(),
+          .maybeSingle()
+          .throwOnError(),
         db
           .from("workout_sessions")
           .select(
@@ -87,12 +89,14 @@ export default async function HomePage({
           .gte("started_at", todayStart.toISOString())
           .order("started_at", { ascending: false })
           .limit(1)
-          .maybeSingle(),
+          .maybeSingle()
+          .throwOnError(),
         db
           .from("personal_records")
           .select("exercise_id, record_type, value, exercises(name)")
           .eq("user_id", user.id)
-          .gte("achieved_at", todayStart.toISOString()),
+          .gte("achieved_at", todayStart.toISOString())
+          .throwOnError(),
       ]);
 
     if (orphan && orphan.id !== discarded) activeSession = orphan;

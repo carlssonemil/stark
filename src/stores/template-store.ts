@@ -41,7 +41,7 @@ type Actions = {
     exercises: TemplateExerciseInput[],
     randomizeOrder?: boolean
   ) => Promise<void>;
-  deleteTemplate: (id: string) => void;
+  deleteTemplate: (id: string) => Promise<void>;
   syncFromSession: (templateId: string, sessionId: string) => Promise<void>;
   createFromSession: (
     name: string,
@@ -49,7 +49,25 @@ type Actions = {
   ) => Promise<Template | null>;
 };
 
-export const useTemplateStore = create<State & Actions>()((set, get) => ({
+// Adds the new rows before removing the old ones, so a dropped connection never
+// leaves a template empty. Saving again cleans up any leftovers.
+async function replaceExercises(
+  db: ReturnType<typeof createClient>,
+  templateId: string,
+  rows: object[]
+) {
+  const { data: old } = await db
+    .from("template_exercises")
+    .select("id")
+    .eq("template_id", templateId)
+    .throwOnError();
+  if (rows.length > 0) await db.from("template_exercises").insert(rows).throwOnError();
+  if (old.length > 0) {
+    await db.from("template_exercises").delete().in("id", old.map((row) => row.id)).throwOnError();
+  }
+}
+
+export const useTemplateStore =create<State & Actions>()((set, get) => ({
   templates: [],
   loaded: false,
 
@@ -106,7 +124,7 @@ export const useTemplateStore = create<State & Actions>()((set, get) => ({
     const templateId = (template as any).id;
 
     if (exercises.length > 0) {
-      await db.from("template_exercises").insert(
+      const { error: exercisesError } = await db.from("template_exercises").insert(
         exercises.map((e) => ({
           template_id: templateId,
           exercise_id: e.exerciseId,
@@ -117,6 +135,10 @@ export const useTemplateStore = create<State & Actions>()((set, get) => ({
           rest_seconds: e.restSeconds,
         }))
       );
+      if (exercisesError) {
+        await db.from("workout_templates").delete().eq("id", templateId);
+        return null;
+      }
     }
 
     const newTemplate: Template = {
@@ -132,30 +154,32 @@ export const useTemplateStore = create<State & Actions>()((set, get) => ({
 
   updateTemplate: async (id, name, exercises, randomizeOrder = false) => {
     const db = createClient();
-    await db.from("workout_templates").update({ name, randomize_order: randomizeOrder }).eq("id", id);
-    await db.from("template_exercises").delete().eq("template_id", id);
-
-    if (exercises.length > 0) {
-      await db.from("template_exercises").insert(
-        exercises.map((e) => ({
-          template_id: id,
-          exercise_id: e.exerciseId,
-          order: e.order,
-          superset_group: e.supersetGroup,
-          target_sets: e.targetSets,
-          target_reps: e.targetReps,
-          rest_seconds: e.restSeconds,
-        }))
-      );
-    }
+    await db
+      .from("workout_templates")
+      .update({ name, randomize_order: randomizeOrder })
+      .eq("id", id)
+      .throwOnError();
+    await replaceExercises(
+      db,
+      id,
+      exercises.map((e) => ({
+        template_id: id,
+        exercise_id: e.exerciseId,
+        order: e.order,
+        superset_group: e.supersetGroup,
+        target_sets: e.targetSets,
+        target_reps: e.targetReps,
+        rest_seconds: e.restSeconds,
+      }))
+    );
 
     await get().loadTemplates();
   },
 
-  deleteTemplate: (id) => {
-    set((state) => ({ templates: state.templates.filter((t) => t.id !== id) }));
+  deleteTemplate: async (id) => {
     const db = createClient();
-    db.from("workout_templates").delete().eq("id", id);
+    await db.from("workout_templates").delete().eq("id", id).throwOnError();
+    set((state) => ({ templates: state.templates.filter((t) => t.id !== id) }));
   },
 
   syncFromSession: async (templateId, sessionId) => {
@@ -164,28 +188,22 @@ export const useTemplateStore = create<State & Actions>()((set, get) => ({
       .from("session_exercises")
       .select("exercise_id, order, superset_group")
       .eq("session_id", sessionId)
-      .order("order");
+      .order("order")
+      .throwOnError();
 
-    if (!ses) return;
-
-    await db
-      .from("template_exercises")
-      .delete()
-      .eq("template_id", templateId);
-
-    if (ses.length > 0) {
-      await db.from("template_exercises").insert(
-        (ses as any[]).map((se) => ({
-          template_id: templateId,
-          exercise_id: se.exercise_id,
-          order: se.order,
-          superset_group: se.superset_group,
-          target_sets: 3,
-          target_reps: "8-12",
-          rest_seconds: 60,
-        }))
-      );
-    }
+    await replaceExercises(
+      db,
+      templateId,
+      (ses as any[]).map((se) => ({
+        template_id: templateId,
+        exercise_id: se.exercise_id,
+        order: se.order,
+        superset_group: se.superset_group,
+        target_sets: 3,
+        target_reps: "8-12",
+        rest_seconds: 60,
+      }))
+    );
 
     await get().loadTemplates();
   },

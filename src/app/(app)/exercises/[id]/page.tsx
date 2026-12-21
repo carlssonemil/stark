@@ -40,7 +40,8 @@ export default async function ExerciseDetailPage({
     .from("exercises")
     .select("*")
     .eq("id", id)
-    .single();
+    .maybeSingle()
+    .throwOnError();
 
   if (!exercise) notFound();
 
@@ -55,7 +56,8 @@ export default async function ExerciseDetailPage({
       .select(
         `session_id, workout_sessions(started_at, status, ended_at), sets(weight, reps, is_warmup)`
       )
-      .eq("exercise_id", id);
+      .eq("exercise_id", id)
+      .throwOnError();
 
     // Group sets by session, compute metrics
     const sessionMap = new Map<

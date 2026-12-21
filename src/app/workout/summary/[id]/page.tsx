@@ -21,7 +21,8 @@ export default async function SummaryPage({
     .select("id, started_at, ended_at, total_volume, rating, status")
     .eq("id", id)
     .eq("user_id", user.id)
-    .single();
+    .maybeSingle()
+    .throwOnError();
 
   if (!session) notFound();
   if (session.status !== "completed") redirect(`/workout/${id}`);
@@ -33,7 +34,8 @@ export default async function SummaryPage({
       `id, order, exercises(id, name, muscle_group), sets(id, weight, reps, rir, is_warmup, set_number)`
     )
     .eq("session_id", id)
-    .order("order");
+    .order("order")
+    .throwOnError();
 
   // Detect & save PRs (idempotent via upsert)
   const newPRs = await detectAndSavePRs(id, user.id, db);
