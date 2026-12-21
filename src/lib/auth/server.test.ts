@@ -1,5 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { pool } from "../db/pool";
 import { auth } from "./server";
+
+describe("getSession", () => {
+  it("doesn't touch the database for someone without a login", async () => {
+    const connect = vi.spyOn(pool, "connect").mockRejectedValue(new Error("no database") as never);
+    expect(await auth.api.getSession({ headers: new Headers() })).toBeNull();
+    expect(connect).not.toHaveBeenCalled();
+  });
+});
 
 describe("auth options", () => {
   const { options } = auth;

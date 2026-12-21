@@ -11,7 +11,14 @@ export const auth = betterAuth({
     type: "postgres",
     schemaName: "better_auth",
   },
-  advanced: { database: { generateId: "uuid" } },
+  advanced: {
+    database: {
+      generateId: "uuid",
+      // This check would query, and wake, the database on every cold start,
+      // even when the login is cached. Migrations keep the tables in step.
+      validateSchema: false,
+    },
+  },
   session: {
     expiresIn: 60 * 60 * 24 * 365,
     updateAge: 60 * 60 * 24,
