@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Client } from "@upstash/qstash";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/db/server";
 
 export async function POST(req: NextRequest) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const db = await createClient();
+  const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { endsAt, body: notifBody, notificationId } = await req.json();
@@ -15,7 +16,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "notificationId must be a non-empty string" }, { status: 400 });
   }
 
-  const { error: dbError } = await supabase.from("push_notification_schedule").upsert(
+  const { error: dbError } = await db.from("push_notification_schedule").upsert(
     {
       user_id: user.id,
       notification_id: notificationId,

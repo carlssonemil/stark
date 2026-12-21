@@ -1,14 +1,13 @@
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/db/server";
 import { ProfileClient } from "./profile-client";
 import type { BodyWeightLog } from "./profile-client";
 import { computeRecovery, MUSCLE_GROUPS } from "@/lib/workout/muscle-recovery";
 import type { RecoveryEntry } from "@/lib/workout/muscle-recovery";
 
 export default async function ProfilePage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const db = await createClient();
+  const user = await getCurrentUser();
 
   if (!user) {
     return (
@@ -26,18 +25,20 @@ export default async function ProfilePage() {
 
   const [{ data: profile }, { data: rawLogs }, { data: recentSessions }] =
     await Promise.all([
-      supabase
+      db
         .from("profiles")
         .select("display_name, preferred_unit")
         .eq("id", user.id)
-        .single(),
-      supabase
+        .single()
+        .throwOnError(),
+      db
         .from("body_weight_logs")
         .select("id, weight, logged_at")
         .eq("user_id", user.id)
         .order("logged_at", { ascending: false })
-        .limit(60),
-      supabase
+        .limit(60)
+        .throwOnError(),
+      db
         .from("workout_sessions")
         .select(
           `id, started_at, ended_at,
@@ -49,7 +50,8 @@ export default async function ProfilePage() {
         .eq("user_id", user.id)
         .eq("status", "completed")
         .gte("started_at", since14d)
-        .order("started_at", { ascending: false }),
+        .order("started_at", { ascending: false })
+        .throwOnError(),
     ]);
 
   const bodyWeightLogs: BodyWeightLog[] = (rawLogs ?? []).map((l: any) => ({

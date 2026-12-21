@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
 import { Bell, BellOff, CheckCircle2, ChevronLeft, Loader, LogOut, Monitor, Moon, Sun, Timer, TrendingUp } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { clearBrowserSession, getCurrentUser } from "@/lib/auth/browser-session";
+import { authClient } from "@/lib/auth/client";
+import { createClient } from "@/lib/db/client";
 import { subscribeToPush } from "@/lib/push-subscription";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -73,12 +75,10 @@ export function SettingsClient({ preferredUnit: initialUnit, preferredDistanceUn
     setUnit(newUnit);
     setSavingUnit(true);
     try {
-      const supabase = createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+      const db = createClient();
+      const user = await getCurrentUser();
       if (!user) throw new Error("Not authenticated");
-      const { error } = await supabase
+      const { error } = await db
         .from("profiles")
         .update({ preferred_unit: newUnit })
         .eq("id", user.id);
@@ -98,12 +98,10 @@ export function SettingsClient({ preferredUnit: initialUnit, preferredDistanceUn
     setDistanceUnit(newUnit);
     setSavingDistanceUnit(true);
     try {
-      const supabase = createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+      const db = createClient();
+      const user = await getCurrentUser();
       if (!user) throw new Error("Not authenticated");
-      const { error } = await supabase
+      const { error } = await db
         .from("profiles")
         .update({ preferred_distance_unit: newUnit })
         .eq("id", user.id);
@@ -123,8 +121,8 @@ export function SettingsClient({ preferredUnit: initialUnit, preferredDistanceUn
     setRestSeconds(newSeconds);
     setSavingRest(true);
     try {
-      const supabase = createClient();
-      const { error } = await supabase.rpc("set_profile_preference", {
+      const db = createClient();
+      const { error } = await db.rpc("set_profile_preference", {
         p_key: "default_rest_seconds",
         p_value: newSeconds,
       });
@@ -144,8 +142,8 @@ export function SettingsClient({ preferredUnit: initialUnit, preferredDistanceUn
     setRepTarget(newTarget);
     setSavingRepTarget(true);
     try {
-      const supabase = createClient();
-      const { error } = await supabase.rpc("set_profile_preference", {
+      const db = createClient();
+      const { error } = await db.rpc("set_profile_preference", {
         p_key: "progression_rep_target",
         p_value: newTarget,
       });
@@ -179,10 +177,19 @@ export function SettingsClient({ preferredUnit: initialUnit, preferredDistanceUn
 
   async function handleSignOut() {
     setSigningOut(true);
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    router.push("/auth/login");
-    router.refresh();
+    const signedOut = await authClient.signOut().then(
+      ({ error }) => !error,
+      () => false,
+    );
+    if (!signedOut) {
+      toast.error("Couldn't sign out. Try again.");
+      setSigningOut(false);
+      return;
+    }
+    clearBrowserSession();
+    // A full page load, so the next person on this device can't see templates
+    // or workouts still held in memory.
+    window.location.assign("/auth/login");
   }
 
   return (

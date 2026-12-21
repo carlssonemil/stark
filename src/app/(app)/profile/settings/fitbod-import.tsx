@@ -22,7 +22,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { createClient } from "@/lib/supabase/client";
+import { getCurrentUser } from "@/lib/auth/browser-session";
+import { createClient } from "@/lib/db/client";
 
 // ─── CSV parsing ──────────────────────────────────────────────────────────────
 
@@ -369,8 +370,8 @@ export function FitbodImport() {
     if (!parsed) return;
     setStep("matching");
 
-    const supabase = createClient();
-    const { data: allExercises, error } = await supabase.from("exercises").select("id, name");
+    const db = createClient();
+    const { data: allExercises, error } = await db.from("exercises").select("id, name");
     if (error) {
       toast.error("Failed to fetch exercises");
       setStep("idle");
@@ -444,10 +445,8 @@ export function FitbodImport() {
     setStep("importing");
     setProgress(0);
 
-    const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const db = createClient();
+    const user = await getCurrentUser();
     if (!user) {
       toast.error("Not signed in");
       setStep("review");
@@ -479,7 +478,7 @@ export function FitbodImport() {
 
       // Create exercises marked "create"
       if (namesToCreate.length > 0) {
-        const { data: created, error: createError } = await supabase
+        const { data: created, error: createError } = await db
           .from("exercises")
           .insert(
             namesToCreate.map((name) => ({
@@ -506,7 +505,7 @@ export function FitbodImport() {
 
       // Pre-seed prMap from existing DB records so we never overwrite a
       // better all-time PR and so equal values are never re-flagged.
-      const { data: existingPRRows } = await supabase
+      const { data: existingPRRows } = await db
         .from("personal_records")
         .select("exercise_id, record_type, value")
         .eq("user_id", user.id);
@@ -525,7 +524,7 @@ export function FitbodImport() {
           new Date(workout.startedAt).getTime() + workout.totalDurationSeconds * 1000
         ).toISOString();
 
-        const { data: session, error: sessionError } = await supabase
+        const { data: session, error: sessionError } = await db
           .from("workout_sessions")
           .insert({
             user_id: user.id,
@@ -548,7 +547,7 @@ export function FitbodImport() {
 
         if (sePayload.length === 0) continue;
 
-        const { data: ses, error: seError } = await supabase
+        const { data: ses, error: seError } = await db
           .from("session_exercises")
           .insert(sePayload)
           .select("id, order");
@@ -572,7 +571,7 @@ export function FitbodImport() {
         });
 
         if (setsPayload.length > 0) {
-          const { data: insertedSets, error: setsError } = await supabase
+          const { data: insertedSets, error: setsError } = await db
             .from("sets")
             .insert(setsPayload)
             .select("id, session_exercise_id, weight, reps, is_warmup");
@@ -639,7 +638,7 @@ export function FitbodImport() {
           }
 
           if (prUpserts.length > 0) {
-            const { error: prError } = await supabase
+            const { error: prError } = await db
               .from("personal_records")
               .upsert(prUpserts, { onConflict: "user_id, exercise_id, record_type" });
             if (prError) throw prError;

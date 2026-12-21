@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Receiver } from "@upstash/qstash";
-import { createClient } from "@supabase/supabase-js";
 import webpush from "web-push";
+import { pool } from "@/lib/db/pool";
 import { NOTIF_TITLE, NOTIF_BODY } from "@/lib/rest-timer-notification";
 
 webpush.setVapidDetails(
@@ -39,36 +39,26 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!
-    );
-
     // Atomic claim: races the local SW timer's identical claim on the same
     // notificationId, and closes the TOCTOU window a plain select-then-send
     // had against a concurrent cancel.
-    const { data: claimed, error: claimError } = await supabase
-      .from("push_notification_schedule")
-      .delete()
-      .eq("user_id", userId)
-      .eq("notification_id", notificationId)
-      .eq("cancelled", false)
-      .select("user_id");
-
-    if (claimError) {
-      console.error("[push/send] claim error:", claimError);
-      return NextResponse.json({ error: claimError.message }, { status: 500 });
-    }
-    if (!claimed?.length) {
+    const { rows: claimed } = await pool.query(
+      `DELETE FROM push_notification_schedule
+       WHERE user_id = $1 AND notification_id = $2 AND cancelled = false
+       RETURNING user_id`,
+      [userId, notificationId]
+    );
+    if (!claimed.length) {
       return NextResponse.json({ ok: true, skipped: true });
     }
 
-    const { data: subscriptions } = await supabase
-      .from("push_subscriptions")
-      .select("endpoint, p256dh, auth")
-      .eq("user_id", userId);
+    const { rows: subscriptions } = await pool.query<{
+      endpoint: string;
+      p256dh: string;
+      auth: string;
+    }>("SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = $1", [userId]);
 
-    if (!subscriptions?.length) {
+    if (!subscriptions.length) {
       return NextResponse.json({ ok: true, noSubscriptions: true });
     }
 
@@ -84,10 +74,9 @@ export async function POST(req: NextRequest) {
           .catch(async (err: { statusCode?: number }) => {
             console.error("[push/send] webpush error:", err);
             if (err.statusCode === 410) {
-              await supabase
-                .from("push_subscriptions")
-                .delete()
-                .eq("endpoint", sub.endpoint);
+              await pool.query("DELETE FROM push_subscriptions WHERE endpoint = $1", [
+                sub.endpoint,
+              ]);
             }
           })
       )

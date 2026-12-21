@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/db/client";
 import { fuzzySearch } from "@/lib/fuzzy-search";
 import {
   useTemplateStore,
@@ -105,8 +105,8 @@ export function CreateEditTemplateSheet({
     }
     async function load() {
       setPickerLoading(true);
-      const supabase = createClient();
-      const { data } = await supabase
+      const db = createClient();
+      const { data } = await db
         .from("exercises")
         .select("id, name, muscle_group, equipment")
         .order("name");
@@ -166,7 +166,13 @@ export function CreateEditTemplateSheet({
     const exercises = exercisesToBuild.map((e, i) => ({ ...e, order: i }));
 
     if (template) {
-      await updateTemplate(template.id, trimmedName, exercises, randomizeOrder);
+      try {
+        await updateTemplate(template.id, trimmedName, exercises, randomizeOrder);
+      } catch {
+        toast.error("Failed to update template");
+        setSaving(false);
+        return;
+      }
       toast.success("Template updated");
     } else {
       const created = await createTemplate(trimmedName, exercises, randomizeOrder);

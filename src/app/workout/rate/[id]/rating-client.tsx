@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/db/client";
 
 const RATINGS: { value: number; emoji: string; label: string }[] = [
   { value: 1, emoji: "😫", label: "Terrible" },
@@ -17,13 +18,21 @@ export function RatingClient({ sessionId }: { sessionId: string }) {
   const router = useRouter();
   const [rating, setRating] = useState<number | null>(null);
   const [comment, setComment] = useState("");
-  function handleSubmit(skipRating = false) {
+  const [saving, setSaving] = useState(false);
+
+  async function handleSubmit(skipRating = false) {
     if (!skipRating && rating !== null) {
-      const supabase = createClient();
-      supabase
+      setSaving(true);
+      // The query is only sent once it's awaited.
+      const { error } = await createClient()
         .from("workout_sessions")
         .update({ rating, rating_comment: comment.trim() || null })
         .eq("id", sessionId);
+      if (error) {
+        toast.error("Couldn't save your rating. Try again.");
+        setSaving(false);
+        return;
+      }
     }
     router.push(`/workout/summary/${sessionId}`);
   }
@@ -70,7 +79,7 @@ export function RatingClient({ sessionId }: { sessionId: string }) {
           <Button
             className="w-full"
             size="lg"
-            disabled={rating === null}
+            disabled={rating === null || saving}
             onClick={() => handleSubmit(false)}
           >
             Save &amp; continue

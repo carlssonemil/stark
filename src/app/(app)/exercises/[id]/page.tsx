@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Dumbbell } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/db/server";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -33,30 +34,30 @@ export default async function ExerciseDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const supabase = await createClient();
+  const db = await createClient();
 
-  const { data: exercise } = await supabase
+  const { data: exercise } = await db
     .from("exercises")
     .select("*")
     .eq("id", id)
-    .single();
+    .maybeSingle()
+    .throwOnError();
 
   if (!exercise) notFound();
 
   // Fetch progression data for authenticated users (RLS ensures user's data only)
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
   const progressionData: ProgressionPoint[] = [];
 
   if (user) {
-    const { data: seRows } = await supabase
+    const { data: seRows } = await db
       .from("session_exercises")
       .select(
         `session_id, workout_sessions(started_at, status, ended_at), sets(weight, reps, is_warmup)`
       )
-      .eq("exercise_id", id);
+      .eq("exercise_id", id)
+      .throwOnError();
 
     // Group sets by session, compute metrics
     const sessionMap = new Map<

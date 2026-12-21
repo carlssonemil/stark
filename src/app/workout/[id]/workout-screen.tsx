@@ -169,7 +169,9 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
     if (!pendingTemplateId || !pendingCompletedId) return;
     setTemplatePromptOpen(false);
     router.push(`/workout/rate/${pendingCompletedId}`);
-    syncFromSession(pendingTemplateId, pendingCompletedId);
+    syncFromSession(pendingTemplateId, pendingCompletedId).catch(() =>
+      toast.error("Failed to update template")
+    );
   }
 
   function handleCreateNewTemplate() {

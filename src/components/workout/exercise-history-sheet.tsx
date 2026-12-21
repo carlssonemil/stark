@@ -9,7 +9,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { createClient } from "@/lib/supabase/client";
+import { getCurrentUser } from "@/lib/auth/browser-session";
+import { createClient } from "@/lib/db/client";
 import { formatSetDuration } from "@/lib/workout/next-set";
 import { formatDistance } from "@/lib/utils";
 import { useUserPreferences } from "@/contexts/user-preferences-context";
@@ -69,13 +70,13 @@ export function ExerciseHistorySheet({
   const currentYear = new Date().getFullYear();
 
   async function fetchPage(offset: number): Promise<{ results: SessionHistory[]; fetched: number; hasMore: boolean }> {
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const db = createClient();
+    const user = await getCurrentUser();
     if (!user) return { results: [], fetched: 0, hasMore: false };
 
     // Query from workout_sessions so .order() applies to the primary table
     // and reliably returns sessions newest-first.
-    const { data: sessions } = await supabase
+    const { data: sessions } = await db
       .from("workout_sessions")
       .select("id, started_at, session_exercises!inner(id)")
       .eq("user_id", user.id)
@@ -89,7 +90,7 @@ export function ExerciseHistorySheet({
     const results = await Promise.all(
       (sessions as any[]).map(async (ws) => {
         const sessionExerciseId = ws.session_exercises[0]?.id;
-        const { data: sets } = await supabase
+        const { data: sets } = await db
           .from("sets")
           .select("weight, reps, rir, duration_seconds, distance, incline")
           .eq("session_exercise_id", sessionExerciseId)
@@ -119,8 +120,8 @@ export function ExerciseHistorySheet({
     let cancelled = false;
 
     async function init() {
-      const supabase = createClient();
-      const { data: exData } = await supabase
+      const db = createClient();
+      const { data: exData } = await db
         .from("exercises")
         .select("tracking_type")
         .eq("id", exerciseId)

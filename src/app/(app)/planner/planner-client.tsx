@@ -34,7 +34,8 @@ import { ImportPresetSheet } from "@/components/templates/import-preset-sheet";
 import { ExerciseList } from "@/components/exercises/exercise-list";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useTemplateStore, type Template } from "@/stores/template-store";
-import { createClient } from "@/lib/supabase/client";
+import { getCurrentUser } from "@/lib/auth/browser-session";
+import { createClient } from "@/lib/db/client";
 import { projectRecoveryForDay } from "@/lib/workout/muscle-recovery";
 import type { RecoveryEntry } from "@/lib/workout/muscle-recovery";
 
@@ -116,11 +117,11 @@ export function PlannerClient({ initialSchedule, exercises, countMap, recoveryMa
   }
 
   async function assignTemplate(day: number, templateId: string | null) {
-    const supabase = createClient();
+    const db = createClient();
 
     if (templateId === null) {
       // Clear assignment
-      await supabase
+      await db
         .from("weekly_schedule")
         .delete()
         .eq("day_of_week", day);
@@ -130,19 +131,17 @@ export function PlannerClient({ initialSchedule, exercises, countMap, recoveryMa
       const template = templates.find((t) => t.id === templateId);
       if (!template) return;
 
-      const { error } = await supabase.from("weekly_schedule").upsert(
+      const { error } = await db.from("weekly_schedule").upsert(
         { day_of_week: day, template_id: templateId },
         { onConflict: "user_id,day_of_week" }
       );
 
       if (error) {
         // Try insert approach — the upsert needs user_id from RLS
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
+        const user = await getCurrentUser();
         if (!user) return;
 
-        await supabase
+        await db
           .from("weekly_schedule")
           .upsert(
             { user_id: user.id, day_of_week: day, template_id: templateId },
@@ -167,9 +166,13 @@ export function PlannerClient({ initialSchedule, exercises, countMap, recoveryMa
         .filter((s) => s.templateId === id)
         .map((s) => assignTemplate(s.dayOfWeek, null))
     );
-    deleteTemplate(id);
-    toast.success("Template deleted");
     setDeleteId(null);
+    try {
+      await deleteTemplate(id);
+      toast.success("Template deleted");
+    } catch {
+      toast.error("Failed to delete template");
+    }
   }
 
   const templateForDelete = templates.find((t) => t.id === deleteId);

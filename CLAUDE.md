@@ -17,44 +17,62 @@ To run a single test file: `npx vitest run src/lib/workout-math.test.ts`
 ## Environment
 
 Copy `.env.local.example` to `.env.local`. Required variables:
-- `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY`
+- `DATABASE_URL` (Neon's pooled address) / `NEXT_PUBLIC_NEON_DATA_API_URL`
+- `BETTER_AUTH_SECRET` / `BETTER_AUTH_URL`
+- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`
 - VAPID keys for Web Push (`npx web-push generate-vapid-keys` to generate)
 - Upstash QStash token and signing keys
 - `NEXT_PUBLIC_APP_URL` — deployed URL (QStash callback target)
 
 ## Architecture
 
-**Stark** is a PWA workout tracker: Next.js 16 App Router + Supabase (auth & DB) + Zustand + shadcn/ui.
+**Stark** is a PWA workout tracker: Next.js 16 App Router + Neon (Postgres & Data API) + Better Auth + Zustand + shadcn/ui. Hosted on Vercel in `fra1` (`vercel.json`), next to the database.
 
 ### Route structure
 
 - `src/app/(app)/` — authenticated app shell (dashboard, exercises, history, planner, profile, stats)
 - `src/app/workout/[id]/` — active workout session (separate from the app shell, no nav)
-- `src/app/auth/` — login/signup
-- `src/app/onboarding/` — first-run setup
+- `src/app/auth/login/` — Google login, the only way in
+- `src/app/onboarding/` — first-run setup; creates the `profiles` row
+- `src/app/api/auth/[...all]/` — Better Auth's endpoints
 - `src/app/api/push/` — Web Push API routes (`subscribe`, `schedule`, `send`, `cancel`)
 
-### Middleware
+### Login
 
-`src/proxy.ts` acts as Next.js middleware (note: not the standard `middleware.ts` name). It calls `updateSession` from `src/lib/supabase/middleware.ts` to refresh the Supabase session cookie on every request. Auth redirects for the app shell happen in `src/app/(app)/layout.tsx` (server component that checks user and `onboarded` flag).
+Better Auth runs inside the app (`src/lib/auth/server.ts`) and keeps its tables in the `better_auth` schema. Logins last a year.
+
+- `src/proxy.ts` acts as Next.js middleware (note: not the standard `middleware.ts` name). It only checks that a session cookie exists. `src/app/(app)/layout.tsx` does the real check, plus the `onboarded` flag.
+- **Renewal:** only `POST /api/auth/get-session` renews a login, because server-rendered pages can't save cookies. `SessionKeepAlive` calls it when the app opens. Don't remove `deferSessionRefresh`: a renewal during a page render would be lost.
+- **An outage is never a logout.** Server-side, `getCurrentUser()` in `src/lib/auth/session.ts` returns null only when logged out, and throws on failure so `src/app/error.tsx` shows a retry. In the browser, use `checkSession()` in `src/lib/auth/browser-session.ts` before sending anyone to login, and only do so on `signed-out`. Better Auth's `/token` answers 401 during outages too, so never treat that as logged out.
+- Never add Google to `trustedProviders`.
 
 ### State management
 
 Three Zustand stores in `src/stores/`:
 
-- **`workout-store`** — entire active session: exercises, sets, status. Most mutations do optimistic updates with rollback. Sets use a dual-ID pattern: `localId` (UUID created client-side) + `supabaseId` (set after the DB insert confirms). `previousSets` on each exercise is pre-populated from the user's last completed session for auto-fill.
+- **`workout-store`** — entire active session: exercises, sets, status. Most mutations do optimistic updates with rollback. Sets use a dual-ID pattern: `localId` (UUID created client-side) + `dbId` (set after the DB insert confirms). `previousSets` on each exercise is pre-populated from the user's last completed session for auto-fill.
 - **`template-store`** — workout templates CRUD + sync from session.
 - **`timer-store`** — rest timer, persisted to `localStorage` via Zustand `persist` middleware. Coordinates both the service-worker notification and the server-side push.
 
 `UserPreferencesContext` (`src/contexts/user-preferences-context.tsx`) provides `weightUnit` and `distanceUnit` globally. Values are read from the DB in the `(app)` layout and passed down.
 
-### Supabase clients
+### Database clients
 
-- `src/lib/supabase/client.ts` — browser client (`createBrowserClient`)
-- `src/lib/supabase/server.ts` — server client (`createServerClient`) for Server Components and API routes
-- All tables use RLS; the service-role key is only used in push API routes that need to bypass RLS
+- `src/lib/db/client.ts` — browser client for Neon's Data API
+- `src/lib/db/server.ts` — the same for Server Components and API routes
+- `src/lib/db/pool.ts` — direct Postgres connection that bypasses RLS. Only for Better Auth and `POST /api/push/send`, which has no logged-in user.
+
+The two Data API clients use the same query syntax as `supabase-js`. They send a 15-minute token from Better Auth, which Neon checks against `/api/auth/jwks`; `auth.uid()` in the RLS policies reads the user from it. Every `public` table has RLS on, and only the `authenticated` role has access.
+
+Neon can't reach `localhost`, so a development branch's public keys must be published at a public address (see README).
+
+Neon sleeps after five idle minutes, and the first request then takes about three seconds.
 
 ### Database schema (key tables)
+
+`db/migrations/` holds the schema: `0000_better_auth.sql` (generated by Better Auth's CLI) and `0001_initial.sql`. `db/seed.sql` adds the default exercises. Apply them with `psql` in that order, then run `neonctl data-api refresh-schema`. New tables need RLS, policies and a grant to `authenticated`. `db/check-isolation.mjs` proves two users can't reach each other's data; add new tables to it.
+
+A Neon branch made from production copies its signing keys. Run `TRUNCATE better_auth.jwks;` on it before use, and never reuse production's `BETTER_AUTH_SECRET`.
 
 `profiles` → `workout_templates` → `template_exercises` → `exercises`  
 `profiles` → `workout_sessions` → `session_exercises` → `sets`  

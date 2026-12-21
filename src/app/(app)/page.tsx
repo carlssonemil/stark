@@ -1,5 +1,6 @@
 import { Dumbbell } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/db/server";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from "@/components/ui/empty";
 import { StartWorkoutButton } from "@/components/workout/start-workout-button";
 import { TodayWorkoutCard } from "@/components/workout/today-workout-card";
@@ -13,14 +14,12 @@ export default async function HomePage({
   searchParams: Promise<{ discarded?: string }>;
 }) {
   const { discarded } = await searchParams;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const db = await createClient();
+  const user = await getCurrentUser();
 
   let firstName = "there";
   if (user) {
-    const { data: profile } = await supabase
+    const { data: profile } = await db
       .from("profiles")
       .select("display_name")
       .eq("id", user.id)
@@ -62,23 +61,25 @@ export default async function HomePage({
 
     const [{ data: orphan }, { data: schedule }, { data: doneToday }, { data: todayPRs }] =
       await Promise.all([
-        supabase
+        db
           .from("workout_sessions")
           .select("id, started_at")
           .eq("user_id", user.id)
           .eq("status", "active")
           .order("started_at", { ascending: false })
           .limit(1)
-          .maybeSingle(),
-        supabase
+          .maybeSingle()
+          .throwOnError(),
+        db
           .from("weekly_schedule")
           .select(
             "template_id, workout_templates(id, name, template_exercises(order, exercises(name, muscle_group)))"
           )
           .eq("user_id", user.id)
           .eq("day_of_week", todayDow)
-          .single(),
-        supabase
+          .maybeSingle()
+          .throwOnError(),
+        db
           .from("workout_sessions")
           .select(
             "id, started_at, ended_at, total_volume, rating, workout_templates(name), session_exercises(id)"
@@ -88,12 +89,14 @@ export default async function HomePage({
           .gte("started_at", todayStart.toISOString())
           .order("started_at", { ascending: false })
           .limit(1)
-          .maybeSingle(),
-        supabase
+          .maybeSingle()
+          .throwOnError(),
+        db
           .from("personal_records")
           .select("exercise_id, record_type, value, exercises(name)")
           .eq("user_id", user.id)
-          .gte("achieved_at", todayStart.toISOString()),
+          .gte("achieved_at", todayStart.toISOString())
+          .throwOnError(),
       ]);
 
     if (orphan && orphan.id !== discarded) activeSession = orphan;

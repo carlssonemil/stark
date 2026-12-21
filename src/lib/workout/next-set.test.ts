@@ -24,7 +24,7 @@ function makeExercise(overrides: Partial<WorkoutExercise> = {}): WorkoutExercise
 function makeSet(setNumber: number, localId: string, isWarmup = false) {
   return {
     localId,
-    supabaseId: null,
+    dbId: null,
     setNumber,
     weight: 0,
     reps: 0,

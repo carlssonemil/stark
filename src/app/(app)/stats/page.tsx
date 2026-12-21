@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/db/server";
 import { StatsClient } from "./stats-client";
 
 export type SessionSummary = {
@@ -29,14 +30,12 @@ export type ExerciseOption = { id: string; name: string };
 // ─── helpers (run server-side) ────────────────────────────────────────────────
 
 export default async function StatsPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const db = await createClient();
+  const user = await getCurrentUser();
   if (!user) redirect("/auth/login");
 
   const [{ data: rawSessions }, { data: rawPRs }] = await Promise.all([
-    supabase
+    db
       .from("workout_sessions")
       .select(
         `id, started_at, ended_at, rating, total_volume,
@@ -47,15 +46,17 @@ export default async function StatsPage() {
       )
       .eq("user_id", user.id)
       .eq("status", "completed")
-      .order("started_at"),
-    supabase
+      .order("started_at")
+      .throwOnError(),
+    db
       .from("personal_records")
       .select(
         `exercise_id, record_type, value, achieved_at,
          exercises(name, muscle_group)`
       )
       .eq("user_id", user.id)
-      .order("achieved_at", { ascending: false }),
+      .order("achieved_at", { ascending: false })
+      .throwOnError(),
   ]);
 
   // Map sessions to compact summaries

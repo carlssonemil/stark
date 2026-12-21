@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useChartColors } from "@/lib/use-chart-colors";
 import { ChevronLeft, ChevronRight, Trophy } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/db/client";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   BarChart,
@@ -290,8 +290,8 @@ export function StatsClient({ sessions, prs, exerciseOptions }: Props) {
     if (!selectedExerciseId) return;
     let cancelled = false;
     setE1rmLoading(true);
-    const supabase = createClient();
-    supabase
+    const db = createClient();
+    db
       .from("workout_sessions")
       .select(
         `started_at, session_exercises!inner(exercise_id, sets(weight, reps, is_warmup))`

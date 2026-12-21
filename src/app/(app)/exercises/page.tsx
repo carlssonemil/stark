@@ -1,15 +1,15 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/db/server";
 import { ExerciseList } from "@/components/exercises/exercise-list";
 
 export default async function ExercisesPage() {
-  const supabase = await createClient();
+  const db = await createClient();
 
   const [{ data: exercises, error }, { data: seRows }] = await Promise.all([
-    supabase
+    db
       .from("exercises")
       .select("id, name, muscle_group, secondary_muscles, equipment, is_default")
       .order("name"),
-    supabase.rpc("get_exercise_session_counts"),
+    db.rpc("get_exercise_session_counts"),
   ]);
 
   const countMap: Record<string, number> = {};

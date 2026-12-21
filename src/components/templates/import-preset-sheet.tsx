@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/db/client";
 import { useTemplateStore, type TemplateExerciseInput } from "@/stores/template-store";
 import {
   PRESET_CATEGORIES,
@@ -38,11 +38,11 @@ export function ImportPresetSheet({ open, onOpenChange, onImported }: Props) {
   async function handleImport(preset: PresetTemplate) {
     setImporting(true);
     try {
-      const supabase = createClient();
+      const db = createClient();
 
       // Look up exercise IDs by name in one query
       const names = preset.exercises.map((e) => e.name);
-      const { data: exercises, error } = await supabase
+      const { data: exercises, error } = await db
         .from("exercises")
         .select("id, name")
         .in("name", names);

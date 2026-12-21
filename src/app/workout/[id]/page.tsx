@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/db/server";
 import { WorkoutScreen } from "./workout-screen";
 
 export default async function WorkoutPage({
@@ -8,20 +9,19 @@ export default async function WorkoutPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const supabase = await createClient();
+  const db = await createClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
   if (!user) redirect("/auth/login");
 
-  const { data: session } = await supabase
+  const { data: session } = await db
     .from("workout_sessions")
     .select("id, status")
     .eq("id", id)
     .eq("user_id", user.id)
-    .single();
+    .maybeSingle()
+    .throwOnError();
 
   if (!session) notFound();
   if (session.status === "completed") redirect("/");
