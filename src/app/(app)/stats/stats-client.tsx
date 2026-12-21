@@ -290,8 +290,8 @@ export function StatsClient({ sessions, prs, exerciseOptions }: Props) {
     if (!selectedExerciseId) return;
     let cancelled = false;
     setE1rmLoading(true);
-    const supabase = createClient();
-    supabase
+    const db = createClient();
+    db
       .from("workout_sessions")
       .select(
         `started_at, session_exercises!inner(exercise_id, sets(weight, reps, is_warmup))`

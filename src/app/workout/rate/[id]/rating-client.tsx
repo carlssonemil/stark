@@ -19,8 +19,8 @@ export function RatingClient({ sessionId }: { sessionId: string }) {
   const [comment, setComment] = useState("");
   function handleSubmit(skipRating = false) {
     if (!skipRating && rating !== null) {
-      const supabase = createClient();
-      supabase
+      const db = createClient();
+      db
         .from("workout_sessions")
         .update({ rating, rating_comment: comment.trim() || null })
         .eq("id", sessionId);

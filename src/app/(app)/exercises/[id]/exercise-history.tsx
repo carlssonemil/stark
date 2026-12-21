@@ -48,11 +48,11 @@ export function ExerciseHistory({ exerciseId, trackingType }: Props) {
   const isCardio = trackingType === "cardio";
 
   const loadPage = useCallback(async (currentOffset: number, append: boolean) => {
-    const supabase = createClient();
+    const db = createClient();
     const user = await getCurrentUser();
     if (!user) return;
 
-    const { data: ses } = await supabase
+    const { data: ses } = await db
       .from("session_exercises")
       .select("id, session_id, workout_sessions!inner(user_id, status, started_at)")
       .eq("exercise_id", exerciseId)
@@ -71,7 +71,7 @@ export function ExerciseHistory({ exerciseId, trackingType }: Props) {
 
     const results = await Promise.all(
       (ses as any[]).map(async (se) => {
-        const { data: sets } = await supabase
+        const { data: sets } = await db
           .from("sets")
           .select("weight, reps, rir, duration_seconds, distance, incline")
           .eq("session_exercise_id", se.id)

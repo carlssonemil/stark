@@ -224,11 +224,11 @@ export function ProfileClient({
     }
     setLoggingWeight(true);
     try {
-      const supabase = createClient();
+      const db = createClient();
       const user = await getCurrentUser();
       if (!user) throw new Error("Not authenticated");
 
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("body_weight_logs")
         .insert({ user_id: user.id, weight: val, logged_at: dateInput.toISOString() })
         .select("id, weight, logged_at")
@@ -262,8 +262,8 @@ export function ProfileClient({
     setLogs((prev) => prev.map((l) => l.id === logId ? { ...l, weight: val, loggedAt: editDate.toISOString() } : l));
     setEditingLog(null);
     toast.success("Updated");
-    const supabase = createClient();
-    supabase.from("body_weight_logs").update({ weight: val, logged_at: editDate.toISOString() }).eq("id", logId);
+    const db = createClient();
+    db.from("body_weight_logs").update({ weight: val, logged_at: editDate.toISOString() }).eq("id", logId);
   }
 
   function handleDeleteLog() {
@@ -272,8 +272,8 @@ export function ProfileClient({
     setDeletingId(null);
     setLogs((prev) => prev.filter((l) => l.id !== idToDelete));
     toast.success("Removed");
-    const supabase = createClient();
-    supabase.from("body_weight_logs").delete().eq("id", idToDelete);
+    const db = createClient();
+    db.from("body_weight_logs").delete().eq("id", idToDelete);
   }
 
   // Weight chart: raw entries + 7-day rolling average

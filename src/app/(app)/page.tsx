@@ -14,12 +14,12 @@ export default async function HomePage({
   searchParams: Promise<{ discarded?: string }>;
 }) {
   const { discarded } = await searchParams;
-  const supabase = await createClient();
+  const db = await createClient();
   const user = await getCurrentUser();
 
   let firstName = "there";
   if (user) {
-    const { data: profile } = await supabase
+    const { data: profile } = await db
       .from("profiles")
       .select("display_name")
       .eq("id", user.id)
@@ -61,7 +61,7 @@ export default async function HomePage({
 
     const [{ data: orphan }, { data: schedule }, { data: doneToday }, { data: todayPRs }] =
       await Promise.all([
-        supabase
+        db
           .from("workout_sessions")
           .select("id, started_at")
           .eq("user_id", user.id)
@@ -69,7 +69,7 @@ export default async function HomePage({
           .order("started_at", { ascending: false })
           .limit(1)
           .maybeSingle(),
-        supabase
+        db
           .from("weekly_schedule")
           .select(
             "template_id, workout_templates(id, name, template_exercises(order, exercises(name, muscle_group)))"
@@ -77,7 +77,7 @@ export default async function HomePage({
           .eq("user_id", user.id)
           .eq("day_of_week", todayDow)
           .single(),
-        supabase
+        db
           .from("workout_sessions")
           .select(
             "id, started_at, ended_at, total_volume, rating, workout_templates(name), session_exercises(id)"
@@ -88,7 +88,7 @@ export default async function HomePage({
           .order("started_at", { ascending: false })
           .limit(1)
           .maybeSingle(),
-        supabase
+        db
           .from("personal_records")
           .select("exercise_id, record_type, value, exercises(name)")
           .eq("user_id", user.id)

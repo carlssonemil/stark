@@ -105,8 +105,8 @@ export function CreateEditTemplateSheet({
     }
     async function load() {
       setPickerLoading(true);
-      const supabase = createClient();
-      const { data } = await supabase
+      const db = createClient();
+      const { data } = await db
         .from("exercises")
         .select("id, name, muscle_group, equipment")
         .order("name");

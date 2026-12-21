@@ -38,11 +38,11 @@ export function ImportPresetSheet({ open, onOpenChange, onImported }: Props) {
   async function handleImport(preset: PresetTemplate) {
     setImporting(true);
     try {
-      const supabase = createClient();
+      const db = createClient();
 
       // Look up exercise IDs by name in one query
       const names = preset.exercises.map((e) => e.name);
-      const { data: exercises, error } = await supabase
+      const { data: exercises, error } = await db
         .from("exercises")
         .select("id, name")
         .in("name", names);

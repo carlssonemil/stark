@@ -6,7 +6,7 @@ import { computeRecovery, MUSCLE_GROUPS } from "@/lib/workout/muscle-recovery";
 import type { RecoveryEntry } from "@/lib/workout/muscle-recovery";
 
 export default async function PlannerPage() {
-  const supabase = await createClient();
+  const db = await createClient();
 
   const user = await getCurrentUser();
   if (!user) redirect("/auth/login");
@@ -15,16 +15,16 @@ export default async function PlannerPage() {
 
   const [{ data: schedule }, { data: exercises }, { data: seRows }, { data: recentSessions }] =
     await Promise.all([
-      supabase
+      db
         .from("weekly_schedule")
         .select("day_of_week, template_id, workout_templates(name)")
         .eq("user_id", user.id),
-      supabase
+      db
         .from("exercises")
         .select("id, name, muscle_group, secondary_muscles, equipment, is_default")
         .order("name"),
-      supabase.rpc("get_exercise_session_counts"),
-      supabase
+      db.rpc("get_exercise_session_counts"),
+      db
         .from("workout_sessions")
         .select(
           `id, started_at, ended_at,

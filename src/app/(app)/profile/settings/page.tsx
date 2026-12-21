@@ -3,7 +3,7 @@ import { createClient } from "@/lib/db/server";
 import { SettingsClient } from "./settings-client";
 
 export default async function SettingsPage() {
-  const supabase = await createClient();
+  const db = await createClient();
   const user = await getCurrentUser();
 
   let preferredUnit: "kg" | "lbs" = "kg";
@@ -11,7 +11,7 @@ export default async function SettingsPage() {
   let defaultRestSeconds = 120;
   let progressionRepTarget = 8;
   if (user) {
-    const { data: profile } = await supabase
+    const { data: profile } = await db
       .from("profiles")
       .select("preferred_unit, preferred_distance_unit, preferences")
       .eq("id", user.id)

@@ -54,8 +54,8 @@ export const useTemplateStore = create<State & Actions>()((set, get) => ({
   loaded: false,
 
   loadTemplates: async () => {
-    const supabase = createClient();
-    const { data } = await supabase
+    const db = createClient();
+    const { data } = await db
       .from("workout_templates")
       .select(
         `id, name, randomize_order,
@@ -92,11 +92,11 @@ export const useTemplateStore = create<State & Actions>()((set, get) => ({
   },
 
   createTemplate: async (name, exercises, randomizeOrder = false) => {
-    const supabase = createClient();
+    const db = createClient();
     const user = await getCurrentUser();
     if (!user) return null;
 
-    const { data: template, error } = await supabase
+    const { data: template, error } = await db
       .from("workout_templates")
       .insert({ user_id: user.id, name, randomize_order: randomizeOrder })
       .select("id, name, randomize_order")
@@ -106,7 +106,7 @@ export const useTemplateStore = create<State & Actions>()((set, get) => ({
     const templateId = (template as any).id;
 
     if (exercises.length > 0) {
-      await supabase.from("template_exercises").insert(
+      await db.from("template_exercises").insert(
         exercises.map((e) => ({
           template_id: templateId,
           exercise_id: e.exerciseId,
@@ -131,12 +131,12 @@ export const useTemplateStore = create<State & Actions>()((set, get) => ({
   },
 
   updateTemplate: async (id, name, exercises, randomizeOrder = false) => {
-    const supabase = createClient();
-    await supabase.from("workout_templates").update({ name, randomize_order: randomizeOrder }).eq("id", id);
-    await supabase.from("template_exercises").delete().eq("template_id", id);
+    const db = createClient();
+    await db.from("workout_templates").update({ name, randomize_order: randomizeOrder }).eq("id", id);
+    await db.from("template_exercises").delete().eq("template_id", id);
 
     if (exercises.length > 0) {
-      await supabase.from("template_exercises").insert(
+      await db.from("template_exercises").insert(
         exercises.map((e) => ({
           template_id: id,
           exercise_id: e.exerciseId,
@@ -154,13 +154,13 @@ export const useTemplateStore = create<State & Actions>()((set, get) => ({
 
   deleteTemplate: (id) => {
     set((state) => ({ templates: state.templates.filter((t) => t.id !== id) }));
-    const supabase = createClient();
-    supabase.from("workout_templates").delete().eq("id", id);
+    const db = createClient();
+    db.from("workout_templates").delete().eq("id", id);
   },
 
   syncFromSession: async (templateId, sessionId) => {
-    const supabase = createClient();
-    const { data: ses } = await supabase
+    const db = createClient();
+    const { data: ses } = await db
       .from("session_exercises")
       .select("exercise_id, order, superset_group")
       .eq("session_id", sessionId)
@@ -168,13 +168,13 @@ export const useTemplateStore = create<State & Actions>()((set, get) => ({
 
     if (!ses) return;
 
-    await supabase
+    await db
       .from("template_exercises")
       .delete()
       .eq("template_id", templateId);
 
     if (ses.length > 0) {
-      await supabase.from("template_exercises").insert(
+      await db.from("template_exercises").insert(
         (ses as any[]).map((se) => ({
           template_id: templateId,
           exercise_id: se.exercise_id,
@@ -191,8 +191,8 @@ export const useTemplateStore = create<State & Actions>()((set, get) => ({
   },
 
   createFromSession: async (name, sessionId) => {
-    const supabase = createClient();
-    const { data: ses } = await supabase
+    const db = createClient();
+    const { data: ses } = await db
       .from("session_exercises")
       .select(
         "exercise_id, order, superset_group, exercises(name, muscle_group, equipment)"

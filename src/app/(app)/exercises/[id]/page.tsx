@@ -34,9 +34,9 @@ export default async function ExerciseDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const supabase = await createClient();
+  const db = await createClient();
 
-  const { data: exercise } = await supabase
+  const { data: exercise } = await db
     .from("exercises")
     .select("*")
     .eq("id", id)
@@ -50,7 +50,7 @@ export default async function ExerciseDetailPage({
   const progressionData: ProgressionPoint[] = [];
 
   if (user) {
-    const { data: seRows } = await supabase
+    const { data: seRows } = await db
       .from("session_exercises")
       .select(
         `session_id, workout_sessions(started_at, status, ended_at), sets(weight, reps, is_warmup)`

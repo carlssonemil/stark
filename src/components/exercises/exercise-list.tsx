@@ -131,11 +131,11 @@ export function ExerciseList({
 
   async function onCreateSubmit(values: CreateValues) {
     setCreating(true);
-    const supabase = createClient();
+    const db = createClient();
     const user = await getCurrentUser();
     if (!user) return;
 
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("exercises")
       .insert({
         name: values.name,

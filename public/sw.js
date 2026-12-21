@@ -24,7 +24,7 @@ self.addEventListener("fetch", (event) => {
 
   if (request.method !== "GET") return;
 
-  // Never cache Supabase or other external API calls
+  // Never cache the Data API or other external calls
   if (url.origin !== self.location.origin) return;
 
   // Cache-first for versioned static assets

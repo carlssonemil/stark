@@ -6,7 +6,7 @@ import { computeRecovery, MUSCLE_GROUPS } from "@/lib/workout/muscle-recovery";
 import type { RecoveryEntry } from "@/lib/workout/muscle-recovery";
 
 export default async function ProfilePage() {
-  const supabase = await createClient();
+  const db = await createClient();
   const user = await getCurrentUser();
 
   if (!user) {
@@ -25,18 +25,18 @@ export default async function ProfilePage() {
 
   const [{ data: profile }, { data: rawLogs }, { data: recentSessions }] =
     await Promise.all([
-      supabase
+      db
         .from("profiles")
         .select("display_name, preferred_unit")
         .eq("id", user.id)
         .single(),
-      supabase
+      db
         .from("body_weight_logs")
         .select("id, weight, logged_at")
         .eq("user_id", user.id)
         .order("logged_at", { ascending: false })
         .limit(60),
-      supabase
+      db
         .from("workout_sessions")
         .select(
           `id, started_at, ended_at,

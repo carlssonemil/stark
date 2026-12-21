@@ -88,12 +88,12 @@ function computeConsistency(dates: string[]): ConsistencyStats {
 }
 
 export default async function HistoryPage() {
-  const supabase = await createClient();
+  const db = await createClient();
   const user = await getCurrentUser();
   if (!user) redirect("/auth/login");
 
   const [{ data }, { data: prRows }] = await Promise.all([
-    supabase
+    db
       .from("workout_sessions")
       .select(
         `id, started_at, ended_at, total_volume, rating, rating_comment,
@@ -106,7 +106,7 @@ export default async function HistoryPage() {
       .limit(1000),
 
     // Separate query: count PRs per session via set → session_exercise → session
-    supabase
+    db
       .from("personal_records")
       .select("sets!inner(session_exercises!inner(session_id))")
       .eq("user_id", user.id),

@@ -9,13 +9,13 @@ export default async function WorkoutPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const supabase = await createClient();
+  const db = await createClient();
 
   const user = await getCurrentUser();
 
   if (!user) redirect("/auth/login");
 
-  const { data: session } = await supabase
+  const { data: session } = await db
     .from("workout_sessions")
     .select("id, status")
     .eq("id", id)

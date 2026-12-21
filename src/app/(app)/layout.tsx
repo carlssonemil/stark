@@ -16,8 +16,8 @@ export default async function AppLayout({
   const user = await getCurrentUser();
   if (!user) redirect("/auth/login");
 
-  const supabase = await createClient();
-  const { data: profile, error } = await supabase
+  const db = await createClient();
+  const { data: profile, error } = await db
     .from("profiles")
     .select("onboarded, preferred_distance_unit, preferred_unit, preferences")
     .eq("id", user.id)

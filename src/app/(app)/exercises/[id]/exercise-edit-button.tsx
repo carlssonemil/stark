@@ -96,9 +96,9 @@ export function ExerciseEditButton({ exerciseId, defaultValues }: Props) {
 
   async function onSubmit(values: EditValues) {
     setSaving(true);
-    const supabase = createClient();
+    const db = createClient();
 
-    const { error } = await supabase
+    const { error } = await db
       .from("exercises")
       .update({
         name: values.name,

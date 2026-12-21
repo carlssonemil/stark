@@ -132,16 +132,16 @@ function bestSet(sets: SetInfo[]): SetInfo | null {
 // ─── Data fetching ────────────────────────────────────────────────────────────
 
 async function fetchSessionData(sessionId: string): Promise<SessionData | null> {
-  const supabase = createClient();
+  const db = createClient();
 
   const [{ data: session }, { data: sessionExercises }, { data: prs }] =
     await Promise.all([
-      supabase
+      db
         .from("workout_sessions")
         .select("id, started_at, ended_at, total_volume, rating, rating_comment, workout_templates(name)")
         .eq("id", sessionId)
         .single(),
-      supabase
+      db
         .from("session_exercises")
         .select(
           "id, order, exercises(id, name, muscle_group, tracking_type), sets(id, weight, reps, rir, is_warmup, set_number, duration_seconds, distance, incline, completed_at)"
@@ -149,7 +149,7 @@ async function fetchSessionData(sessionId: string): Promise<SessionData | null> 
         .eq("session_id", sessionId)
         .order("order"),
       // PRs where the set belongs to this session
-      supabase
+      db
         .from("personal_records")
         .select(
           "exercise_id, record_type, value, exercises(name), sets!inner(session_exercises!inner(session_id))"
@@ -264,8 +264,8 @@ export function WorkoutDetailSheet({ sessionId, onClose, onDeleted }: Props) {
   async function handleDelete() {
     if (!sessionId) return;
     setDeleting(true);
-    const supabase = createClient();
-    await supabase.from("workout_sessions").delete().eq("id", sessionId);
+    const db = createClient();
+    await db.from("workout_sessions").delete().eq("id", sessionId);
     setDeleting(false);
     setDeleteOpen(false);
     toast.success("Workout deleted");
@@ -336,12 +336,12 @@ export function WorkoutDetailSheet({ sessionId, onClose, onDeleted }: Props) {
   async function handleSave() {
     if (!sessionId) return;
     setSaving(true);
-    const supabase = createClient();
+    const db = createClient();
     try {
       // 1. Delete exercises marked for deletion (cascades to their sets)
       const toDeleteSeIds = editExercises.filter((e) => e.toDelete && e.id).map((e) => e.id as string);
       if (toDeleteSeIds.length) {
-        await supabase.from("session_exercises").delete().in("id", toDeleteSeIds);
+        await db.from("session_exercises").delete().in("id", toDeleteSeIds);
       }
 
       // 2. Process remaining exercises
@@ -350,7 +350,7 @@ export function WorkoutDetailSheet({ sessionId, onClose, onDeleted }: Props) {
 
         // 2a. Insert new exercise if needed
         if (!seId) {
-          const { data: newSe } = await supabase
+          const { data: newSe } = await db
             .from("session_exercises")
             .insert({ session_id: sessionId, exercise_id: ex.exerciseId, order: ex.order })
             .select("id")
@@ -362,14 +362,14 @@ export function WorkoutDetailSheet({ sessionId, onClose, onDeleted }: Props) {
         // 2b. Delete sets marked for deletion
         const toDeleteSetIds = ex.sets.filter((s) => s.toDelete && s.id).map((s) => s.id as string);
         if (toDeleteSetIds.length) {
-          await supabase.from("sets").delete().in("id", toDeleteSetIds);
+          await db.from("sets").delete().in("id", toDeleteSetIds);
         }
 
         // 2c. Update existing sets
         const existingSets = ex.sets.filter((s) => !s.toDelete && s.id);
         await Promise.all(
           existingSets.map((s, i) =>
-            supabase.from("sets").update({
+            db.from("sets").update({
               weight: parseFloat(s.weight) || 0,
               reps: parseInt(s.reps) || 0,
               duration_seconds: s.durationSeconds ? parseInt(s.durationSeconds) || null : null,
@@ -384,7 +384,7 @@ export function WorkoutDetailSheet({ sessionId, onClose, onDeleted }: Props) {
         // 2d. Insert new sets
         const newSets = ex.sets.filter((s) => !s.toDelete && !s.id);
         if (newSets.length) {
-          await supabase.from("sets").insert(
+          await db.from("sets").insert(
             newSets.map((s, i) => ({
               session_exercise_id: seId,
               set_number: existingSets.length + i + 1,
@@ -404,7 +404,7 @@ export function WorkoutDetailSheet({ sessionId, onClose, onDeleted }: Props) {
         .filter((e) => !e.toDelete)
         .flatMap((e) => e.sets.filter((s) => !s.toDelete && !s.isWarmup))
         .reduce((sum, s) => sum + (parseFloat(s.weight) || 0) * (parseInt(s.reps) || 0), 0);
-      await supabase.from("workout_sessions").update({ total_volume: totalVolume }).eq("id", sessionId);
+      await db.from("workout_sessions").update({ total_volume: totalVolume }).eq("id", sessionId);
 
       // 4. Refetch and exit edit mode
       const updated = await fetchSessionData(sessionId);

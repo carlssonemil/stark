@@ -55,8 +55,8 @@ export function StartWorkoutButton({ variant = "default" }: { variant?: "default
       return;
     }
 
-    const supabase = createClient();
-    const { data: session, error } = await supabase
+    const db = createClient();
+    const { data: session, error } = await db
       .from("workout_sessions")
       .insert({ user_id: check.user.id, status: "active" })
       .select("id")

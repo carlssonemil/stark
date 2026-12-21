@@ -91,8 +91,8 @@ export default function OnboardingPage() {
     }
 
     const { user } = check;
-    const supabase = createClient();
-    const { error } = await supabase.from("profiles").upsert({
+    const db = createClient();
+    const { error } = await db.from("profiles").upsert({
       id: user.id,
       display_name: values.displayName,
       preferred_unit: values.preferredUnit,
@@ -109,7 +109,7 @@ export default function OnboardingPage() {
     // Optionally log starting body weight
     const bw = parseFloat(values.bodyWeight ?? "");
     if (bw > 0 && bw <= 500) {
-      await supabase
+      await db
         .from("body_weight_logs")
         .insert({ user_id: user.id, weight: bw });
     }

@@ -15,10 +15,10 @@ function e1rm(weight: number, reps: number): number {
 export async function detectAndSavePRs(
   sessionId: string,
   userId: string,
-  supabase: NeonPostgrestClient
+  db: NeonPostgrestClient
 ): Promise<PRResult[]> {
   // Fetch all working sets for the session with exercise info
-  const { data: sessionExercises, error } = await supabase
+  const { data: sessionExercises, error } = await db
     .from("session_exercises")
     .select(
       `id, exercise_id, exercises(id, name), sets(id, weight, reps, is_warmup)`
@@ -81,7 +81,7 @@ export async function detectAndSavePRs(
     }
 
     // Fetch existing PRs for this exercise
-    const { data: existingPRs } = await supabase
+    const { data: existingPRs } = await db
       .from("personal_records")
       .select("record_type, value")
       .eq("user_id", userId)
@@ -97,7 +97,7 @@ export async function detectAndSavePRs(
 
       if (value > current) {
         // Upsert new PR
-        await supabase.from("personal_records").upsert(
+        await db.from("personal_records").upsert(
           {
             user_id: userId,
             exercise_id: exercise.id,

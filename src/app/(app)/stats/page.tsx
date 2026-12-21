@@ -30,12 +30,12 @@ export type ExerciseOption = { id: string; name: string };
 // ─── helpers (run server-side) ────────────────────────────────────────────────
 
 export default async function StatsPage() {
-  const supabase = await createClient();
+  const db = await createClient();
   const user = await getCurrentUser();
   if (!user) redirect("/auth/login");
 
   const [{ data: rawSessions }, { data: rawPRs }] = await Promise.all([
-    supabase
+    db
       .from("workout_sessions")
       .select(
         `id, started_at, ended_at, rating, total_volume,
@@ -47,7 +47,7 @@ export default async function StatsPage() {
       .eq("user_id", user.id)
       .eq("status", "completed")
       .order("started_at"),
-    supabase
+    db
       .from("personal_records")
       .select(
         `exercise_id, record_type, value, achieved_at,

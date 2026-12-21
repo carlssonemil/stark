@@ -117,11 +117,11 @@ export function PlannerClient({ initialSchedule, exercises, countMap, recoveryMa
   }
 
   async function assignTemplate(day: number, templateId: string | null) {
-    const supabase = createClient();
+    const db = createClient();
 
     if (templateId === null) {
       // Clear assignment
-      await supabase
+      await db
         .from("weekly_schedule")
         .delete()
         .eq("day_of_week", day);
@@ -131,7 +131,7 @@ export function PlannerClient({ initialSchedule, exercises, countMap, recoveryMa
       const template = templates.find((t) => t.id === templateId);
       if (!template) return;
 
-      const { error } = await supabase.from("weekly_schedule").upsert(
+      const { error } = await db.from("weekly_schedule").upsert(
         { day_of_week: day, template_id: templateId },
         { onConflict: "user_id,day_of_week" }
       );
@@ -141,7 +141,7 @@ export function PlannerClient({ initialSchedule, exercises, countMap, recoveryMa
         const user = await getCurrentUser();
         if (!user) return;
 
-        await supabase
+        await db
           .from("weekly_schedule")
           .upsert(
             { user_id: user.id, day_of_week: day, template_id: templateId },

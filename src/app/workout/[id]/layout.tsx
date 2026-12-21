@@ -5,7 +5,7 @@ import { UserPreferencesProvider } from "@/contexts/user-preferences-context";
 import type { DistanceUnit, WeightUnit } from "@/lib/utils";
 
 export default async function WorkoutLayout({ children }: { children: React.ReactNode }) {
-  const supabase = await createClient();
+  const db = await createClient();
   const user = await getCurrentUser();
 
   let weightUnit: WeightUnit = "kg";
@@ -13,7 +13,7 @@ export default async function WorkoutLayout({ children }: { children: React.Reac
   let defaultRestSeconds = 60;
   let progressionRepTarget = 8;
   if (user) {
-    const { data: profile } = await supabase
+    const { data: profile } = await db
       .from("profiles")
       .select("preferred_unit, preferred_distance_unit, preferences")
       .eq("id", user.id)

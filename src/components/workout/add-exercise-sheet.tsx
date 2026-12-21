@@ -120,10 +120,10 @@ export function AddExerciseSheet({
 
     async function load() {
       setLoading(true);
-      const supabase = createClient();
+      const db = createClient();
       const [{ data }, { data: seRows }] = await Promise.all([
-        supabase.from("exercises").select("id, name, muscle_group, equipment, tracking_type").order("name"),
-        supabase.rpc("get_exercise_session_counts"),
+        db.from("exercises").select("id, name, muscle_group, equipment, tracking_type").order("name"),
+        db.rpc("get_exercise_session_counts"),
       ]);
       setExercises(data ?? []);
       const map: Record<string, number> = {};
@@ -187,11 +187,11 @@ export function AddExerciseSheet({
     }
     setSaving(true);
     try {
-      const supabase = createClient();
+      const db = createClient();
       const user = await getCurrentUser();
       if (!user) throw new Error("Not authenticated");
 
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("exercises")
         .insert({
           name: createName.trim(),

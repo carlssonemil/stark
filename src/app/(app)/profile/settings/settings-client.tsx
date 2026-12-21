@@ -75,10 +75,10 @@ export function SettingsClient({ preferredUnit: initialUnit, preferredDistanceUn
     setUnit(newUnit);
     setSavingUnit(true);
     try {
-      const supabase = createClient();
+      const db = createClient();
       const user = await getCurrentUser();
       if (!user) throw new Error("Not authenticated");
-      const { error } = await supabase
+      const { error } = await db
         .from("profiles")
         .update({ preferred_unit: newUnit })
         .eq("id", user.id);
@@ -98,10 +98,10 @@ export function SettingsClient({ preferredUnit: initialUnit, preferredDistanceUn
     setDistanceUnit(newUnit);
     setSavingDistanceUnit(true);
     try {
-      const supabase = createClient();
+      const db = createClient();
       const user = await getCurrentUser();
       if (!user) throw new Error("Not authenticated");
-      const { error } = await supabase
+      const { error } = await db
         .from("profiles")
         .update({ preferred_distance_unit: newUnit })
         .eq("id", user.id);
@@ -121,8 +121,8 @@ export function SettingsClient({ preferredUnit: initialUnit, preferredDistanceUn
     setRestSeconds(newSeconds);
     setSavingRest(true);
     try {
-      const supabase = createClient();
-      const { error } = await supabase.rpc("set_profile_preference", {
+      const db = createClient();
+      const { error } = await db.rpc("set_profile_preference", {
         p_key: "default_rest_seconds",
         p_value: newSeconds,
       });
@@ -142,8 +142,8 @@ export function SettingsClient({ preferredUnit: initialUnit, preferredDistanceUn
     setRepTarget(newTarget);
     setSavingRepTarget(true);
     try {
-      const supabase = createClient();
-      const { error } = await supabase.rpc("set_profile_preference", {
+      const db = createClient();
+      const { error } = await db.rpc("set_profile_preference", {
         p_key: "progression_rep_target",
         p_value: newTarget,
       });
