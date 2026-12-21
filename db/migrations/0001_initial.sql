@@ -317,13 +317,16 @@ AS $$
   GROUP BY se.exercise_id;
 $$;
 
--- Merge a single key into profiles.preferences without overwriting other keys
+-- Merge a single key into profiles.preferences without overwriting other keys.
+-- BEGIN ATOMIC looks up auth.uid() now, as the owner. In a quoted body it would
+-- be looked up as the caller, and Neon gives them no access to the auth schema.
 CREATE FUNCTION set_profile_preference(p_key TEXT, p_value JSONB)
-RETURNS void LANGUAGE sql SECURITY INVOKER AS $$
+RETURNS void LANGUAGE sql SECURITY INVOKER
+BEGIN ATOMIC
   UPDATE profiles
   SET preferences = jsonb_set(preferences, ARRAY[p_key], p_value)
   WHERE id = auth.uid();
-$$;
+END;
 
 -- ============================================
 -- GRANTS

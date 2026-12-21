@@ -116,6 +116,18 @@ try {
   const leaked = !counts.ok || counts.data.some((row) => row.exercise_id === ids.exercise);
   report("get_exercise_session_counts", leaked ? ["B sees A's counts"] : []);
 
+  const setPreference = (token, value) =>
+    request(token, "POST", "rpc/set_profile_preference", { p_key: "check", p_value: value });
+  const ownPreference = await setPreference(TOKEN_A, 1);
+  const otherPreference = await setPreference(TOKEN_B, 2);
+  const profile = await request(TOKEN_A, "GET", `profiles?id=eq.${a}&select=preferences`);
+  const saved = profile.data?.[0]?.preferences.check;
+  report("set_profile_preference", [
+    ...(ownPreference.ok ? [] : [`A can't save a preference: ${ownPreference.data?.message}`]),
+    ...(otherPreference.ok ? [] : [`B can't call it: ${otherPreference.data?.message}`]),
+    ...(saved === 1 ? [] : [`A's preference is ${saved}, not 1`]),
+  ]);
+
   // Not exposed by the Data API at all, whichever schema is asked for.
   const tables = ["user", "session", "account", "jwks"];
   const auth = await Promise.all(
