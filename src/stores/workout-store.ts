@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { createClient } from "@/lib/supabase/client";
 import { applyDoubleProgression, topSetForProgression, lastSetAtTopWeight, DEFAULT_PROGRESSION_REP_TARGET } from "@/lib/workout/progression";
+import { groupExercises } from "@/lib/workout/superset";
 
 function uuid(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -1262,19 +1263,17 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     );
     const nextGroup = maxGroup + 1;
 
-    set((state) => ({
-      exercises: state.exercises.map((e) =>
-        ids.includes(e.sessionExerciseId) ? { ...e, supersetGroup: nextGroup } : e
-      ),
-    }));
+    const grouped = groupExercises(exercises, ids, nextGroup);
+    set({ exercises: grouped });
 
+    // Moving members together can shift every exercise's position
     const supabase = createClient();
     await Promise.all(
-      ids.map((id) =>
+      grouped.map((e) =>
         supabase
           .from("session_exercises")
-          .update({ superset_group: nextGroup })
-          .eq("id", id)
+          .update({ order: e.order, superset_group: e.supersetGroup })
+          .eq("id", e.sessionExerciseId)
       )
     );
   },

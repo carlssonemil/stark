@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Flag, Loader, Plus, Trash2 } from "lucide-react";
+import { Flag, Link2, Loader, Plus, Trash2 } from "lucide-react";
 import {
   DndContext,
   closestCenter,
@@ -40,6 +40,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import { useWorkoutStore } from "@/stores/workout-store";
 import { useTemplateStore } from "@/stores/template-store";
 import { useUserPreferences } from "@/contexts/user-preferences-context";
@@ -201,6 +202,17 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
     return sorted[sorted.length - 1]?.sessionExerciseId === exercise.sessionExerciseId;
   }
 
+  // Lifters' notation: letter = superset, number = position within it (A1, A2, B1…)
+  const supersetGroups = [
+    ...new Set(exercises.flatMap((e) => (e.supersetGroup === null ? [] : [e.supersetGroup]))),
+  ];
+  function supersetLabel(exercise: typeof exercises[number]) {
+    if (exercise.supersetGroup === null) return null;
+    const letter = String.fromCharCode(65 + supersetGroups.indexOf(exercise.supersetGroup));
+    const members = exercises.filter((e) => e.supersetGroup === exercise.supersetGroup);
+    return `${letter}${members.indexOf(exercise) + 1}`;
+  }
+
   if (discarding) return null;
 
   return (
@@ -332,38 +344,34 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
                   inSuperset &&
                   nextEx?.supersetGroup !== exercise.supersetGroup;
                 return (
-                  <div key={exercise.sessionExerciseId} className="relative">
-                    {/* Superset: top bracket */}
+                  <div
+                    key={exercise.sessionExerciseId}
+                    className={cn(
+                      // Members stay flat siblings (sortable needs that) and
+                      // join edge to edge to read as a single card.
+                      inSuperset && "border-x border-primary/40 bg-card",
+                      isFirstInGroup && "rounded-t-xl border-t",
+                      isLastInGroup && "rounded-b-xl border-b",
+                      inSuperset && !isLastInGroup && "mb-0"
+                    )}
+                  >
                     {isFirstInGroup && (
-                      <div className="mb-1 flex items-center gap-2">
-                        <div className="h-px flex-1 bg-amber-500/30" />
-                        <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-400">
-                          Superset
-                        </span>
-                        <div className="h-px flex-1 bg-amber-500/30" />
+                      <div className="flex items-center gap-2 rounded-t-xl bg-primary/10 px-3 py-2 text-xs">
+                        <Link2 className="h-4 w-4 shrink-0 text-primary" />
+                        <span className="font-semibold">Superset</span>
+                        <span className="ml-auto text-muted-foreground">Rest after each round</span>
                       </div>
                     )}
-
-                    {/* Left superset bar */}
-                    {inSuperset && (
-                      <div className="absolute -left-2 top-0 bottom-0 w-0.5 rounded-full bg-amber-500/40" />
+                    {inSuperset && !isFirstInGroup && (
+                      <div className="h-px bg-primary/40" />
                     )}
 
                     <ExerciseCard
                       exercise={exercise}
                       allExercises={exercises}
                       isLastInSuperset={isLastInSuperset(exercise)}
+                      supersetLabel={supersetLabel(exercise)}
                     />
-
-                    {/* Gap between superset members */}
-                    {inSuperset && !isLastInGroup && (
-                      <div className="my-1" />
-                    )}
-
-                    {/* Superset: bottom bracket */}
-                    {isLastInGroup && (
-                      <div className="mt-1 h-px bg-amber-500/30" />
-                    )}
                   </div>
                 );
               })}
