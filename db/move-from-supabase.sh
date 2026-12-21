@@ -28,10 +28,12 @@ SELECT count(*) FROM auth.users u JOIN public.profiles p ON p.id = u.id
 WHERE lower(u.email) = lower(:'email');
 SQL
 )
-[ "$email_matches" = 1 ] ||
-  stop "GOOGLE_EMAIL isn't the address stored in Supabase. Logging in would create a new, empty account."
+[ "$email_matches" = 1 ] || [ "${CHANGE_EMAIL:-}" = yes ] ||
+  stop "GOOGLE_EMAIL isn't the address stored in Supabase. If that's intended, set CHANGE_EMAIL=yes to move the account to it."
 
 echo "Checking Neon..."
+[ "$(new -Atc "SELECT to_regclass('public.profiles') IS NOT NULL AND to_regclass('better_auth.\"user\"') IS NOT NULL")" = t ] ||
+  stop "can't reach Neon, or its migrations haven't been applied."
 [ "$(new -Atc 'SELECT (SELECT count(*) FROM public.profiles) + (SELECT count(*) FROM public.exercises)')" = 0 ] ||
   stop "Neon already has data."
 [ "$(new -Atc 'SELECT count(*) FROM better_auth."user"')" = 0 ] ||
@@ -66,7 +68,9 @@ old -q -c 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' "${export_commands[@
 echo "Loading into Neon..."
 # One transaction: either everything arrives or nothing does. The user keeps
 # the same id, so no other rows need changing.
-new -q --single-transaction "${load_commands[@]}"
+# Google logins find the account by its email address.
+new -q --single-transaction -v email="$GOOGLE_EMAIL" "${load_commands[@]}" \
+  -f <(echo "UPDATE better_auth.\"user\" SET email = lower(:'email');")
 
 echo "Comparing..."
 old -At -F ': ' -f verify-counts.sql >"$dir/supabase.txt"

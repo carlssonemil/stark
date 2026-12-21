@@ -64,3 +64,15 @@ Compared the seven Supabase migrations with `0001_initial.sql` by applying each 
 | Login check | 3.2 s | about 0.5 s |
 
 The free plan puts the database to sleep after 5 idle minutes, so most first opens of the day will include the wake-up, and so can a long pause in a workout. The plan assumed a few hundred milliseconds.
+
+## Task 10: rehearsal with real data (2026-12-21)
+
+Moved the real data from Supabase to a separate Neon branch, `rehearsal`. The move takes just under two minutes.
+
+- All 10 tables are identical row by row, compared by content hash: 366 workouts, 10,301 sets, 415 records.
+- One user, with the original ID. The chosen Google address differs from the one in Supabase, so the script needs `CHANGE_EMAIL=yes`.
+- The script stops without that setting, on a second run, and when the migrations are missing.
+- Every page loads with the real data, and the scheduled workout shows on the right day.
+- A verified Google login attaches to the moved account, and an unverified one is refused. Tested through Better Auth with Google's signature check faked; a real Google login hasn't been tried.
+- Supersets, swapping an exercise, lowering the weight mid-exercise and the FitBod import all work and save correctly.
+- Seen on the settings page: React error #418, a mismatch between the server's and the browser's first render. Not investigated; the page works.
