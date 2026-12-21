@@ -10,6 +10,17 @@ describe("getSession", () => {
   });
 });
 
+describe("an expired Google login", () => {
+  it("returns to the login page", async () => {
+    vi.spyOn(pool, "connect").mockRejectedValue(new Error("no database") as never);
+    const response = await auth.handler(
+      new Request("http://localhost:3000/api/auth/callback/google?error=access_denied"),
+    );
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toMatch(/^\/auth\/login\?error=/);
+  });
+});
+
 describe("auth options", () => {
   const { options } = auth;
 

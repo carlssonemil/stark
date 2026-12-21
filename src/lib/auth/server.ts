@@ -33,6 +33,8 @@ export const auth = betterAuth({
       clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
     },
   },
+  // For expired or repeated login attempts, where the errorCallbackURL is unknown.
+  onAPIError: { errorURL: "/auth/login" },
   rateLimit: { storage: "database" }, // in-memory counts don't work on serverless
   plugins: [
     // The Data API reads the user from `sub` and the database role from `role`.
