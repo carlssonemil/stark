@@ -265,6 +265,17 @@ it("passes on that the exercises changed", async () => {
   expect(router.replace).toHaveBeenCalledWith("/workout/rate/s1?changed=1");
 });
 
+it("passes on which of the template's exercises you skipped", async () => {
+  await open([bench(1), squat(), plank()], { initialTemplateExerciseIds: ["e-bench", "e-squat"] });
+  // Added but never done, so nothing changed
+  await end();
+  expect(router.replace).toHaveBeenLastCalledWith("/workout/rate/s1");
+  cleanup();
+  await open([bench(1), squat()], { initialTemplateExerciseIds: ["e-bench", "e-squat", "e-fly"] });
+  await end();
+  expect(router.replace).toHaveBeenLastCalledWith("/workout/rate/s1?changed=1&skipped=e-squat");
+});
+
 it("doesn't count another order as a change", async () => {
   await open([bench(1), squat()], { initialTemplateExerciseIds: ["e-squat", "e-bench"] });
   await end();

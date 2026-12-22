@@ -1,29 +1,39 @@
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/db/server";
+import { fetchWorkout, workoutSegments } from "@/lib/workout/fetch-workout";
 import { RatingClient } from "./rating-client";
 
 export default async function RatePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ changed?: string; skipped?: string }>;
 }) {
   const { id } = await params;
-  const db = await createClient();
+  const { changed, skipped } = await searchParams;
 
   const user = await getCurrentUser();
   if (!user) redirect("/auth/login");
 
-  const { data: session } = await db
-    .from("workout_sessions")
-    .select("id, status")
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .maybeSingle()
-    .throwOnError();
+  const workout = await fetchWorkout(id, user.id, await createClient());
+  if (!workout) notFound();
+  if (workout.status !== "completed") redirect(`/workout/${id}`);
 
-  if (!session) notFound();
-  if (session.status !== "completed") redirect(`/workout/${id}`);
+  // The summary asks what to do with the template.
+  const query = new URLSearchParams({
+    ...(changed && { changed: "1" }),
+    ...(changed && typeof skipped === "string" && { skipped }),
+  }).toString();
 
-  return <RatingClient sessionId={id} />;
+  return (
+    <RatingClient
+      sessionId={id}
+      next={`/workout/summary/${id}${query && `?${query}`}`}
+      rating={workout.rating}
+      note={workout.note}
+      segments={workoutSegments(workout)}
+    />
+  );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exerciseName, formatClock, formatNumber, formatWeight, joinNames, midSentence, parseClock } from "./format";
+import { exerciseName, formatClock, formatMinutes, formatNumber, formatWeight, joinNames, midSentence, parseClock } from "./format";
 
 describe("numbers", () => {
   it("writes weights with the user's unit on the same line", () => {
@@ -59,4 +59,11 @@ it("reads times however they're typed", () => {
   expect(parseClock("1:02:05", "minutes")).toBe(3725);
   expect(parseClock("", "seconds")).toBeNaN();
   expect(parseClock("abc", "seconds")).toBeNaN();
+});
+
+it("writes how long a workout took", () => {
+  expect(formatMinutes(52 * 60 + 20)).toBe("52\u00a0min");
+  expect(formatMinutes(72 * 60)).toBe("1\u00a0h 12\u00a0min");
+  expect(formatMinutes(7200)).toBe("2\u00a0h");
+  expect(formatMinutes(20)).toBe("1\u00a0min");
 });

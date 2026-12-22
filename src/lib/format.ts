@@ -24,6 +24,14 @@ export function formatClock(seconds: number): string {
   return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
 
+/** How long a workout took: "52 min" or "1 h 12 min". */
+export function formatMinutes(seconds: number): string {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return [h && `${h}${NBSP}h`, m && `${m}${NBSP}min`].filter(Boolean).join(" ");
+}
+
 /**
  * "1:05" → 65. A decimal sign works as a colon, since number pads don't have one.
  * A number on its own means `alone`. NaN when it isn't a time.

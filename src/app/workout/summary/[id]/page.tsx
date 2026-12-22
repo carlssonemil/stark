@@ -1,72 +1,65 @@
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/db/server";
-import { detectAndSavePRs } from "@/lib/workout/detect-prs";
+import { getTimeZone } from "@/lib/time-zone";
+import { detectAndSavePRs, getSessionRecords } from "@/lib/workout/detect-prs";
+import { fetchWorkout } from "@/lib/workout/fetch-workout";
+import { changedExercises, fetchComparison, newBests } from "@/lib/workout/summary";
 import { SummaryClient } from "./summary-client";
 
 export default async function SummaryPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ changed?: string; skipped?: string }>;
 }) {
   const { id } = await params;
-  const db = await createClient();
+  const { changed, skipped: skippedParam } = await searchParams;
+  const skipped = typeof skippedParam === "string" ? skippedParam.split(",") : [];
 
   const user = await getCurrentUser();
   if (!user) redirect("/auth/login");
+  const db = await createClient();
 
-  // Fetch session
-  const { data: session } = await db
-    .from("workout_sessions")
-    .select("id, started_at, ended_at, total_volume, rating, status")
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .maybeSingle()
-    .throwOnError();
+  const workout = await fetchWorkout(id, user.id, db);
+  if (!workout) notFound();
+  if (workout.status !== "completed") redirect(`/workout/${id}`);
 
-  if (!session) notFound();
-  if (session.status !== "completed") redirect(`/workout/${id}`);
+  // Saved when the workout ended, unless that failed. Read back, so a reload shows the same.
+  await detectAndSavePRs(id, user.id, db);
+  const records = await getSessionRecords(id, user.id, db);
 
-  // Fetch exercises + sets
-  const { data: sessionExercises } = await db
-    .from("session_exercises")
-    .select(
-      `id, order, exercises(id, name, muscle_group), sets(id, weight, reps, rir, is_warmup, set_number)`
-    )
-    .eq("session_id", id)
-    .order("order")
-    .throwOnError();
+  const timed = workout.exercises.filter((e) => e.trackingType === "duration").map((e) => e.exerciseId);
+  const compared = [...new Set([...records.map((r) => r.exerciseId), ...timed])];
+  const { isFirst, previousVolume, earlier } = await fetchComparison(workout, compared, user.id, db);
 
-  // Detect & save PRs (idempotent via upsert)
-  const newPRs = await detectAndSavePRs(id, user.id, db);
-
-  const exercises = (sessionExercises ?? []).map((se) => ({
-    id: se.id,
-    order: se.order,
-    exercise: se.exercises as unknown as { id: string; name: string; muscle_group: string },
-    sets: (
-      se.sets as Array<{
-        id: string;
-        weight: number;
-        reps: number;
-        rir: number | null;
-        is_warmup: boolean;
-        set_number: number;
-      }>
-    ).sort((a, b) => a.set_number - b.set_number),
-  }));
+  let change: string | null = null;
+  if (changed && workout.templateId) {
+    const { data } = await db
+      .from("template_exercises")
+      .select("exercise_id, exercises(name)")
+      .eq("template_id", workout.templateId)
+      .order("order")
+      .throwOnError();
+    const planned = data.map((row) => ({
+      exerciseId: row.exercise_id as string,
+      name: (row.exercises as unknown as { name: string } | null)?.name ?? "",
+    }));
+    change = changedExercises(workout.exercises, planned, skipped);
+  }
 
   return (
     <SummaryClient
-      session={{
-        id: session.id,
-        startedAt: session.started_at,
-        endedAt: session.ended_at,
-        totalVolume: session.total_volume,
-        rating: session.rating,
-      }}
-      exercises={exercises}
-      newPRs={newPRs}
+      workout={workout}
+      date={new Date(workout.startedAt).toLocaleDateString("en-GB", {
+        weekday: "long", day: "numeric", month: "long", timeZone: await getTimeZone(),
+      })}
+      bests={newBests(workout, records, earlier)}
+      isFirst={isFirst}
+      previousVolume={previousVolume}
+      change={change}
+      skipped={skipped}
     />
   );
 }

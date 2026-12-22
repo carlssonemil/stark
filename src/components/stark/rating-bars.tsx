@@ -38,7 +38,7 @@ export function RatingBars({ value, size, onChange }: RatingBarsProps) {
 
   return (
     <div>
-      <div role="radiogroup" aria-label="How did it feel?" onKeyDown={onKeyDown} className="flex h-[210px] items-end gap-[7px]">
+      <div role="radiogroup" aria-label="How did it feel?" onKeyDown={onKeyDown} className="flex h-[min(210px,33dvh)] items-end gap-[7px]">
         {RATING_WORDS.map((word, i) => (
           <button
             key={word}
