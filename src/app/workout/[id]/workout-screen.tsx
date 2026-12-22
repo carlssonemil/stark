@@ -90,7 +90,9 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
   // Load session if not already in store
   useEffect(() => {
     if (storedId !== sessionId) {
-      loadSession(sessionId).then(() => setSessionLoading(false));
+      loadSession(sessionId)
+        .catch(() => toast.error("Couldn't load the workout. Check your connection."))
+        .then(() => setSessionLoading(false));
     }
   }, [sessionId, storedId, loadSession]);
 
