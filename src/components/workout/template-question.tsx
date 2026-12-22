@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { BottomSheet } from "@/components/stark/bottom-sheet";
 import { Group, Row } from "@/components/stark/group";
 import { MainButton } from "@/components/stark/main-button";
-import { useTemplateStore } from "@/stores/template-store";
+import { createFromSession, syncFromSession } from "@/lib/workout/templates";
 import { Tick } from "./exercise-picker";
 import { SECTION_TITLE } from "./workout-details";
 
@@ -22,7 +22,6 @@ type TemplateQuestionProps = {
 
 /** Asks what to do with the template after a workout with other exercises. */
 export function TemplateQuestion({ templateId, templateName, sessionId, change, skipped }: TemplateQuestionProps) {
-  const { syncFromSession, createFromSession } = useTemplateStore();
   const [answer, setAnswer] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [naming, setNaming] = useState(false);
@@ -47,10 +46,7 @@ export function TemplateQuestion({ templateId, templateName, sessionId, change, 
   };
 
   const update = () => run(() => syncFromSession(templateId, sessionId, skipped), `${templateName} is updated`);
-  const create = () =>
-    run(async () => {
-      if (!(await createFromSession(name.trim(), sessionId))) throw new Error("Couldn't create the template");
-    }, `Saved as ${name.trim()}`);
+  const create = () => run(() => createFromSession(name.trim(), sessionId), `Saved as ${name.trim()}`);
 
   if (answer)
     return (

@@ -9,7 +9,7 @@ const { store, router, toast } = vi.hoisted(() => ({
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("sonner", () => ({ toast }));
-vi.mock("@/stores/template-store", () => ({ useTemplateStore: () => store }));
+vi.mock("@/lib/workout/templates", () => store);
 
 import { UserPreferencesProvider } from "@/contexts/user-preferences-context";
 import { readPreferences } from "@/lib/preferences";
@@ -39,7 +39,7 @@ const BESTS = [best("Bench Press", 82.5, 80), best("Machine Fly", 45, 40)];
 beforeEach(() => {
   vi.clearAllMocks();
   store.syncFromSession.mockResolvedValue(undefined);
-  store.createFromSession.mockResolvedValue({ id: "t2" });
+  store.createFromSession.mockResolvedValue(undefined);
 });
 afterEach(cleanup);
 
@@ -116,7 +116,7 @@ it("saves a new template under the name you give it", async () => {
   const save = button("Save template") as HTMLButtonElement;
   expect(save.disabled).toBe(true);
   fireEvent.change(screen.getByRole("textbox", { name: "Template name" }), { target: { value: " Push B " } });
-  store.createFromSession.mockResolvedValueOnce(null);
+  store.createFromSession.mockRejectedValueOnce(new Error("down"));
   fireEvent.click(save);
   await waitFor(() => expect(toast.error).toHaveBeenCalled());
   fireEvent.click(save);

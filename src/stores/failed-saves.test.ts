@@ -13,7 +13,6 @@ vi.mock("@/lib/db/client", () => ({ createClient: () => client() }));
 vi.mock("@/lib/auth/browser-session", () => ({ getCurrentUser: async () => ({ id: "u1" }) }));
 
 import { detectAndSavePRs } from "@/lib/workout/detect-prs";
-import { useTemplateStore } from "./template-store";
 import { useWorkoutStore } from "./workout-store";
 
 /** Answers each request by "METHOD table"; anything unlisted succeeds with no rows. */
@@ -29,49 +28,9 @@ const sent = () =>
     ([url, init]) => `${init.method} ${new URL(url).pathname.split("/").pop()}`,
   );
 
-const template = { id: "t1", name: "Legs", randomizeOrder: false, exercises: [] };
-const squat = {
-  exerciseId: "e1", name: "Squat", muscleGroup: "legs", equipment: "barbell", order: 0,
-  supersetGroup: null, targetSets: 3, targetReps: "5", restSeconds: 60,
-};
-
 beforeEach(() => {
   fetchMock.mockReset();
-  useTemplateStore.setState({ templates: [template], loaded: true });
   useWorkoutStore.getState().reset();
-});
-
-describe("templates", () => {
-  it("deletes a template in the database", async () => {
-    answer({});
-    await useTemplateStore.getState().deleteTemplate("t1");
-    expect(sent()).toEqual(["DELETE workout_templates"]);
-    expect(useTemplateStore.getState().templates).toEqual([]);
-  });
-
-  it("keeps the template when deleting fails", async () => {
-    answer({ "DELETE workout_templates": "fail" });
-    await expect(useTemplateStore.getState().deleteTemplate("t1")).rejects.toBeTruthy();
-    expect(useTemplateStore.getState().templates).toEqual([template]);
-  });
-
-  it("removes old exercises only after the new ones are saved", async () => {
-    answer({ "GET template_exercises": [{ id: "old" }] });
-    await useTemplateStore.getState().updateTemplate("t1", "Legs", [squat]);
-    expect(sent().filter((s) => s.includes("template_exercises"))).toEqual([
-      "GET template_exercises",
-      "POST template_exercises",
-      "DELETE template_exercises",
-    ]);
-  });
-
-  it("keeps the old exercises when saving the new ones fails", async () => {
-    answer({ "GET template_exercises": [{ id: "old" }], "POST template_exercises": "fail" });
-    await expect(
-      useTemplateStore.getState().updateTemplate("t1", "Legs", [squat]),
-    ).rejects.toBeTruthy();
-    expect(sent()).not.toContain("DELETE template_exercises");
-  });
 });
 
 describe("workouts", () => {

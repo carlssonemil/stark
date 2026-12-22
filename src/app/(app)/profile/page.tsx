@@ -2,8 +2,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/db/server";
 import { ProfileClient } from "./profile-client";
 import type { BodyWeightLog } from "./profile-client";
-import { computeRecovery, MUSCLE_GROUPS } from "@/lib/workout/muscle-recovery";
-import type { RecoveryEntry } from "@/lib/workout/muscle-recovery";
+import { loadRecovery } from "@/lib/workout/muscle-recovery";
 
 export default async function ProfilePage() {
   const db = await createClient();
@@ -21,9 +20,7 @@ export default async function ProfilePage() {
     );
   }
 
-  const since14d = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
-
-  const [{ data: profile }, { data: rawLogs }, { data: recentSessions }] =
+  const [{ data: profile }, { data: rawLogs }, recoveryData] =
     await Promise.all([
       db
         .from("profiles")
@@ -38,20 +35,7 @@ export default async function ProfilePage() {
         .order("logged_at", { ascending: false })
         .limit(60)
         .throwOnError(),
-      db
-        .from("workout_sessions")
-        .select(
-          `id, started_at, ended_at,
-           session_exercises(
-             exercises(muscle_group),
-             sets(weight, reps, is_warmup)
-           )`
-        )
-        .eq("user_id", user.id)
-        .eq("status", "completed")
-        .gte("started_at", since14d)
-        .order("started_at", { ascending: false })
-        .throwOnError(),
+      loadRecovery(db, user.id),
     ]);
 
   const bodyWeightLogs: BodyWeightLog[] = (rawLogs ?? []).map((l: any) => ({
@@ -59,10 +43,6 @@ export default async function ProfilePage() {
     weight: Number(l.weight),
     loggedAt: l.logged_at,
   }));
-
-  const recoveryData: RecoveryEntry[] = MUSCLE_GROUPS.map((m) =>
-    computeRecovery(m, recentSessions ?? [])
-  );
 
   return (
     <ProfileClient

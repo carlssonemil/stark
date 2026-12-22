@@ -176,6 +176,12 @@ summary {
     letter-spacing: -0.01em;
     font-variant-numeric: tabular-nums;
   }
+  /* Inter's tabular numbers also widen hyphens, as in "Ready-made". */
+  h1,
+  h2,
+  h3 {
+    font-variant-numeric: normal;
+  }
   h1,
   h2,
   h3,

@@ -45,7 +45,7 @@ export function Row({
   const showArrow = trailing === undefined && (href !== undefined || expanded !== undefined);
   const content = (
     <>
-      <span className={cn("min-w-0 flex-1 text-balance", tone === "delete" && "text-destructive")}>
+      <span className={cn("min-w-0 flex-1 normal-nums text-balance", tone === "delete" && "text-destructive")}>
         {label}
         {detail != null && <small className="block text-[14px] text-muted-foreground">{detail}</small>}
       </span>

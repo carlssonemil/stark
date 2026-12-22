@@ -39,7 +39,7 @@ export function MainButton({ tone = "red", pending, disabled, className, childre
 /** Looks the same as MainButton, but goes to another page. */
 export function MainLink({ href, tone = "red", children }: { href: string; tone?: "red" | "grey"; children: ReactNode }) {
   return (
-    <Link href={href} className={styles(tone)}>
+    <Link href={href} className={styles(tone, "normal-nums")}>
       {children}
     </Link>
   );
