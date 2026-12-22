@@ -34,12 +34,12 @@ it("changes the whole page with one period", () => {
   show(progress([bench, exercise("A", []), exercise("B", []), squat]));
   expect(screen.getByText("Bench press is up 10 kg in 12 weeks.")).toBeTruthy();
   expect(section("Other exercises").getByText("+11.5 kg")).toBeTruthy();
-  expect(section("Your training").getByText("On average, last 12 weeks")).toBeTruthy();
+  expect(section("Your training").getByText("0.3 a week, last 12 weeks")).toBeTruthy();
 
   act(() => useProgressStore.getState().setPeriod("4w"));
   expect(screen.getByText("Bench press is up 2 kg in 4 weeks.")).toBeTruthy();
   expect(section("Other exercises").getByText("+1.5 kg")).toBeTruthy();
-  expect(section("Your training").getByText("On average, last 4 weeks")).toBeTruthy();
+  expect(section("Your training").getByText("0.7 a week, last 4 weeks")).toBeTruthy();
   expect(section("Your training").getAllByRole("button", { name: /^Week of/ })).toHaveLength(4);
 });
 
@@ -73,6 +73,29 @@ it("keeps the period choice when nothing happened in it", () => {
   expect(screen.getByText("No workouts in the last 12 weeks.")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Period: 12 weeks" })).toBeTruthy();
   expect(screen.queryByText("Your training")).toBeNull();
+});
+
+it("shows the total, and the average below", () => {
+  show(progress([bench]));
+  const training = section("Your training");
+  expect(training.getByText("3 workouts")).toBeTruthy();
+  fireEvent.click(training.getByRole("button", { name: "Lifted" }));
+  expect(training.getByText("15,000 kg")).toBeTruthy();
+  fireEvent.click(training.getByRole("button", { name: "Time" }));
+  expect(training.getByText("3 h")).toBeTruthy();
+  // Ratings can't be added up
+  fireEvent.click(training.getByRole("button", { name: "Rating" }));
+  expect(training.getByText("Not rated yet")).toBeTruthy();
+  expect(training.getByText("On average, last 12 weeks")).toBeTruthy();
+});
+
+it("averages per month when the bars are months", () => {
+  const old = [workout("2025-11-03"), workout("2025-11-05"), workout("2025-11-07")];
+  useProgressStore.setState({ period: "all" });
+  show(progress([bench], [...old, ...workouts]));
+  const training = section("Your training");
+  expect(training.getByText("6 workouts")).toBeTruthy();
+  expect(training.getByText("0.3 a month since November 2025")).toBeTruthy();
 });
 
 it("shows a week's numbers when you choose it", () => {
