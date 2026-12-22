@@ -23,39 +23,34 @@ const TRACKING = [
 ];
 
 type NewExerciseFormProps = {
-  initialName: string;
-  onCreated: (exercise: PickedExercise) => void;
+  initialName?: string;
+  /** Changes this exercise instead of creating one. */
+  editing?: PickedExercise;
+  onSaved: (exercise: PickedExercise) => void;
 };
 
 /** Fills the rest of a full-height sheet. */
-export function NewExerciseForm({ initialName, onCreated }: NewExerciseFormProps) {
-  const [name, setName] = useState(initialName.charAt(0).toUpperCase() + initialName.slice(1));
-  const [muscle, setMuscle] = useState("");
-  const [equipment, setEquipment] = useState("");
-  const [tracking, setTracking] = useState("weight_reps");
+export function NewExerciseForm({ initialName = "", editing, onSaved }: NewExerciseFormProps) {
+  const [name, setName] = useState(editing?.name ?? initialName.charAt(0).toUpperCase() + initialName.slice(1));
+  const [muscle, setMuscle] = useState(editing?.muscle_group ?? "");
+  const [equipment, setEquipment] = useState(editing?.equipment ?? "");
+  const [tracking, setTracking] = useState(editing?.tracking_type ?? "weight_reps");
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  const create = async () => {
+  const save = async () => {
     setPending(true);
     setFailed(false);
     try {
       const user = await getCurrentUser();
       if (!user) throw new Error("No user");
-      const { data } = await createClient()
-        .from("exercises")
-        .insert({
-          name: name.trim(),
-          muscle_group: muscle,
-          equipment,
-          tracking_type: tracking,
-          is_default: false,
-          created_by: user.id,
-        })
-        .select("id, name, muscle_group, equipment, tracking_type")
-        .single()
-        .throwOnError();
-      onCreated(data);
+      const values = { name: name.trim(), muscle_group: muscle, equipment, tracking_type: tracking };
+      const table = createClient().from("exercises");
+      const query = editing
+        ? table.update(values).eq("id", editing.id)
+        : table.insert({ ...values, is_default: false, created_by: user.id });
+      const { data } = await query.select("id, name, muscle_group, equipment, tracking_type").single().throwOnError();
+      onSaved(data);
     } catch {
       setFailed(true);
       setPending(false);
@@ -82,11 +77,11 @@ export function NewExerciseForm({ initialName, onCreated }: NewExerciseFormProps
       <div className="pt-3 pb-[calc(22px+env(safe-area-inset-bottom))]">
         {failed && (
           <p role="alert" className="px-1 pb-3 text-destructive">
-            Couldn&apos;t create the exercise. Check your connection and try again.
+            Couldn&apos;t {editing ? "save" : "create"} the exercise. Check your connection and try again.
           </p>
         )}
-        <MainButton disabled={!name.trim() || !muscle || !equipment} pending={pending} onClick={create}>
-          Create exercise
+        <MainButton disabled={!name.trim() || !muscle || !equipment} pending={pending} onClick={save}>
+          {editing ? "Save changes" : "Create exercise"}
         </MainButton>
       </div>
     </div>

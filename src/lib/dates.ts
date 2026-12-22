@@ -76,9 +76,15 @@ export function dayStart(day: string, timeZone: string): Date {
 export function relativeDay(day: string, today: string): string {
   if (day === today) return "today";
   if (day === addDays(today, -1)) return "yesterday";
-  const format = (options: Intl.DateTimeFormatOptions) =>
-    new Date(toUtc(day)).toLocaleDateString("en-GB", { ...options, timeZone: "UTC" });
-  if (day > addDays(today, -7) && day < today) return `on ${format({ weekday: "long" })}`;
-  const date = format({ day: "numeric", month: "long" }).replace(" ", "\u00a0");
+  if (day > addDays(today, -7) && day < today)
+    return `on ${new Date(toUtc(day)).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" })}`;
+  return dayAndMonth(day, today);
+}
+
+/** "15 December", with the year when it isn't this one. */
+export function dayAndMonth(day: string, today: string): string {
+  const date = new Date(toUtc(day))
+    .toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" })
+    .replace(" ", "\u00a0");
   return day.slice(0, 4) === today.slice(0, 4) ? date : `${date} ${day.slice(0, 4)}`;
 }

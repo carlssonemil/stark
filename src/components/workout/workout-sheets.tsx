@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { RecentWorkouts } from "@/components/exercises/recent-workouts";
+import { BottomSheet } from "@/components/stark/bottom-sheet";
 import { ConfirmSheet } from "@/components/stark/confirm-sheet";
 import { useUserPreferences } from "@/contexts/user-preferences-context";
 import { exerciseName, midSentence } from "@/lib/format";
 import { nextStep, type WorkoutItem } from "@/lib/workout/items";
 import { useWorkoutStore, type WorkoutExercise, type WorkoutSet } from "@/stores/workout-store";
 import { EndWorkoutSheet } from "./end-workout-sheet";
-import { ExerciseHistorySheet } from "./exercise-history-sheet";
 import { ExerciseListSheet } from "./exercise-list-sheet";
 import { ExercisePicker } from "./exercise-picker";
 import { ExerciseSheet } from "./exercise-sheet";
@@ -145,11 +146,9 @@ export function WorkoutSheets({
         deleteLabel="Discard workout"
         onConfirm={onDiscard}
       />
-      <ExerciseHistorySheet
-        {...toggle("history")}
-        exerciseId={subject.exerciseId}
-        exerciseName={exerciseName(subject.name)}
-      />
+      <BottomSheet {...toggle("history")} title={exerciseName(subject.name)} description="Your recent workouts">
+        <RecentWorkouts exerciseId={subject.exerciseId} />
+      </BottomSheet>
     </>
   );
 }

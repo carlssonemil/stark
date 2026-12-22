@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { forgetScroll } from "@/lib/kept-scroll";
 import { cn } from "@/lib/utils";
 import { isActiveNavItem, NAV_ITEMS } from "@/lib/nav-items";
 
@@ -18,6 +19,7 @@ export function SideNav({ className }: { className?: string }) {
             <Link
               key={href}
               href={href}
+              onClick={forgetScroll}
               aria-current={active ? "page" : undefined}
               className={cn(
                 "flex h-[46px] items-center gap-3 rounded-[14px] px-3 text-[16px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",

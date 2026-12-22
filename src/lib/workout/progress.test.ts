@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fetchAll } from "@/lib/db/fetch-all";
 import {
-  exerciseSeries, measureFor, setsPerMuscle, topExercises, trend, trendHeadline, weeklyAverage, weeklyTotals,
+  exerciseBests, exerciseSeries, measureFor, setsPerMuscle, topExercises, trend, trendHeadline, weeklyAverage, weeklyTotals,
   type ExerciseSession, type ProgressSet, type ProgressWorkout,
 } from "./progress";
 
@@ -92,6 +92,7 @@ describe("trend", () => {
     expect(say([["2026-10-05", 90], ["2026-12-20", 120]], plank)).toBe("You can hold a plank 30 seconds longer than 12\u00a0weeks ago.");
     expect(say([["2026-10-05", 90], ["2026-12-20", 80]], plank)).toBe("Your longest plank is 1:30.");
     expect(say([["2026-10-05", 600], ["2026-12-20", 720]], { name: "Treadmill", measure: "duration", cardio: true })).toBe("Your treadmill time is up 2:00 in 12\u00a0weeks.");
+    expect(say([["2026-10-05", 900], ["2026-12-20", 900]], { name: "Walking - Treadmill", measure: "duration", cardio: true })).toBe("Your longest treadmill walking time is 15:00.");
     expect(say([["2026-10-05", 8], ["2026-12-20", 11]], { name: "Pull-up", measure: "reps" })).toBe("You do 3 more pull-up reps than 12\u00a0weeks ago.");
     expect(say([["2026-10-05", 3000], ["2026-12-20", 3211]], { measure: "lifted" })).toBe("About 3,110\u00a0kg lifted per workout.");
   });
@@ -162,4 +163,30 @@ it("keeps reading after the first 1,000 rows, and stops on an error", async () =
   expect(await fetchAll(page)).toHaveLength(2300);
   expect(asked).toEqual([[0, 999], [1000, 1999], [2000, 2999]]);
   await expect(fetchAll(async (from) => (from ? { data: null, error: { message: "down" } } : page(0, 999)))).rejects.toThrow();
+});
+
+describe("exerciseBests", () => {
+  const history = [
+    did("2026-12-15", [set({ weight: 85, reps: 5 })]),
+    did("2026-12-01", [set({ weight: 80, reps: 8 }), set({ weight: 100, isWarmup: true })]),
+    did("2026-12-18", [set({ weight: 85, reps: 5 }), set({ weight: 60, reps: 15 })]),
+  ];
+
+  it("gives the best of each kind, and the day you first did it", () => {
+    expect(exerciseBests(history, "weight_reps").map((b) => [b.kind, b.value, b.day])).toEqual([
+      ["heaviest", 85, "2026-12-15"], ["e1rm", 101.3, "2026-12-01"], ["reps", 15, "2026-12-18"], ["set", 900, "2026-12-18"],
+    ]);
+  });
+
+  it("only counts as beaten when there was something to beat", () => {
+    expect(exerciseBests(history, "weight_reps").map((b) => b.beaten)).toEqual([true, false, true, true]);
+  });
+
+  it("leaves out weights when there are none", () => {
+    const pullUps = [did("2026-12-01", [set({ weight: 0, reps: 9 })])];
+    expect(exerciseBests(pullUps, "weight_reps").map((b) => b.kind)).toEqual(["reps"]);
+    const plank = [did("2026-12-01", [set({ weight: 0, reps: 0, durationSeconds: 90 })])];
+    expect(exerciseBests(plank, "duration").map((b) => [b.kind, b.value])).toEqual([["duration", 90]]);
+    expect(exerciseBests([], "weight_reps")).toEqual([]);
+  });
 });

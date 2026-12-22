@@ -44,6 +44,53 @@ export type WorkoutDetail = {
   exercises: WorkoutDetailExercise[];
 };
 
+/** What `detailFromRow` needs from `session_exercises`. */
+export const DETAIL_COLUMNS =
+  "id, exercise_id, order, superset_group, exercises(name, muscle_group, equipment, tracking_type), sets(id, set_number, weight, reps, rir, is_warmup, duration_seconds, distance, incline, completed_at)";
+
+type DetailRow = {
+  id: string;
+  exercise_id: string;
+  order: number;
+  superset_group: number | null;
+  exercises: unknown;
+  sets: {
+    id: string; set_number: number; weight: number; reps: number; rir: number | null; is_warmup: boolean;
+    duration_seconds: number | null; distance: number | null; incline: number | null; completed_at: string | null;
+  }[];
+};
+
+export function detailFromRow(se: DetailRow): WorkoutDetailExercise {
+  const exercise = se.exercises as {
+    name: string; muscle_group: string; equipment: string; tracking_type: TrackingType | null;
+  } | null;
+  return {
+    id: se.id,
+    exerciseId: se.exercise_id,
+    name: exercise?.name ?? "",
+    muscleGroup: exercise?.muscle_group ?? "",
+    equipment: exercise?.equipment ?? "",
+    trackingType: exercise?.tracking_type ?? "weight_reps",
+    order: se.order,
+    supersetGroup: se.superset_group,
+    planned: se.sets.filter((s) => !s.is_warmup).length,
+    sets: se.sets
+      .filter((s) => s.completed_at !== null)
+      .toSorted((a, b) => Number(b.is_warmup) - Number(a.is_warmup) || a.set_number - b.set_number)
+      .map((s) => ({
+        id: s.id,
+        setNumber: s.set_number,
+        weight: Number(s.weight),
+        reps: s.reps,
+        rir: s.rir,
+        isWarmup: s.is_warmup,
+        durationSeconds: s.duration_seconds,
+        distance: s.distance,
+        incline: s.incline,
+      })),
+  };
+}
+
 /** Null when there is no such workout. Throws when it can't be loaded. */
 export async function fetchWorkout(
   id: string,
@@ -54,8 +101,7 @@ export async function fetchWorkout(
     .from("workout_sessions")
     .select(
       `id, template_id, status, started_at, ended_at, rating, rating_comment, workout_templates(name),
-       session_exercises(id, exercise_id, order, superset_group, exercises(name, muscle_group, equipment, tracking_type),
-         sets(id, set_number, weight, reps, rir, is_warmup, duration_seconds, distance, incline, completed_at))`,
+       session_exercises(${DETAIL_COLUMNS})`,
     )
     .eq("id", id)
     .eq("user_id", userId)
@@ -64,36 +110,7 @@ export async function fetchWorkout(
   if (!row) return null;
 
   const exercises = row.session_exercises
-    .map((se): WorkoutDetailExercise => {
-      const exercise = se.exercises as unknown as {
-        name: string; muscle_group: string; equipment: string; tracking_type: TrackingType | null;
-      } | null;
-      return {
-        id: se.id,
-        exerciseId: se.exercise_id,
-        name: exercise?.name ?? "",
-        muscleGroup: exercise?.muscle_group ?? "",
-        equipment: exercise?.equipment ?? "",
-        trackingType: exercise?.tracking_type ?? "weight_reps",
-        order: se.order,
-        supersetGroup: se.superset_group,
-        planned: se.sets.filter((s) => !s.is_warmup).length,
-        sets: se.sets
-          .filter((s) => s.completed_at !== null)
-          .toSorted((a, b) => Number(b.is_warmup) - Number(a.is_warmup) || a.set_number - b.set_number)
-          .map((s) => ({
-            id: s.id,
-            setNumber: s.set_number,
-            weight: Number(s.weight),
-            reps: s.reps,
-            rir: s.rir,
-            isWarmup: s.is_warmup,
-            durationSeconds: s.duration_seconds,
-            distance: s.distance,
-            incline: s.incline,
-          })),
-      };
-    })
+    .map(detailFromRow)
     .filter((e) => e.sets.length > 0)
     .toSorted((a, b) => a.order - b.order);
 

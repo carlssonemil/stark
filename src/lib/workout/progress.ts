@@ -141,7 +141,7 @@ export function trendHeadline({ name, measure, trend, period, unit, today, cardi
   if (measure === "duration") {
     if (up && cardio) return `Your ${lower} time is up ${formatClock(change)} ${span}.`;
     if (up) return `You can hold a ${lower} ${change < 60 ? `${change} seconds` : `${formatClock(change)} minutes`} longer ${than}.`;
-    return `Your longest ${lower} is ${value(best.value)}.`;
+    return `Your longest ${lower}${cardio ? " time" : ""} is ${value(best.value)}.`;
   }
   const subject = measure === "heaviest" ? `Your heaviest ${lower}` : exerciseName(name);
   if (up) return `${subject} is up ${value(change)} ${span}.`;
@@ -216,4 +216,43 @@ export function setsPerMuscle(sessions: ProgressWorkout[], period: Period, today
   }
   totals.delete("cardio");
   return [...totals].map(([muscle, count]) => ({ muscle, perWeek: count / weeks })).toSorted((a, b) => b.perWeek - a.perWeek);
+}
+
+export type BestKind = "heaviest" | "duration" | "e1rm" | "reps" | "set";
+export type ExerciseBest = {
+  kind: BestKind;
+  value: number;
+  /** When you did it the first time. */
+  day: string;
+  set: ProgressSet;
+  /** False when it's from the first time you did the exercise. */
+  beaten: boolean;
+};
+
+const BEST_VALUE: Record<BestKind, (set: ProgressSet) => number> = {
+  heaviest: VALUE.heaviest,
+  duration: VALUE.duration,
+  e1rm: VALUE.e1rm,
+  reps: VALUE.reps,
+  set: (s) => s.weight * s.reps,
+};
+
+/** The best of each kind that says something about the exercise, most telling first. */
+export function exerciseBests(history: ExerciseSession[], type: TrackingType): ExerciseBest[] {
+  const kinds: BestKind[] = type === "weight_reps" ? ["heaviest", "e1rm", "reps", "set"] : ["duration"];
+  const days = history
+    .map(({ day, sets }) => ({ day, sets: sets.filter(isDone) }))
+    .filter((h) => h.sets.length > 0)
+    .toSorted((a, b) => a.day.localeCompare(b.day));
+
+  return kinds.flatMap((kind): ExerciseBest[] => {
+    let best: ExerciseBest | null = null;
+    for (const { day, sets } of days) {
+      for (const set of sets) {
+        const value = BEST_VALUE[kind](set);
+        if (value > (best?.value ?? 0)) best = { kind, value, day, set, beaten: day !== days[0].day };
+      }
+    }
+    return best ? [best] : [];
+  });
 }

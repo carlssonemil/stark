@@ -46,6 +46,8 @@ describe("names", () => {
   it("lowercases a name in the middle of a sentence", () => {
     expect(midSentence("Bench Press")).toBe("bench press");
     expect(midSentence("Smith Machine Row")).toBe("Smith machine row");
+    expect(midSentence("Walking - Treadmill")).toBe("treadmill walking");
+    expect(exerciseName("Walking - Treadmill")).toBe("Walking - treadmill");
     expect(midSentence("T-Bar Row")).toBe("T-bar row");
   });
 });

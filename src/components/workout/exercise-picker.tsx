@@ -137,7 +137,7 @@ function PickerBody({ inWorkout, swapping, newName, onNewName, onPick }: PickerB
     return (
       <NewExerciseForm
         initialName={newName}
-        onCreated={(exercise) => {
+        onSaved={(exercise) => {
           setExercises((now) => [...(now ?? []), exercise]);
           setQuery("");
           setMuscle(null);

@@ -48,7 +48,8 @@ function bestSet(sets: FinishedSetDetail[]) {
   })[0];
 }
 
-function ExerciseRows({ exercise }: { exercise: WorkoutDetailExercise }) {
+/** An exercise in a finished workout, which opens to show every set. */
+export function ExerciseRows({ exercise, label }: { exercise: WorkoutDetailExercise; /** Instead of its name. */ label?: string }) {
   const units = useUserPreferences();
   const [open, setOpen] = useState(false);
   const working = exercise.sets.filter((s) => !s.isWarmup);
@@ -58,7 +59,7 @@ function ExerciseRows({ exercise }: { exercise: WorkoutDetailExercise }) {
   return (
     <>
       <Row
-        label={exerciseName(exercise.name)}
+        label={label ?? exerciseName(exercise.name)}
         detail={working.length === 0 ? "Only warm-ups" : [count, best && `best ${best}`].filter(Boolean).join(", ")}
         expanded={open}
         onClick={() => setOpen(!open)}

@@ -52,12 +52,15 @@ const lowerWord = (word: string) =>
   /^\p{Lu}[\p{Ll}']+$/u.test(word) && !PROPER_NOUNS.has(word) ? word.toLowerCase() : word;
 
 /** Names are stored in title case but shown in sentence case. */
+const sentenceCase = (name: string) => name.replace(/[\p{L}']+/gu, lowerWord);
+
+/** For use inside a sentence: "Walking - Treadmill" → "treadmill walking". */
 export function midSentence(name: string): string {
-  return name.replace(/[\p{L}']+/gu, lowerWord);
+  return sentenceCase(name.split(" - ").reverse().join(" "));
 }
 
 export function exerciseName(name: string): string {
-  const lower = midSentence(name);
+  const lower = sentenceCase(name);
   // Only the first word keeps how it was written.
   return name.charAt(0) + lower.slice(1);
 }
