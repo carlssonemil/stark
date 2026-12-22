@@ -1,4 +1,4 @@
-const CACHE = "stark-v1";
+const CACHE = "stark-v2";
 
 const STATIC_PATHS = ["/_next/static/", "/icon-192.png", "/icon-512.png"];
 
@@ -59,8 +59,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title ?? "Stark", {
       body: data.body ?? "",
-      icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
       tag: "rest-timer",
     }),
   );
@@ -88,8 +88,8 @@ self.addEventListener("message", (event) => {
       const show = () =>
         self.registration.showNotification(title, {
           body,
-          icon: "/icons/icon-192.png",
-          badge: "/icons/icon-192.png",
+          icon: "/icon-192.png",
+          badge: "/icon-192.png",
           tag: "rest-timer",
         });
       // Race against the server-side push for the same notificationId: whichever

@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Track your workouts, monitor your progress.",
     start_url: "/",
     display: "standalone",
-    background_color: "#0a0a0a",
-    theme_color: "#3F5EC2",
+    background_color: "#0C0C0C",
+    theme_color: "#0C0C0C",
     orientation: "portrait",
     icons: [
       {
