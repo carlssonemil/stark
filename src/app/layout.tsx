@@ -41,7 +41,9 @@ export default function RootLayout({
         </ThemeProvider>
         <script
           dangerouslySetInnerHTML={{
-            __html: `if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js'); }`,
+            // Android offers installing before setup asks about it, so the offer is kept
+            __html: `if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js'); }
+addEventListener('beforeinstallprompt', function (e) { if (/Android/.test(navigator.userAgent)) { e.preventDefault(); window.__installPrompt = e; } });`,
           }}
         />
       </body>
