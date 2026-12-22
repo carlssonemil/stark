@@ -24,6 +24,17 @@ export function formatClock(seconds: number): string {
   return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
 
+/**
+ * "1:05" → 65. A decimal sign works as a colon, since number pads don't have one.
+ * A number on its own means `alone`. NaN when it isn't a time.
+ */
+export function parseClock(text: string, alone: "seconds" | "minutes"): number {
+  const parts = text.trim().split(/[:.,]/);
+  if (!parts.every((part) => /^\d+$/.test(part)) || parts.length > 3) return NaN;
+  const total = parts.reduce((sum, part) => sum * 60 + Number(part), 0);
+  return parts.length === 1 && alone === "minutes" ? total * 60 : total;
+}
+
 const PROPER_NOUNS = new Set([
   "Arnold", "Bulgarian", "Nordic", "Pallof", "Pendlay", "Romanian", "Russian", "Smith", "Turkish",
 ]);

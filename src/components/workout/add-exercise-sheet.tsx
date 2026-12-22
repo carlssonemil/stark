@@ -45,7 +45,7 @@ type Exercise = {
   tracking_type: string;
 };
 
-function muscleColor(muscle: string): string {
+export function muscleColor(muscle: string): string {
   const map: Record<string, string> = {
     chest: "bg-red-500/10 text-red-400",
     back: "bg-blue-500/10 text-blue-400",

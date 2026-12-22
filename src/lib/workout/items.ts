@@ -73,14 +73,56 @@ export function nextStep(item: WorkoutItem): Step | null {
   return warmup ?? working;
 }
 
-/** Seconds to rest once `step` is finished. Null means going straight on. */
-export function restAfter(item: WorkoutItem, step: Step): number | null {
-  if (!step.endsRound || step.exercise.restSeconds <= 0) return null;
-  const finished = item.members.map((m) => ({
+/** What comes after `step` in the same item. */
+export function stepAfter(item: WorkoutItem, step: Step): Step | null {
+  const members = item.members.map((m) => ({
     ...m,
     sets: m.sets.map((s) => (s.localId === step.set.localId ? { ...s, completed: true } : s)),
   }));
-  return nextStep({ ...item, members: finished }) ? step.exercise.restSeconds : null;
+  return nextStep({ ...item, members });
+}
+
+/** Seconds to rest once `step` is finished. Null means going straight on. */
+export function restAfter(item: WorkoutItem, step: Step): number | null {
+  if (!step.endsRound || step.exercise.restSeconds <= 0) return null;
+  return stepAfter(item, step) ? step.exercise.restSeconds : null;
+}
+
+export type FinishedSet = { exercise: WorkoutExercise; set: WorkoutSet };
+
+const finishedAt = (set: WorkoutSet) => (set.completedAt ? Date.parse(set.completedAt) : 0);
+
+/** Every finished set, in the order they were finished. */
+function finishedSets(items: WorkoutItem[]): FinishedSet[] {
+  return items
+    .flatMap((i) => i.members)
+    .flatMap((exercise) => exercise.sets.filter((s) => s.completed).map((set) => ({ exercise, set })))
+    .toSorted((a, b) => finishedAt(a.set) - finishedAt(b.set));
+}
+
+/** The set finished last, with the rest of its round before it if it's a superset. */
+export function lastRound(item: WorkoutItem): FinishedSet[] {
+  const last = finishedSets([item]).at(-1);
+  if (!last || last.set.isWarmup) return last ? [last] : [];
+  const round = workingSets(last.exercise).indexOf(last.set);
+  const others = item.members.flatMap((exercise) => {
+    const set = workingSets(exercise)[round];
+    return set?.completed && set !== last.set ? [{ exercise, set }] : [];
+  });
+  return [...others, last];
+}
+
+/** Where to continue when a workout is opened. */
+export function startingItem(items: WorkoutItem[], restingId: string | null): WorkoutItem | undefined {
+  const holding = (id: string | undefined) =>
+    items.find((i) => i.members.some((m) => m.sessionExerciseId === id));
+  const latest = holding(finishedSets(items).at(-1)?.exercise.sessionExerciseId);
+  return (
+    (restingId && holding(restingId)) ||
+    (latest && nextStep(latest) ? latest : items.find((i) => nextStep(i) !== null)) ||
+    latest ||
+    items[0]
+  );
 }
 
 /** The next unfinished item after the current one, starting over from the top. */

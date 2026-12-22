@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WorkoutExercise, WorkoutSet } from "@/stores/workout-store";
-import { getItems, nextStep, restAfter, suggestNext } from "./items";
+import { getItems, lastRound, nextStep, restAfter, startingItem, suggestNext } from "./items";
 
 /** Sets as letters: "w" warm-up, "s" working set. Capitals are finished. */
 const exercise = (id: string, name: string, sets: string, extra: Partial<WorkoutExercise> = {}) =>
@@ -123,5 +123,54 @@ describe("suggestNext", () => {
   it("suggests nothing when everything is done", () => {
     expect(suggestNext(items("S", "S"), "e1")).toBeNull();
     expect(suggestNext([], "e1")).toBeNull();
+  });
+});
+
+describe("lastRound", () => {
+  const finish = (e: WorkoutExercise, times: Record<number, string>) => ({
+    ...e,
+    sets: e.sets.map((s, i) => (times[i] ? { ...s, completed: true, completedAt: times[i] } : s)),
+  });
+
+  it("is both sets of a superset's round", () => {
+    const [item] = getItems([
+      finish(exercise("f", "Cable Fly", "ss", { supersetGroup: 1 }), { 0: "2026-01-01T10:00:00Z" }),
+      finish(exercise("p", "Triceps Pushdown", "ss", { supersetGroup: 1 }), { 0: "2026-01-01T10:01:00+00:00" }),
+    ]);
+    expect(lastRound(item).map((r) => r.set.localId)).toEqual(["f0", "p0"]);
+  });
+
+  it("ends with the set that was finished last", () => {
+    const [item] = getItems([
+      finish(exercise("a", "Bench Press", "sss"), { 0: "2026-01-01T10:05:00Z", 1: "2026-01-01T10:00:00Z" }),
+    ]);
+    expect(lastRound(item).map((r) => r.set.localId)).toEqual(["a0"]);
+  });
+
+  it("is a warm-up when that came last", () => {
+    const [item] = getItems([finish(exercise("a", "Bench Press", "wss"), { 0: "2026-01-01T10:00:00Z" })]);
+    expect(lastRound(item).map((r) => r.set.isWarmup)).toEqual([true]);
+  });
+});
+
+describe("startingItem", () => {
+  const at = (e: WorkoutExercise, completedAt: string) => ({
+    ...e,
+    sets: e.sets.map((s) => (s.completed ? { ...s, completedAt } : s)),
+  });
+  const items = getItems([
+    at(exercise("a", "Bench Press", "SS"), "2026-01-01T10:00:00Z"),
+    exercise("b", "Squat", "ss"),
+    at(exercise("c", "Row", "Ss"), "2026-01-01T10:10:00Z"),
+  ]);
+
+  it("goes back to the exercise that is resting", () => {
+    expect(startingItem(items, "b")?.key).toBe("b");
+  });
+  it("otherwise continues with what you did last", () => {
+    expect(startingItem(items, null)?.key).toBe("c");
+  });
+  it("otherwise takes the first unfinished one", () => {
+    expect(startingItem(items.slice(0, 2), null)?.key).toBe("b");
   });
 });

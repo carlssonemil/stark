@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exerciseName, formatClock, formatNumber, formatWeight, joinNames, midSentence } from "./format";
+import { exerciseName, formatClock, formatNumber, formatWeight, joinNames, midSentence, parseClock } from "./format";
 
 describe("numbers", () => {
   it("writes weights with the user's unit on the same line", () => {
@@ -48,4 +48,15 @@ describe("names", () => {
     expect(midSentence("Smith Machine Row")).toBe("Smith machine row");
     expect(midSentence("T-Bar Row")).toBe("T-bar row");
   });
+});
+
+it("reads times however they're typed", () => {
+  expect(parseClock("1:05", "seconds")).toBe(65);
+  // The number pad on iPhone has a decimal sign, but no colon.
+  expect(parseClock("1,05", "seconds")).toBe(65);
+  expect(parseClock("90", "seconds")).toBe(90);
+  expect(parseClock("12", "minutes")).toBe(720);
+  expect(parseClock("1:02:05", "minutes")).toBe(3725);
+  expect(parseClock("", "seconds")).toBeNaN();
+  expect(parseClock("abc", "seconds")).toBeNaN();
 });
