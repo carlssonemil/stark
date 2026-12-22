@@ -15,7 +15,11 @@ const { postMessage, fetchMock } = vi.hoisted(() => {
 });
 vi.mock("@/lib/db/client", () => ({
   createClient: () => ({
-    from: () => ({ delete: () => ({ eq: async () => ({ error: null }) }) }),
+    from: () => ({
+      delete: () => ({
+        eq: () => Object.assign(Promise.resolve({ error: null }), { throwOnError: async () => ({ error: null }) }),
+      }),
+    }),
   }),
 }));
 vi.mock("@/lib/auth/browser-session", () => ({ getCurrentUser: async () => null }));

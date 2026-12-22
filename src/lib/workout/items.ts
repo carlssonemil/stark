@@ -73,6 +73,19 @@ export function nextStep(item: WorkoutItem): Step | null {
   return warmup ?? working;
 }
 
+/** A certain set as a step, for sets that are done or picked out of order. */
+export function stepFor(item: WorkoutItem, localId: string): Step | null {
+  for (const exercise of item.members) {
+    const set = exercise.sets.find((s) => s.localId === localId);
+    if (!set) continue;
+    const sameKind = set.isWarmup ? warmupSets : workingSets;
+    const round = sameKind(exercise).indexOf(set);
+    const endsRound = item.members.every((m) => m === exercise || (sameKind(m)[round]?.completed ?? true));
+    return { exercise, set, position: round + 1, endsRound };
+  }
+  return null;
+}
+
 /** What comes after `step` in the same item. */
 export function stepAfter(item: WorkoutItem, step: Step): Step | null {
   const members = item.members.map((m) => ({

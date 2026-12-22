@@ -125,10 +125,13 @@ function Options({
 export function Chip({
   selected,
   onClick,
+  onGroup,
   children,
 }: {
   selected: boolean;
   onClick: () => void;
+  /** One step lighter, to be seen inside a Group. */
+  onGroup?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -138,7 +141,7 @@ export function Chip({
       onClick={onClick}
       className={cn(
         "relative h-10 shrink-0 rounded-full px-[15px] text-[15px] font-medium whitespace-nowrap outline-none transition-colors after:absolute after:-inset-y-0.5 after:inset-x-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-        selected ? "bg-foreground text-background" : "bg-card hover:bg-raised",
+        selected ? "bg-foreground text-background" : onGroup ? "bg-raised" : "bg-card hover:bg-raised",
       )}
     >
       {children}

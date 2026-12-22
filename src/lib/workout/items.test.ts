@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WorkoutExercise, WorkoutSet } from "@/stores/workout-store";
-import { getItems, lastRound, nextStep, restAfter, startingItem, suggestNext } from "./items";
+import { getItems, lastRound, nextStep, restAfter, startingItem, stepFor, suggestNext } from "./items";
 
 /** Sets as letters: "w" warm-up, "s" working set. Capitals are finished. */
 const exercise = (id: string, name: string, sets: string, extra: Partial<WorkoutExercise> = {}) =>
@@ -172,5 +172,19 @@ describe("startingItem", () => {
   });
   it("otherwise takes the first unfinished one", () => {
     expect(startingItem(items.slice(0, 2), null)?.key).toBe("b");
+  });
+});
+
+describe("stepFor", () => {
+  it("describes a set picked out of order", () => {
+    const [item] = getItems([exercise("a", "Bench Press", "wSss")]);
+    expect(stepFor(item, "a3")).toMatchObject({ position: 3, endsRound: true });
+    expect(stepFor(item, "a0")).toMatchObject({ position: 1, set: { isWarmup: true } });
+    expect(stepFor(item, "gone")).toBeNull();
+  });
+
+  it("only rests when the partner's set in that round is done", () => {
+    expect(stepFor(superset("sss", "Sss"), "f0")).toMatchObject({ endsRound: true });
+    expect(stepFor(superset("sss", "Sss"), "f1")).toMatchObject({ endsRound: false });
   });
 });

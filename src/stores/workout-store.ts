@@ -76,6 +76,8 @@ type WorkoutState = {
   status: "idle" | "active";
   startedAt: Date | null;
   templateId: string | null;
+  /** The template's name, or null for a workout without one. */
+  templateName: string | null;
   initialTemplateExerciseIds: string[];
   progressionRepTarget: number;
 };
@@ -91,16 +93,15 @@ type WorkoutActions = {
   startFromTemplate: (templateId: string, defaultRestSeconds?: number, progressionRepTarget?: number) => Promise<string | null>;
   /** Adds all or none. Rejects when they can't be saved. */
   addExercises: (exercises: ExerciseRow[], restSeconds?: number) => Promise<void>;
+  /** Rejects when it can't be deleted, and then puts it back. */
   removeExercise: (sessionExerciseId: string) => Promise<void>;
   /** Rejects when it can't be saved, and then changes nothing. */
   swapExercise: (sessionExerciseId: string, newExercise: ExerciseRow, restSeconds?: number) => Promise<void>;
   setExerciseRestSeconds: (sessionExerciseId: string, seconds: number) => Promise<void>;
   setExerciseProgressionIncrement: (sessionExerciseId: string, increment: number) => Promise<void>;
   setExerciseMaxedOut: (sessionExerciseId: string, isMaxedOut: boolean) => Promise<void>;
-  reorderExercises: (activeId: string, overId: string) => Promise<void>;
   addSet: (sessionExerciseId: string) => Promise<void>;
   addWarmupSet: (sessionExerciseId: string) => Promise<void>;
-  toggleWarmup: (sessionExerciseId: string, localId: string) => void;
   updateSet: (sessionExerciseId: string, localId: string, updates: SetUpdates) => void;
   /** Resolves to the set's id, or null when it couldn't be saved and was reopened. */
   completeSet: (sessionExerciseId: string, localId: string) => Promise<string | null>;
@@ -111,6 +112,7 @@ type WorkoutActions = {
   flushSaves: () => Promise<void>;
   groupAsSuperset: (ids: string[]) => Promise<void>;
   ungroupSuperset: (sessionExerciseId: string) => Promise<void>;
+  /** Deletes the workout. Rejects when that fails, and then changes nothing. */
   cancelWorkout: () => Promise<void>;
   endWorkout: () => Promise<string | null>;
   reset: () => void;
@@ -122,6 +124,7 @@ const initialState: WorkoutState = {
   status: "idle",
   startedAt: null,
   templateId: null,
+  templateName: null,
   initialTemplateExerciseIds: [],
   progressionRepTarget: DEFAULT_PROGRESSION_REP_TARGET,
 };
@@ -384,7 +387,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
       const sessionId: string = session.id;
 
       const [{ data: templateMeta }, { data: templateExercisesRaw }] = await Promise.all([
-        db.from("workout_templates").select("randomize_order").eq("id", templateId).single(),
+        db.from("workout_templates").select("name, randomize_order").eq("id", templateId).single(),
         db
           .from("template_exercises")
           .select(
@@ -394,8 +397,10 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
           .order("order"),
       ]);
 
+      const templateName: string | null = templateMeta?.name ?? null;
+
       if (!templateExercisesRaw || templateExercisesRaw.length === 0) {
-        set({ sessionId, exercises: [], status: "active", startedAt: new Date(), templateId, initialTemplateExerciseIds: [], progressionRepTarget });
+        set({ sessionId, exercises: [], status: "active", startedAt: new Date(), templateId, templateName, initialTemplateExerciseIds: [], progressionRepTarget });
         return sessionId;
       }
 
@@ -459,6 +464,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
         status: "active",
         startedAt: new Date(),
         templateId,
+        templateName,
         initialTemplateExerciseIds: exercises.map((e) => e.exerciseId),
         progressionRepTarget,
       });
@@ -472,7 +478,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
       const [{ data: session }, { data }] = await Promise.all([
         db
           .from("workout_sessions")
-          .select("started_at, template_id")
+          .select("started_at, template_id, workout_templates(name)")
           .eq("id", sessionId)
           .single()
           .throwOnError(),
@@ -540,6 +546,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
         status: "active",
         startedAt: new Date(session.started_at),
         templateId: session.template_id,
+        templateName: (session.workout_templates as unknown as { name: string } | null)?.name ?? null,
         initialTemplateExerciseIds,
         progressionRepTarget,
       });
@@ -619,9 +626,11 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
       const { sessionId } = get();
       const db = createClient();
       const { error } = await db.from("session_exercises").delete().eq("id", sessionExerciseId);
-      if (error && get().sessionId === sessionId) {
+      if (!error) return;
+      if (get().sessionId === sessionId) {
         set((state) => ({ exercises: state.exercises.toSpliced(index, 0, removed) }));
       }
+      throw error;
     },
 
     swapExercise: async (sessionExerciseId, newExercise, restSeconds = 120) => {
@@ -751,30 +760,6 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
       ]);
     },
 
-    reorderExercises: async (activeId, overId) => {
-      const { exercises } = get();
-      const oldIndex = exercises.findIndex((e) => e.sessionExerciseId === activeId);
-      const newIndex = exercises.findIndex((e) => e.sessionExerciseId === overId);
-      if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return;
-
-      const newExercises = [...exercises];
-      const [moved] = newExercises.splice(oldIndex, 1);
-      newExercises.splice(newIndex, 0, moved);
-      const reordered = newExercises.map((e, i) => ({ ...e, order: i }));
-
-      set({ exercises: reordered });
-
-      const db = createClient();
-      await Promise.all(
-        reordered.map((e) =>
-          db
-            .from("session_exercises")
-            .update({ order: e.order })
-            .eq("id", e.sessionExerciseId)
-        )
-      );
-    },
-
     addSet: async (sessionExerciseId) => {
       const exercise = findExercise(sessionExerciseId);
       if (!exercise) return;
@@ -816,14 +801,6 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
       const added = warmupFor(exercise.sets.find((s) => !s.isWarmup), exercise.progressionIncrement);
       patchExercise(sessionExerciseId, (e) => ({ sets: reorderAndRenumber([...e.sets, added]) }));
       await saver.save(added.localId);
-    },
-
-    toggleWarmup: (sessionExerciseId, localId) => {
-      patchExercise(sessionExerciseId, (e) => ({
-        sets: reorderAndRenumber(
-          e.sets.map((s) => (s.localId === localId ? { ...s, isWarmup: !s.isWarmup } : s))
-        ),
-      }));
     },
 
     updateSet: (sessionExerciseId, localId, updates) => {
@@ -952,16 +929,11 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
 
     cancelWorkout: async () => {
       const { sessionId } = get();
+      if (sessionId) {
+        await createClient().from("workout_sessions").delete().eq("id", sessionId).throwOnError();
+      }
       get().reset();
       useTimerStore.getState().reset();
-      if (!sessionId) return;
-      const db = createClient();
-      try {
-        await db.from("workout_sessions").delete().eq("id", sessionId);
-      } catch {
-        // Network failure — session stays active in DB but HomeRefresher
-        // will re-check next time the user returns to the home page.
-      }
     },
 
     endWorkout: async () => {

@@ -206,11 +206,13 @@ describe("loading a workout", () => {
   });
 
   it("remembers the template after reloading", async () => {
-    replies["GET workout_sessions"] = { started_at: "2026-12-22T10:00:00Z", template_id: "t1" };
+    replies["GET workout_sessions"] = {
+      started_at: "2026-12-22T10:00:00Z", template_id: "t1", workout_templates: { name: "Push" },
+    };
     replies["GET template_exercises"] = [{ exercise_id: "e1" }, { exercise_id: "e2" }];
     await store().loadSession("s1", 10);
     expect(store()).toMatchObject({
-      sessionId: "s1", templateId: "t1", initialTemplateExerciseIds: ["e1", "e2"], progressionRepTarget: 10,
+      sessionId: "s1", templateId: "t1", templateName: "Push", initialTemplateExerciseIds: ["e1", "e2"], progressionRepTarget: 10,
     });
   });
 });

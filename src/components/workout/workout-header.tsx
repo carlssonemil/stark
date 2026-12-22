@@ -10,7 +10,7 @@ import { nextStep, type WorkoutItem } from "@/lib/workout/items";
 import { useWorkoutStore } from "@/stores/workout-store";
 
 /** How long the workout has lasted, ticking every second. */
-export function Elapsed() {
+export function Elapsed({ plain }: { plain?: boolean }) {
   const startedAt = useWorkoutStore((s) => s.startedAt);
   const [now, setNow] = useState(Date.now);
 
@@ -19,10 +19,12 @@ export function Elapsed() {
     return () => clearInterval(interval);
   }, []);
 
+  const time = formatClock(startedAt ? Math.floor((now - startedAt.getTime()) / 1000) : 0);
+  if (plain) return time;
   return (
     <span className="shrink-0 text-muted-foreground">
       <span className="sr-only">Time so far </span>
-      {formatClock(startedAt ? Math.floor((now - startedAt.getTime()) / 1000) : 0)}
+      {time}
     </span>
   );
 }

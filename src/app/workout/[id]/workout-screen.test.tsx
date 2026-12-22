@@ -24,7 +24,8 @@ vi.mock("@/lib/db/client", () => ({
 import { UserPreferencesProvider } from "@/contexts/user-preferences-context";
 import { readPreferences } from "@/lib/preferences";
 import { useTimerStore } from "@/stores/timer-store";
-import { useWorkoutStore, type WorkoutExercise, type WorkoutSet } from "@/stores/workout-store";
+import { bench, pair, plank, squat } from "@/components/workout/test-fixtures";
+import { useWorkoutStore, type WorkoutExercise } from "@/stores/workout-store";
 import { WorkoutScreen } from "./workout-screen";
 
 const WIDTH = 375;
@@ -51,28 +52,6 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
-
-const sets = (id: string, count: number, extra: Partial<WorkoutSet>, done = 0): WorkoutSet[] =>
-  Array.from({ length: count }, (_, i) => ({
-    localId: `${id}${i + 1}`, dbId: `${id}${i + 1}`, setNumber: i + 1, weight: 0, reps: 0, rir: null, isWarmup: false,
-    completed: i < done, completedAt: i < done ? new Date(Date.now() - 60_000 + i).toISOString() : null,
-    durationSeconds: null, distance: null, incline: null, ...extra,
-  }));
-const exercise = (id: string, name: string, list: WorkoutSet[], extra: Partial<WorkoutExercise> = {}) =>
-  ({
-    sessionExerciseId: id, exerciseId: `e-${id}`, name, muscleGroup: "chest", equipment: "barbell",
-    trackingType: "weight_reps", order: 0, supersetGroup: null, restSeconds: 90, progressionIncrement: 2.5,
-    isMaxedOut: false, previousSets: null, sets: list, ...extra,
-  }) as WorkoutExercise;
-
-const bench = (done = 0) => exercise("bench", "Bench Press", sets("b", 4, { weight: 82.5, reps: 8 }, done));
-const squat = (done = 0) => exercise("squat", "Squat", sets("q", 3, { weight: 100, reps: 5 }, done));
-const plank = () =>
-  exercise("plank", "Plank", sets("p", 3, { durationSeconds: 60 }), { trackingType: "duration" });
-const pair = () => [
-  exercise("fly", "Cable Fly", sets("f", 3, { weight: 20, reps: 12 }), { supersetGroup: 1 }),
-  exercise("push", "Triceps Pushdown", sets("t", 3, { weight: 35, reps: 12 }), { supersetGroup: 1 }),
-];
 
 const settle = (ms = 0) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 async function open(exercises: WorkoutExercise[], preferences = readPreferences(null)) {

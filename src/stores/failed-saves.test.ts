@@ -80,13 +80,20 @@ describe("workouts", () => {
   it("removes an exercise in the database, and puts it back when that fails", async () => {
     useWorkoutStore.setState({ sessionId: "s1", exercises: [exercise] as never });
     answer({ "DELETE session_exercises": "fail" });
-    await useWorkoutStore.getState().removeExercise("se1");
+    await expect(useWorkoutStore.getState().removeExercise("se1")).rejects.toBeTruthy();
     expect(sent()).toEqual(["DELETE session_exercises"]);
     expect(useWorkoutStore.getState().exercises).toHaveLength(1);
 
     answer({});
     await useWorkoutStore.getState().removeExercise("se1");
     expect(useWorkoutStore.getState().exercises).toHaveLength(0);
+  });
+
+  it("stays in the workout when discarding it fails", async () => {
+    useWorkoutStore.setState({ sessionId: "s1", exercises: [exercise] as never });
+    answer({ "DELETE workout_sessions": "fail" });
+    await expect(useWorkoutStore.getState().cancelWorkout()).rejects.toBeTruthy();
+    expect(useWorkoutStore.getState()).toMatchObject({ sessionId: "s1", exercises: [exercise] });
   });
 
   it("stays in the workout when finishing it fails", async () => {
