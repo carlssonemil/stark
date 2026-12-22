@@ -1,0 +1,49 @@
+import type { WeightUnit } from "@/lib/utils";
+
+export const RATING_WORDS = ["Terrible", "Bad", "Okay", "Good", "Amazing"] as const;
+
+/** Keeps a number and its unit on the same line. */
+const NBSP = "\u00a0";
+
+/** At most one decimal, except quarters such as 41.25, from 1.25 kg plates. */
+export function formatNumber(n: number): string {
+  const digits = Number.isInteger(n * 4) ? 2 : 1;
+  return n.toLocaleString("en-US", { maximumFractionDigits: digits });
+}
+
+export function formatWeight(n: number, unit: WeightUnit): string {
+  return `${formatNumber(n)}${NBSP}${unit}`;
+}
+
+/** 65 → "1:05", 3725 → "1:02:05" */
+export function formatClock(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+}
+
+const PROPER_NOUNS = new Set([
+  "Arnold", "Bulgarian", "Nordic", "Pallof", "Pendlay", "Romanian", "Russian", "Smith", "Turkish",
+]);
+
+/** Lowercases ordinary words. Leaves proper nouns, "EZ", "T" and "McGill" alone. */
+const lowerWord = (word: string) =>
+  /^\p{Lu}[\p{Ll}']+$/u.test(word) && !PROPER_NOUNS.has(word) ? word.toLowerCase() : word;
+
+/** Names are stored in title case but shown in sentence case. */
+export function midSentence(name: string): string {
+  return name.replace(/[\p{L}']+/gu, lowerWord);
+}
+
+export function exerciseName(name: string): string {
+  const lower = midSentence(name);
+  // Only the first word keeps how it was written.
+  return name.charAt(0) + lower.slice(1);
+}
+
+/** A superset's name: "Cable fly & triceps pushdown". */
+export function joinNames(names: string[]): string {
+  return names.map((name, i) => (i ? midSentence(name) : exerciseName(name))).join(" & ");
+}

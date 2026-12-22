@@ -105,6 +105,22 @@ summary {
   --chart-5: var(--primary);
 }
 
+/* Sheets are one step lighter, so everything inside them moves up a step. */
+.in-sheet {
+  --background: var(--sheet);
+  --card: var(--sheet-group);
+  --secondary: var(--sheet-group);
+  --raised: var(--sheet-raised);
+  --border: var(--sheet-line);
+}
+
+/* Pages that are mostly lists: grey with white groups in light mode. */
+.list-page {
+  --background: var(--page);
+  --secondary: var(--card);
+  background-color: var(--page);
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
