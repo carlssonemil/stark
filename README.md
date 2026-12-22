@@ -20,8 +20,7 @@ Neon checks logins against the app's public keys and can't reach `localhost`. Fo
 - **Neon** — Postgres database and Data API
 - **Better Auth** — Google login
 - **Zustand** — client state
-- **shadcn/ui** — components
-- **Recharts** — progress charts
+- **Radix UI** — dialogs, inside the app's own components (`src/components/stark/`)
 - **Vitest** — tests
 
 ## Push Notifications

@@ -1,5 +1,8 @@
+import type { NeonPostgrestClient } from "@neon/postgrest-js";
+
 export type RecoveryEntry = {
   muscle: string;
+  /** 0 is fresh, 1 as tired as it gets. */
   fatigueScore: number;
   status: "fresh" | "recovering" | "fatigued" | "overtrained";
   lastTrainedAt: string | null;
@@ -19,93 +22,80 @@ export const MUSCLE_GROUPS = [
   "triceps",
 ] as const;
 
+export type RecentWorkout = {
+  started_at: string;
+  ended_at: string | null;
+  session_exercises: {
+    exercises: { muscle_group: string } | null;
+    sets: { weight: number; reps: number; is_warmup: boolean; completed_at: string | null }[];
+  }[];
+};
+
+const DAYS_BACK = 14;
+const HALF_LIFE_HOURS = 48;
+
+const statusOf = (fatigue: number): RecoveryEntry["status"] =>
+  fatigue > 0.55 ? "overtrained" : fatigue > 0.3 ? "fatigued" : fatigue > 0.08 ? "recovering" : "fresh";
+
 /**
  * Computes fatigue/recovery status for a single muscle group.
  *
- * Improvements over the naive "most recent session only" model:
- * - Accumulates fatigue from ALL sessions in the window (not just latest)
- * - Exponential decay with ~48h half-life (resistance training norm)
- * - Intensity combines volume load AND set count so bodyweight work registers
- * - Multiple sessions on the same muscle accumulate, capped at 1.0
+ * - Accumulates fatigue from all recent workouts, capped at 1
+ * - Exponential decay over about 48 hours
+ * - Combines volume load and set count, so bodyweight work registers
  */
-export function computeRecovery(muscle: string, recentSessions: any[]): RecoveryEntry {
-  let totalFatigue = 0;
-  let mostRecentAt: string | null = null;
-  let mostRecentHours: number | null = null;
+export function computeRecovery(muscle: string, recent: RecentWorkout[], now: number): RecoveryEntry {
+  let fatigue = 0;
+  let lastTrainedAt: string | null = null;
+  let latest: number | null = null;
 
-  for (const session of recentSessions) {
-    let muscleVolume = 0;
-    let workingSets = 0;
+  for (const workout of recent) {
+    const sets = workout.session_exercises
+      .filter((se) => se.exercises?.muscle_group === muscle)
+      .flatMap((se) => se.sets)
+      .filter((s) => !s.is_warmup && s.completed_at !== null);
+    if (sets.length === 0) continue;
 
-    for (const se of session.session_exercises ?? []) {
-      if (se.exercises?.muscle_group === muscle) {
-        for (const s of se.sets ?? []) {
-          if (!s.is_warmup) {
-            workingSets++;
-            if (Number(s.weight) > 0 && Number(s.reps) > 0) {
-              muscleVolume += Number(s.weight) * Number(s.reps);
-            }
-          }
-        }
-      }
+    const endedAt = workout.ended_at ?? workout.started_at;
+    const hoursSince = Math.max(0, (now - Date.parse(endedAt)) / 3_600_000);
+    if (latest === null || hoursSince < latest) {
+      latest = hoursSince;
+      lastTrainedAt = endedAt;
     }
 
-    if (workingSets === 0) continue;
-
-    const endedAt: string = session.ended_at ?? session.started_at;
-    const hoursSince = (Date.now() - new Date(endedAt).getTime()) / 3_600_000;
-
-    if (mostRecentHours === null || hoursSince < mostRecentHours) {
-      mostRecentHours = hoursSince;
-      mostRecentAt = endedAt;
-    }
-
-    // Exponential decay: ~48h half-life suits resistance training recovery
-    const decay = Math.exp(-hoursSince / 48);
-
-    // Intensity: combine volume load and set count (handles bodyweight where weight=0)
-    // ~3000 kg-reps = moderate session (3×10 @ 100 kg)
-    // ~4 working sets = moderate volume
-    const volumeIntensity = Math.min(1, muscleVolume / 3000);
-    const setIntensity = Math.min(1, workingSets / 4);
-    const intensity = Math.max(volumeIntensity, setIntensity * 0.6);
-
-    totalFatigue += intensity * decay;
+    // About 3000 kg in total, or a bit more than 4 sets, is as hard as it gets
+    const volume = sets.reduce((sum, s) => sum + Number(s.weight) * Number(s.reps), 0);
+    const intensity = Math.max(Math.min(1, volume / 3000), Math.min(1, sets.length / 4) * 0.6);
+    fatigue += intensity * Math.exp(-hoursSince / HALF_LIFE_HOURS);
   }
 
-  // Cap at 1.0 — multiple sessions accumulate but saturate at peak fatigue
-  const fatigueScore = Math.min(1, totalFatigue);
-
-  let status: RecoveryEntry["status"];
-  if (fatigueScore > 0.55) status = "overtrained";
-  else if (fatigueScore > 0.3) status = "fatigued";
-  else if (fatigueScore > 0.08) status = "recovering";
-  else status = "fresh";
-
-  return { muscle, fatigueScore, status, lastTrainedAt: mostRecentAt, hoursSince: mostRecentHours };
+  const fatigueScore = Math.min(1, fatigue);
+  return { muscle, fatigueScore, status: statusOf(fatigueScore), lastTrainedAt, hoursSince: latest };
 }
 
-/**
- * Projects the recovery status of a muscle for a specific future day of week.
- * Applies the same exponential decay model forward in time.
- */
-export function projectRecoveryForDay(entry: RecoveryEntry | undefined, targetDow: number): RecoveryEntry["status"] {
-  if (!entry || entry.hoursSince === null) return "fresh";
-  if (entry.status === "fresh" && entry.fatigueScore <= 0.08) return "fresh";
+/** How a muscle will be on a weekday, 0 being Sunday. That's within the coming week, or today. */
+export function projectRecoveryForDay(
+  entry: RecoveryEntry | undefined,
+  weekday: number,
+  today: number,
+): RecoveryEntry["status"] {
+  if (!entry) return "fresh";
+  const days = (weekday - today + 7) % 7;
+  return statusOf(entry.fatigueScore * Math.exp((-days * 24) / HALF_LIFE_HOURS));
+}
 
-  const today = new Date().getDay();
-  let daysAway = (targetDow - today + 7) % 7;
-  if (daysAway === 0) daysAway = 7; // same weekday → next week occurrence
-
-  const hoursFromNow = daysAway * 24;
-  const futureHours = entry.hoursSince + hoursFromNow;
-
-  // Ratio of future decay to current decay gives fraction of fatigue remaining
-  const decayRatio = Math.exp(-futureHours / 48) / Math.exp(-entry.hoursSince / 48);
-  const projectedFatigue = entry.fatigueScore * decayRatio;
-
-  if (projectedFatigue > 0.55) return "overtrained";
-  if (projectedFatigue > 0.3) return "fatigued";
-  if (projectedFatigue > 0.08) return "recovering";
-  return "fresh";
+/** How every muscle is right now. Rejects when it can't be loaded. */
+export async function loadRecovery(db: NeonPostgrestClient, userId: string): Promise<RecoveryEntry[]> {
+  const now = Date.now();
+  const { data } = await db
+    .from("workout_sessions")
+    .select(
+      `started_at, ended_at,
+       session_exercises(exercises(muscle_group), sets(weight, reps, is_warmup, completed_at))`,
+    )
+    .eq("user_id", userId)
+    .eq("status", "completed")
+    .gte("started_at", new Date(now - DAYS_BACK * 24 * 3_600_000).toISOString())
+    .throwOnError();
+  return MUSCLE_GROUPS.map((muscle) => computeRecovery(muscle, data as unknown as RecentWorkout[], now));
 }

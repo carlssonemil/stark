@@ -3,96 +3,90 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+
+import { MainButton } from "@/components/stark/main-button";
+import { RatingBars } from "@/components/stark/rating-bars";
+import { SegmentBar } from "@/components/stark/segment-bar";
 import { createClient } from "@/lib/db/client";
+import { RATING_WORDS } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
-const RATINGS: { value: number; emoji: string; label: string }[] = [
-  { value: 1, emoji: "😫", label: "Terrible" },
-  { value: 2, emoji: "😕", label: "Bad" },
-  { value: 3, emoji: "😐", label: "Okay" },
-  { value: 4, emoji: "🙂", label: "Good" },
-  { value: 5, emoji: "💪", label: "Amazing" },
-];
+type RatingClientProps = {
+  sessionId: string;
+  /** Where to go afterwards. */
+  next: string;
+  /** What was saved before, when changing it. */
+  rating: number | null;
+  note: string | null;
+  segments: { done: number }[];
+};
 
-export function RatingClient({ sessionId }: { sessionId: string }) {
+export function RatingClient({ sessionId, next, rating: saved, note: savedNote, segments }: RatingClientProps) {
   const router = useRouter();
-  const [rating, setRating] = useState<number | null>(null);
-  const [comment, setComment] = useState("");
+  const [rating, setRating] = useState(saved);
+  const [note, setNote] = useState(savedNote ?? "");
   const [saving, setSaving] = useState(false);
 
-  async function handleSubmit(skipRating = false) {
-    if (!skipRating && rating !== null) {
-      setSaving(true);
-      // The query is only sent once it's awaited.
-      const { error } = await createClient()
-        .from("workout_sessions")
-        .update({ rating, rating_comment: comment.trim() || null })
-        .eq("id", sessionId);
-      if (error) {
-        toast.error("Couldn't save your rating. Try again.");
-        setSaving(false);
-        return;
-      }
+  const save = async () => {
+    setSaving(true);
+    // The query is only sent once it's awaited.
+    const { error } = await createClient()
+      .from("workout_sessions")
+      .update({ rating, rating_comment: note.trim() || null })
+      .eq("id", sessionId);
+    if (error) {
+      toast.error("Couldn't save your rating. Check your connection and try again.");
+      setSaving(false);
+      return;
     }
-    router.push(`/workout/summary/${sessionId}`);
-  }
+    router.replace(next);
+  };
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center p-6">
-      <div className="w-full max-w-sm space-y-8">
-        <div className="space-y-1 text-center">
-          <h1 className="text-2xl font-bold">How was the workout?</h1>
-          <p className="text-sm text-muted-foreground">
-            Rate your session to track how training feels over time
-          </p>
-        </div>
-
-        {/* Emoji rating */}
-        <div className="flex items-center justify-between gap-2">
-          {RATINGS.map((r) => (
-            <button
-              key={r.value}
-              className={`flex flex-col items-center gap-1 rounded-xl p-2 transition-all ${
-                rating === r.value
-                  ? "scale-110 bg-primary/10"
-                  : "opacity-60 hover:opacity-100 hover:scale-105"
-              }`}
-              onClick={() => setRating(r.value)}
-            >
-              <span className="text-4xl">{r.emoji}</span>
-              <span className="text-xs text-muted-foreground">{r.label}</span>
-            </button>
-          ))}
-        </div>
-
-        {/* Optional comment */}
-        {rating !== null && (
-          <textarea
-            placeholder="Add a note… (optional)"
-            className="min-h-[80px] w-full resize-none rounded-xl border border-border bg-card px-4 py-3 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-          />
-        )}
-
-        <div className="space-y-2">
-          <Button
-            className="w-full"
-            size="lg"
-            disabled={rating === null || saving}
-            onClick={() => handleSubmit(false)}
-          >
-            Save &amp; continue
-          </Button>
-          <Button
-            variant="ghost"
-            className="w-full text-muted-foreground"
-            onClick={() => handleSubmit(true)}
+    <main className="no-scrollbar flex h-full flex-col overflow-y-auto px-5 pt-[calc(24px+env(safe-area-inset-top))] pb-6">
+      <SegmentBar label="What you finished" segments={segments} />
+      <div className="min-h-4 flex-1" />
+      {/* Fixed heights, so the bars stay where they are when you tap one */}
+      <div className="mb-[26px] flex h-[72px] shrink-0 items-end">
+        <h1
+          aria-live="polite"
+          className={cn(
+            "font-semibold tracking-[-0.055em]",
+            rating === null ? "text-[min(50px,12.8vw)]" : "text-[min(68px,18vw)]",
+            // Last, because a text size after it would remove it
+            "leading-none",
+          )}
+        >
+          {rating === null ? "How did it feel?" : RATING_WORDS[rating - 1]}
+        </h1>
+      </div>
+      <RatingBars value={rating} size="large" onChange={setRating} />
+      <div className="min-h-4 flex-1" />
+      <div className="flex h-[156px] shrink-0 flex-col justify-end">
+        {rating === null ? (
+          <button
+            type="button"
+            onClick={() => router.replace(next)}
+            className="min-h-14 rounded-full font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             Skip
-          </Button>
-        </div>
+          </button>
+        ) : (
+          <>
+            <textarea
+              aria-label="Note"
+              placeholder="Add a note"
+              maxLength={500}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className="min-h-0 flex-1 resize-none rounded-[20px] bg-secondary px-4 py-3 text-[16px] outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            />
+            <MainButton className="mt-3.5" pending={saving} onClick={save}>
+              {saved === null ? "Continue" : "Save changes"}
+            </MainButton>
+          </>
+        )}
       </div>
-    </div>
+    </main>
   );
 }

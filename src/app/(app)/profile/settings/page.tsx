@@ -1,27 +1,14 @@
+import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/db/server";
 import { SettingsClient } from "./settings-client";
 
+export const metadata = { title: "Settings | Stark" };
+
 export default async function SettingsPage() {
-  const db = await createClient();
   const user = await getCurrentUser();
-
-  let preferredUnit: "kg" | "lbs" = "kg";
-  let preferredDistanceUnit: "km" | "mi" = "km";
-  let defaultRestSeconds = 120;
-  let progressionRepTarget = 8;
-  if (user) {
-    const { data: profile } = await db
-      .from("profiles")
-      .select("preferred_unit, preferred_distance_unit, preferences")
-      .eq("id", user.id)
-      .single();
-    if (profile?.preferred_unit === "lbs") preferredUnit = "lbs";
-    if (profile?.preferred_distance_unit === "mi") preferredDistanceUnit = "mi";
-    const prefs = profile?.preferences as any;
-    if (typeof prefs?.default_rest_seconds === "number") defaultRestSeconds = prefs.default_rest_seconds;
-    if (typeof prefs?.progression_rep_target === "number") progressionRepTarget = prefs.progression_rep_target;
-  }
-
-  return <SettingsClient preferredUnit={preferredUnit} preferredDistanceUnit={preferredDistanceUnit} defaultRestSeconds={defaultRestSeconds} progressionRepTarget={progressionRepTarget} />;
+  if (!user) redirect("/auth/login");
+  const db = await createClient();
+  const { data } = await db.from("profiles").select("display_name").eq("id", user.id).single().throwOnError();
+  return <SettingsClient name={data.display_name ?? ""} email={user.email ?? ""} />;
 }

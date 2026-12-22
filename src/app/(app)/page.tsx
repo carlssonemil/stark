@@ -1,204 +1,149 @@
-import { Dumbbell } from "lucide-react";
-import { getCurrentUser } from "@/lib/auth/session";
-import { createClient } from "@/lib/db/server";
-import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from "@/components/ui/empty";
-import { StartWorkoutButton } from "@/components/workout/start-workout-button";
-import { TodayWorkoutCard } from "@/components/workout/today-workout-card";
-import { TodayWorkoutSummaryCard } from "@/components/workout/today-workout-summary-card";
-import { ResumeWorkoutBanner } from "@/components/workout/resume-workout-banner";
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import type { NeonPostgrestClient } from "@neon/postgrest-js";
 import { HomeRefresher } from "@/components/home-refresher";
+import { getCurrentUser } from "@/lib/auth/session";
+import { dayKey, dayStart, weekDays } from "@/lib/dates";
+import { createClient } from "@/lib/db/server";
+import { formatMinutes, formatWeight, midSentence } from "@/lib/format";
+import { activeText, homeState, startedAgo, type CompletedSession, type ScheduleDay } from "@/lib/home";
+import { PREFERENCE_COLUMNS, readPreferences } from "@/lib/preferences";
+import { getTimeZone } from "@/lib/time-zone";
+import { getSessionRecords } from "@/lib/workout/detect-prs";
+import { fetchWorkout, workingSetsOf, workoutSeconds } from "@/lib/workout/fetch-workout";
+import { exerciseFromRow, SESSION_EXERCISE_COLUMNS } from "@/lib/workout/session-row";
+import { fetchComparison, newBests } from "@/lib/workout/summary";
+import { HomeView } from "./home-view";
 
-export default async function HomePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ discarded?: string }>;
-}) {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ discarded?: string }> }) {
   const { discarded } = await searchParams;
-  const db = await createClient();
   const user = await getCurrentUser();
+  if (!user) redirect("/auth/login");
 
-  let firstName = "there";
-  if (user) {
-    const { data: profile } = await db
-      .from("profiles")
-      .select("display_name")
-      .eq("id", user.id)
-      .single();
-    if (profile?.display_name) {
-      firstName = profile.display_name.split(" ")[0];
-    }
-  }
+  const db = await createClient();
+  const timeZone = await getTimeZone();
+  const now = new Date();
+  const today = dayKey(now, timeZone);
+  const [monday] = weekDays(today);
 
-  const today = new Date().toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
+  const [{ data: open }, { data: finished }, { data: scheduled }, { data: templates }, { data: profile }] = await Promise.all([
+    db
+      .from("workout_sessions")
+      .select(`id, started_at, workout_templates(name), session_exercises(${SESSION_EXERCISE_COLUMNS})`)
+      .eq("user_id", user.id)
+      .eq("status", "active")
+      .order("started_at", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+      .throwOnError(),
+    db
+      .from("workout_sessions")
+      .select("id, started_at, ended_at, total_volume, workout_templates(name)")
+      .eq("user_id", user.id)
+      .eq("status", "completed")
+      .gte("started_at", dayStart(monday, timeZone).toISOString())
+      .order("started_at", { ascending: false })
+      .throwOnError(),
+    db
+      .from("weekly_schedule")
+      .select(
+        "day_of_week, workout_templates(id, name, template_exercises(order, superset_group, target_sets, exercises(name)))",
+      )
+      .eq("user_id", user.id)
+      .throwOnError(),
+    db.from("workout_templates").select("id").eq("user_id", user.id).limit(1).throwOnError(),
+    db.from("profiles").select(PREFERENCE_COLUMNS).eq("id", user.id).maybeSingle().throwOnError(),
+  ]);
+
+  const nameOf = (template: unknown) => (template as { name: string } | null)?.name ?? null;
+  const units = readPreferences(profile);
+  const latest = finished.find((s) => dayKey(s.started_at, timeZone) === today);
+
+  const state = homeState({
+    today,
+    // Discarding can reach this page before the workout is gone from the cache.
+    active:
+      open && open.id !== discarded
+        ? {
+            id: open.id,
+            name: nameOf(open.workout_templates),
+            startedAt: open.started_at,
+            exercises: open.session_exercises.map(exerciseFromRow).toSorted((a, b) => a.order - b.order),
+          }
+        : null,
+    completedToday: latest
+      ? {
+          id: latest.id,
+          name: nameOf(latest.workout_templates),
+          startedAt: latest.started_at,
+          endedAt: latest.ended_at,
+          volume: Number(latest.total_volume ?? 0),
+        }
+      : null,
+    schedule: scheduled.map((row): ScheduleDay => {
+      const template = row.workout_templates as unknown as {
+        id: string;
+        name: string;
+        template_exercises: {
+          order: number; superset_group: number | null; target_sets: number | null; exercises: { name: string } | null;
+        }[];
+      };
+      return {
+        weekday: row.day_of_week,
+        template: {
+          id: template.id,
+          name: template.name,
+          exercises: template.template_exercises
+            .toSorted((a, b) => a.order - b.order)
+            .map((te) => ({ name: te.exercises?.name ?? "", supersetGroup: te.superset_group, sets: te.target_sets ?? 3 })),
+        },
+      };
+    }),
+    sessionDays: finished.map((s) => dayKey(s.started_at, timeZone)),
+    templateCount: templates.length,
   });
 
-  // Fetch today's scheduled template (0=Sun … 6=Sat, matching JS Date.getDay())
-  const todayDow = new Date().getDay();
-  let todayTemplate: {
-    id: string;
-    name: string;
-    exercises: Array<{ name: string; muscleGroup: string }>;
-  } | null = null;
-
-  let activeSession: { id: string; started_at: string } | null = null;
-  let completedToday: {
-    id: string;
-    startedAt: string;
-    endedAt: string | null;
-    totalVolume: number | null;
-    rating: number | null;
-    templateName: string | null;
-    exerciseCount: number;
-    prItems: Array<{ exerciseName: string; recordType: string; value: number }>;
-  } | null = null;
-
-  if (user) {
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
-
-    const [{ data: orphan }, { data: schedule }, { data: doneToday }, { data: todayPRs }] =
-      await Promise.all([
-        db
-          .from("workout_sessions")
-          .select("id, started_at")
-          .eq("user_id", user.id)
-          .eq("status", "active")
-          .order("started_at", { ascending: false })
-          .limit(1)
-          .maybeSingle()
-          .throwOnError(),
-        db
-          .from("weekly_schedule")
-          .select(
-            "template_id, workout_templates(id, name, template_exercises(order, exercises(name, muscle_group)))"
-          )
-          .eq("user_id", user.id)
-          .eq("day_of_week", todayDow)
-          .maybeSingle()
-          .throwOnError(),
-        db
-          .from("workout_sessions")
-          .select(
-            "id, started_at, ended_at, total_volume, rating, workout_templates(name), session_exercises(id)"
-          )
-          .eq("user_id", user.id)
-          .eq("status", "completed")
-          .gte("started_at", todayStart.toISOString())
-          .order("started_at", { ascending: false })
-          .limit(1)
-          .maybeSingle()
-          .throwOnError(),
-        db
-          .from("personal_records")
-          .select("exercise_id, record_type, value, exercises(name)")
-          .eq("user_id", user.id)
-          .gte("achieved_at", todayStart.toISOString())
-          .throwOnError(),
-      ]);
-
-    if (orphan && orphan.id !== discarded) activeSession = orphan;
-
-    if (doneToday) {
-      const prItems = ((todayPRs ?? []) as any[])
-        .map((pr) => ({
-          exerciseName: pr.exercises?.name as string,
-          recordType: pr.record_type as string,
-          value: pr.value as number,
-        }))
-        .filter((pr) => pr.exerciseName);
-
-      completedToday = {
-        id: doneToday.id,
-        startedAt: doneToday.started_at,
-        endedAt: doneToday.ended_at,
-        totalVolume: doneToday.total_volume,
-        rating: doneToday.rating,
-        templateName: (doneToday.workout_templates as any)?.name ?? null,
-        exerciseCount: ((doneToday.session_exercises as any[]) ?? []).length,
-        prItems,
-      };
-    }
-
-    if (schedule) {
-      const wt = schedule.workout_templates as any;
-      if (wt) {
-        const exercises = ((wt.template_exercises ?? []) as any[])
-          .sort((a: any, b: any) => a.order - b.order)
-          .map((te: any) => ({
-            name: te.exercises?.name ?? "",
-            muscleGroup: te.exercises?.muscle_group ?? "",
-          }));
-
-        todayTemplate = {
-          id: wt.id,
-          name: wt.name,
-          exercises,
-        };
-      }
-    }
+  let detail = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone });
+  let text: React.ReactNode;
+  if (state.kind === "active") {
+    detail = startedAgo(state.session.startedAt, now);
+    text = activeText(state.session.exercises, units);
+  }
+  if (state.kind === "done") {
+    const { session } = state;
+    detail = [session.name ?? "Workout", session.endedAt && formatMinutes(workoutSeconds(session))].filter(Boolean).join(", ");
+    const lifted = session.volume > 0 ? `You lifted ${formatWeight(Math.round(session.volume), units.weightUnit)}` : "";
+    text = (
+      <Suspense fallback={lifted ? `${lifted}.` : "\u00a0"}>
+        <DoneText session={session} lifted={lifted} userId={user.id} db={db} />
+      </Suspense>
+    );
   }
 
   return (
-    <div className="space-y-4 p-4 pt-6">
+    <>
       <HomeRefresher />
-      <header>
-        <p className="text-sm text-muted-foreground">{today}</p>
-        <h1 className="text-2xl font-bold">Hey, {firstName} 👋</h1>
-      </header>
-
-      {activeSession ? (
-        <ResumeWorkoutBanner
-          sessionId={activeSession.id}
-          startedAt={activeSession.started_at}
-        />
-      ) : null}
-
-      {completedToday ? (
-        <>
-          <TodayWorkoutSummaryCard
-            sessionId={completedToday.id}
-            startedAt={completedToday.startedAt}
-            endedAt={completedToday.endedAt}
-            totalVolume={completedToday.totalVolume}
-            rating={completedToday.rating}
-            templateName={completedToday.templateName}
-            exerciseCount={completedToday.exerciseCount}
-            prItems={completedToday.prItems}
-          />
-          <div className="space-y-2 pt-1">
-            <p className="text-center text-xs text-muted-foreground">Want another session?</p>
-            <StartWorkoutButton variant="outline" />
-          </div>
-        </>
-      ) : (
-        <>
-          {todayTemplate ? (
-            <TodayWorkoutCard
-              templateId={todayTemplate.id}
-              templateName={todayTemplate.name}
-              exercises={todayTemplate.exercises}
-            />
-          ) : null}
-
-          <Empty>
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <Dumbbell />
-              </EmptyMedia>
-              <EmptyTitle>
-                {todayTemplate ? "Or start a different workout" : "Ready to train?"}
-              </EmptyTitle>
-              <EmptyDescription>Start a blank session or choose a template</EmptyDescription>
-            </EmptyHeader>
-            <EmptyContent>
-              <StartWorkoutButton variant={todayTemplate ? "outline" : "default"} />
-            </EmptyContent>
-          </Empty>
-        </>
-      )}
-    </div>
+      <HomeView state={state} detail={detail} text={text} />
+    </>
   );
+}
+
+/** Finding new bests takes a few more queries, which the page doesn't wait for. */
+async function DoneText({ session, lifted, userId, db }: {
+  session: CompletedSession;
+  lifted: string;
+  userId: string;
+  db: NeonPostgrestClient;
+}) {
+  const [workout, records] = await Promise.all([
+    fetchWorkout(session.id, userId, db),
+    getSessionRecords(session.id, userId, db),
+  ]).catch(() => [null, []] as const);
+  if (!workout) return lifted ? `${lifted}.` : null;
+  const ids = [...new Set(records.map((r) => r.exerciseId))];
+  const comparison = ids.length > 0 ? await fetchComparison(workout, ids, userId, db).catch(() => null) : null;
+  const [best] = comparison ? newBests(workout, [...records], comparison.earlier) : [];
+  const count = workingSetsOf(workout).length;
+  const start = lifted || `You finished ${count} ${count === 1 ? "set" : "sets"}`;
+  return best ? `${start} and set a new best on ${midSentence(best.exerciseName)}.` : `${start}.`;
 }

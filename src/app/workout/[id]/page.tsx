@@ -5,10 +5,13 @@ import { WorkoutScreen } from "./workout-screen";
 
 export default async function WorkoutPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ pick?: string }>;
 }) {
   const { id } = await params;
+  const { pick } = await searchParams;
   const db = await createClient();
 
   const user = await getCurrentUser();
@@ -26,5 +29,5 @@ export default async function WorkoutPage({
   if (!session) notFound();
   if (session.status === "completed") redirect("/");
 
-  return <WorkoutScreen sessionId={id} />;
+  return <WorkoutScreen sessionId={id} pickFirst={pick !== undefined} />;
 }

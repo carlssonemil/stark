@@ -36,129 +36,111 @@ summary {
 
 @custom-variant dark (&:is(.dark *));
 
+/* The palette from docs/superpowers/specs/2026-12-22-redesign-design.md */
 :root {
-  --background: oklch(0.9851 0 0);
-  --foreground: oklch(0 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2046 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0 0 0);
-  --primary: oklch(0.58 0.19 48);
-  --primary-foreground: oklch(0.97 0.02 48);
-  --secondary: oklch(0.94 0 0);
-  --secondary-foreground: oklch(0.25 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.44 0 0);
-  --accent: oklch(0.9214 0.0248 48);
-  --accent-foreground: oklch(0.2571 0.1161 48);
-  --destructive: oklch(0.58 0.22 27);
-  --destructive-foreground: oklch(0.97 0.02 48);
-  --border: oklch(0.92 0 0);
-  --input: oklch(0.94 0 0);
-  --ring: oklch(0.58 0.19 48);
-  --chart-1: oklch(0.90 0.03 48);
-  --chart-2: oklch(0.77 0.09 48);
-  --chart-3: oklch(0.66 0.14 48);
-  --chart-4: oklch(0.58 0.19 48);
-  --chart-5: oklch(0.30 0.14 48);
-  --sidebar: oklch(1 0 0);
-  --sidebar-foreground: oklch(0.2046 0 0);
-  --sidebar-primary: oklch(0.58 0.19 48);
-  --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.9214 0.0248 48);
-  --sidebar-accent-foreground: oklch(0.2571 0.1161 48);
-  --sidebar-border: oklch(0.92 0 0);
-  --sidebar-ring: oklch(0.58 0.19 48);
-  --font-sans: Inter, sans-serif;
-  --font-serif: Noto Serif Georgian, ui-serif, serif;
+  --background: #FCFCFC;
+  --foreground: #141414;
+  --page: #F1F1F1;
+  --card: #FFFFFF;
+  --card-foreground: #141414;
+  --secondary: #F1F1F1;
+  --secondary-foreground: #141414;
+  --raised: #E3E3E3;
+  --muted: #E3E3E3;
+  --muted-foreground: #636363;
+  --accent: #E3E3E3;
+  --accent-foreground: #141414;
+  --popover: #F1F1F1;
+  --popover-foreground: #141414;
+  --sheet: #F1F1F1;
+  --sheet-group: #FFFFFF;
+  --sheet-raised: #E3E3E3;
+  --sheet-line: #E4E4E4;
+  --primary: #CE1B2B;
+  --primary-foreground: #FFFFFF;
+  --destructive: #CE1B2B;
+  --destructive-foreground: #FFFFFF;
+  --border: #E4E4E4;
+  --input: #E3E3E3;
+  --ring: #141414;
+  --chart-1: color-mix(in srgb, var(--primary) 20%, var(--raised));
+  --chart-2: color-mix(in srgb, var(--primary) 40%, var(--raised));
+  --chart-3: color-mix(in srgb, var(--primary) 60%, var(--raised));
+  --chart-4: color-mix(in srgb, var(--primary) 80%, var(--raised));
+  --chart-5: var(--primary);
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-  --radius: 0.5rem;
-  --shadow-x: 0.25px;
-  --shadow-y: 1px;
-  --shadow-blur: 3px;
-  --shadow-spread: 0px;
-  --shadow-opacity: 0.15;
-  --shadow-color: oklch(0.2571 0.1161 48);
-  --shadow-2xs: 0.25px 1px 3px 0px oklch(0.2571 0.1161 48 / 0.07);
-  --shadow-xs: 0.25px 1px 3px 0px oklch(0.2571 0.1161 48 / 0.07);
-  --shadow-sm: 0.25px 1px 3px 0px oklch(0.2571 0.1161 48 / 0.15), 0.25px 1px 2px -1px oklch(0.2571 0.1161 48 / 0.15);
-  --shadow: 0.25px 1px 3px 0px oklch(0.2571 0.1161 48 / 0.15), 0.25px 1px 2px -1px oklch(0.2571 0.1161 48 / 0.15);
-  --shadow-md: 0.25px 1px 3px 0px oklch(0.2571 0.1161 48 / 0.15), 0.25px 2px 4px -1px oklch(0.2571 0.1161 48 / 0.15);
-  --shadow-lg: 0.25px 1px 3px 0px oklch(0.2571 0.1161 48 / 0.15), 0.25px 4px 6px -1px oklch(0.2571 0.1161 48 / 0.15);
-  --shadow-xl: 0.25px 1px 3px 0px oklch(0.2571 0.1161 48 / 0.15), 0.25px 8px 10px -1px oklch(0.2571 0.1161 48 / 0.15);
-  --shadow-2xl: 0.25px 1px 3px 0px oklch(0.2571 0.1161 48 / 0.38);
-  --tracking-normal: 0em;
-  --spacing: 0.25rem;
+  --radius: 1.25rem;
 }
 
 .dark {
-  --background: oklch(0.09 0.004 38);
-  --foreground: oklch(1 0 0);
-  --card: oklch(0.1448 0 0);
-  --card-foreground: oklch(0.9461 0 0);
-  --popover: oklch(0.1448 0 0);
-  --popover-foreground: oklch(1 0 0);
-  --primary: oklch(0.58 0.19 48);
-  --primary-foreground: oklch(0.97 0.02 48);
-  --secondary: oklch(0.25 0 0);
-  --secondary-foreground: oklch(0.94 0 0);
-  --muted: oklch(0.23 0 0);
-  --muted-foreground: oklch(0.72 0 0);
-  --accent: oklch(0.32 0 0);
-  --accent-foreground: oklch(0.9214 0.0248 48);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.97 0.02 48);
-  --border: oklch(0.26 0 0);
-  --input: oklch(0.32 0 0);
-  --ring: oklch(0.58 0.19 48);
-  --chart-1: oklch(0.90 0.03 48);
-  --chart-2: oklch(0.77 0.09 48);
-  --chart-3: oklch(0.66 0.14 48);
-  --chart-4: oklch(0.58 0.19 48);
-  --chart-5: oklch(0.30 0.14 48);
-  --sidebar: oklch(0.1448 0 0);
-  --sidebar-foreground: oklch(0.9461 0 0);
-  --sidebar-primary: oklch(0.58 0.19 48);
-  --sidebar-primary-foreground: oklch(0.97 0.02 48);
-  --sidebar-accent: oklch(0.32 0 0);
-  --sidebar-accent-foreground: oklch(0.9214 0.0248 48);
-  --sidebar-border: oklch(0.26 0 0);
-  --sidebar-ring: oklch(0.58 0.19 48);
-  --font-sans: Inter, sans-serif;
-  --font-serif: Noto Serif Georgian, ui-serif, serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-  --radius: 0.5rem;
-  --shadow-x: 0.25px;
-  --shadow-y: 1px;
-  --shadow-blur: 3px;
-  --shadow-spread: 0px;
-  --shadow-opacity: 0.15;
-  --shadow-color: oklch(0.2571 0.1161 48);
-  --shadow-2xs: 0.25px 1px 3px 0px oklch(0.2571 0.1161 48 / 0.07);
-  --shadow-xs: 0.25px 1px 3px 0px oklch(0.2571 0.1161 48 / 0.07);
-  --shadow-sm: 0.25px 1px 3px 0px oklch(0.2571 0.1161 48 / 0.15), 0.25px 1px 2px -1px oklch(0.2571 0.1161 48 / 0.15);
-  --shadow: 0.25px 1px 3px 0px oklch(0.2571 0.1161 48 / 0.15), 0.25px 1px 2px -1px oklch(0.2571 0.1161 48 / 0.15);
-  --shadow-md: 0.25px 1px 3px 0px oklch(0.2571 0.1161 48 / 0.15), 0.25px 2px 4px -1px oklch(0.2571 0.1161 48 / 0.15);
-  --shadow-lg: 0.25px 1px 3px 0px oklch(0.2571 0.1161 48 / 0.15), 0.25px 4px 6px -1px oklch(0.2571 0.1161 48 / 0.15);
-  --shadow-xl: 0.25px 1px 3px 0px oklch(0.2571 0.1161 48 / 0.15), 0.25px 8px 10px -1px oklch(0.2571 0.1161 48 / 0.15);
-  --shadow-2xl: 0.25px 1px 3px 0px oklch(0.2571 0.1161 48 / 0.38);
+  --background: #0C0C0C;
+  --foreground: #F7F7F7;
+  --page: #0C0C0C;
+  --card: #1A1A1A;
+  --card-foreground: #F7F7F7;
+  --secondary: #1A1A1A;
+  --secondary-foreground: #F7F7F7;
+  --raised: #2A2A2A;
+  --muted: #2A2A2A;
+  --muted-foreground: #A3A3A3;
+  --accent: #2A2A2A;
+  --accent-foreground: #F7F7F7;
+  --popover: #141414;
+  --popover-foreground: #F7F7F7;
+  --sheet: #141414;
+  --sheet-group: #202020;
+  --sheet-raised: #343434;
+  --sheet-line: #303030;
+  --primary: #DB2636;
+  --primary-foreground: #FFFFFF;
+  --destructive: #FF6B74;
+  --destructive-foreground: #0C0C0C;
+  --border: #2B2B2B;
+  --input: #2A2A2A;
+  --ring: #F7F7F7;
+  --chart-1: color-mix(in srgb, var(--primary) 20%, var(--raised));
+  --chart-2: color-mix(in srgb, var(--primary) 40%, var(--raised));
+  --chart-3: color-mix(in srgb, var(--primary) 60%, var(--raised));
+  --chart-4: color-mix(in srgb, var(--primary) 80%, var(--raised));
+  --chart-5: var(--primary);
+}
+
+/* Sheets are one step lighter, so everything inside them moves up a step. */
+.in-sheet {
+  --background: var(--sheet);
+  --card: var(--sheet-group);
+  --secondary: var(--sheet-group);
+  --raised: var(--sheet-raised);
+  --border: var(--sheet-line);
+}
+
+/* Pages that are mostly lists: grey with white groups in light mode. */
+.list-page {
+  --background: var(--page);
+  --secondary: var(--card);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-page: var(--page);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
+  --color-raised: var(--raised);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-sheet: var(--sheet);
+  --color-sheet-group: var(--sheet-group);
+  --color-sheet-raised: var(--sheet-raised);
+  --color-sheet-line: var(--sheet-line);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
@@ -169,32 +151,16 @@ summary {
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
 
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
-  --font-serif: var(--font-serif);
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-sm: calc(var(--radius) - 12px);
+  --radius-md: calc(var(--radius) - 8px);
+  --radius-lg: calc(var(--radius) - 4px);
+  --radius-xl: var(--radius);
 
-  --shadow-2xs: var(--shadow-2xs);
-  --shadow-xs: var(--shadow-xs);
-  --shadow-sm: var(--shadow-sm);
-  --shadow: var(--shadow);
-  --shadow-md: var(--shadow-md);
-  --shadow-lg: var(--shadow-lg);
-  --shadow-xl: var(--shadow-xl);
-  --shadow-2xl: var(--shadow-2xl);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @layer base {
@@ -203,5 +169,24 @@ summary {
   }
   body {
     @apply bg-background text-foreground;
+    /* Covers the navigation and the edges of wide screens too. */
+    &:has(.list-page) {
+      background-color: var(--page);
+    }
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Inter's tabular numbers also widen hyphens, as in "Ready-made". */
+  h1,
+  h2,
+  h3 {
+    font-variant-numeric: normal;
+  }
+  h1,
+  h2,
+  h3,
+  p,
+  small {
+    text-wrap: balance;
   }
 }

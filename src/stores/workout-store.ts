@@ -1,19 +1,15 @@
 import { create } from "zustand";
 import { getCurrentUser } from "@/lib/auth/browser-session";
 import { createClient } from "@/lib/db/client";
+import { uuid } from "@/lib/utils";
+import { detectAndSavePRs } from "@/lib/workout/detect-prs";
 import { applyDoubleProgression, topSetForProgression, lastSetAtTopWeight, DEFAULT_PROGRESSION_REP_TARGET } from "@/lib/workout/progression";
+import { exerciseFromRow, SESSION_EXERCISE_COLUMNS } from "@/lib/workout/session-row";
 import { groupExercises } from "@/lib/workout/superset";
+import { createSetSaver } from "./set-saver";
+import { useTimerStore } from "./timer-store";
 
-function uuid(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  // Fallback for non-secure contexts (e.g. HTTP on mobile dev)
-  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
-  });
-}
+export type TrackingType = "weight_reps" | "duration" | "cardio";
 
 export type WorkoutSet = {
   localId: string;
@@ -24,6 +20,17 @@ export type WorkoutSet = {
   rir: number | null;
   isWarmup: boolean;
   completed: boolean;
+  /** When the set was finished. */
+  completedAt?: string | null;
+  durationSeconds: number | null;
+  distance: number | null;
+  incline: number | null;
+};
+
+export type PreviousSet = {
+  weight: number;
+  reps: number;
+  rir: number | null;
   durationSeconds: number | null;
   distance: number | null;
   incline: number | null;
@@ -35,14 +42,23 @@ export type WorkoutExercise = {
   name: string;
   muscleGroup: string;
   equipment: string;
-  trackingType: 'weight_reps' | 'duration' | 'cardio';
+  trackingType: TrackingType;
   order: number;
   supersetGroup: number | null;
   restSeconds: number;
   progressionIncrement: number;
   isMaxedOut: boolean;
   sets: WorkoutSet[];
-  previousSets: Array<{ weight: number; reps: number; rir: number | null; durationSeconds: number | null; distance: number | null; incline: number | null }> | null;
+  previousSets: PreviousSet[] | null;
+};
+
+/** An exercise as the database returns it. */
+export type ExerciseRow = {
+  id: string;
+  name: string;
+  muscle_group: string;
+  equipment: string;
+  tracking_type?: string;
 };
 
 type WorkoutState = {
@@ -51,43 +67,45 @@ type WorkoutState = {
   status: "idle" | "active";
   startedAt: Date | null;
   templateId: string | null;
+  /** The template's name, or null for a workout without one. */
+  templateName: string | null;
   initialTemplateExerciseIds: string[];
   progressionRepTarget: number;
 };
 
+type SetUpdates = Partial<
+  Pick<WorkoutSet, "weight" | "reps" | "rir" | "isWarmup" | "durationSeconds" | "distance" | "incline">
+>;
+
 type WorkoutActions = {
   initSession: (sessionId: string) => void;
-  loadSession: (sessionId: string) => Promise<void>;
-  startFromTemplate: (templateId: string, defaultRestSeconds?: number, progressionRepTarget?: number) => Promise<string | null>;
-  addExercise: (exercise: {
-    id: string;
-    name: string;
-    muscle_group: string;
-    equipment: string;
-  }, restSeconds?: number) => Promise<void>;
+  /** Rejects when the workout can't be loaded, and then changes nothing. */
+  loadSession: (sessionId: string, progressionRepTarget?: number) => Promise<void>;
+  /** Resolves to the workout's id. Rejects when it can't be started, and then leaves nothing behind. */
+  startFromTemplate: (templateId: string, defaultRestSeconds?: number, progressionRepTarget?: number) => Promise<string>;
+  /** Adds all or none. Rejects when they can't be saved. */
+  addExercises: (exercises: ExerciseRow[], restSeconds?: number) => Promise<void>;
+  /** Rejects when it can't be deleted, and then puts it back. */
   removeExercise: (sessionExerciseId: string) => Promise<void>;
-  swapExercise: (
-    sessionExerciseId: string,
-    newExercise: { id: string; name: string; muscle_group: string; equipment: string; tracking_type?: string },
-    restSeconds?: number
-  ) => Promise<void>;
+  /** Rejects when it can't be saved, and then changes nothing. */
+  swapExercise: (sessionExerciseId: string, newExercise: ExerciseRow, restSeconds?: number) => Promise<void>;
   setExerciseRestSeconds: (sessionExerciseId: string, seconds: number) => Promise<void>;
   setExerciseProgressionIncrement: (sessionExerciseId: string, increment: number) => Promise<void>;
   setExerciseMaxedOut: (sessionExerciseId: string, isMaxedOut: boolean) => Promise<void>;
-  reorderExercises: (activeId: string, overId: string) => Promise<void>;
   addSet: (sessionExerciseId: string) => Promise<void>;
   addWarmupSet: (sessionExerciseId: string) => Promise<void>;
-  toggleWarmup: (sessionExerciseId: string, localId: string) => void;
-  updateSet: (
-    sessionExerciseId: string,
-    localId: string,
-    updates: Partial<Pick<WorkoutSet, "weight" | "reps" | "rir" | "isWarmup" | "durationSeconds" | "distance" | "incline">>
-  ) => void;
+  updateSet: (sessionExerciseId: string, localId: string, updates: SetUpdates) => void;
+  /** Resolves to the set's id, or null when it couldn't be saved and was reopened. */
   completeSet: (sessionExerciseId: string, localId: string) => Promise<string | null>;
-  uncompleteSet: (sessionExerciseId: string, localId: string) => Promise<void>;
-  deleteSet: (sessionExerciseId: string, localId: string) => Promise<void>;
+  /** Resolves to false when it failed and the set is finished again. */
+  uncompleteSet: (sessionExerciseId: string, localId: string) => Promise<boolean>;
+  /** Resolves to false when it failed and the set was put back. */
+  deleteSet: (sessionExerciseId: string, localId: string) => Promise<boolean>;
+  /** Waits for every change to a set to reach the database. */
+  flushSaves: () => Promise<void>;
   groupAsSuperset: (ids: string[]) => Promise<void>;
   ungroupSuperset: (sessionExerciseId: string) => Promise<void>;
+  /** Deletes the workout. Rejects when that fails, and then changes nothing. */
   cancelWorkout: () => Promise<void>;
   endWorkout: () => Promise<string | null>;
   reset: () => void;
@@ -99,19 +117,30 @@ const initialState: WorkoutState = {
   status: "idle",
   startedAt: null,
   templateId: null,
+  templateName: null,
   initialTemplateExerciseIds: [],
   progressionRepTarget: DEFAULT_PROGRESSION_REP_TARGET,
 };
 
-async function fetchPreviousSets(
-  db: ReturnType<typeof createClient>,
-  exerciseId: string,
-  userId: string
-): Promise<Array<{ weight: number; reps: number; rir: number | null; durationSeconds: number | null; distance: number | null; incline: number | null }> | null> {
+type Db = ReturnType<typeof createClient>;
+
+const END_TIMEOUT_MS = 15_000;
+
+/** Rejects when it takes too long. A bad connection can otherwise hang for minutes. */
+function inTime<T>(work: PromiseLike<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const tooLong = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("Took too long")), END_TIMEOUT_MS);
+  });
+  return Promise.race([work, tooLong]).finally(() => clearTimeout(timer));
+}
+
+async function fetchPreviousSets(db: Db, exerciseId: string, userId: string): Promise<PreviousSet[] | null> {
   // sets!inner requires a matching, completed, non-warmup set to exist, so a
   // session_exercise left empty (exercise added but never logged, or an
   // orphaned row from a removed exercise) is skipped in favor of the most
-  // recent session that actually has data.
+  // recent session that actually has data. Sorted by the workout's date, since
+  // imported rows were all created on the day of the import.
   const { data: ses } = await db
     .from("session_exercises")
     .select("id, workout_sessions!inner(user_id, status, started_at), sets!inner(id)")
@@ -120,7 +149,7 @@ async function fetchPreviousSets(
     .eq("workout_sessions.status", "completed")
     .eq("sets.is_warmup", false)
     .not("sets.completed_at", "is", null)
-    .order("started_at", { ascending: false })
+    .order("workout_sessions(started_at)", { ascending: false })
     .limit(1);
 
   if (!ses?.length) return null;
@@ -128,13 +157,13 @@ async function fetchPreviousSets(
   const { data: sets } = await db
     .from("sets")
     .select("weight, reps, rir, duration_seconds, distance, incline")
-    .eq("session_exercise_id", (ses as any[])[0].id)
+    .eq("session_exercise_id", ses[0].id)
     .eq("is_warmup", false)
     .not("completed_at", "is", null)
     .order("set_number");
 
   return sets?.length
-    ? (sets as any[]).map((s) => ({
+    ? sets.map((s) => ({
         weight: s.weight,
         reps: s.reps,
         rir: s.rir,
@@ -150,6 +179,85 @@ function roundToIncrement(value: number, increment: number): number {
   return Math.round(value / increment) * increment;
 }
 
+const newSet = (values: Partial<WorkoutSet>): WorkoutSet => ({
+  localId: uuid(),
+  dbId: null,
+  setNumber: 1,
+  weight: 0,
+  reps: 0,
+  rir: null,
+  isWarmup: false,
+  completed: false,
+  completedAt: null,
+  durationSeconds: null,
+  distance: null,
+  incline: null,
+  ...values,
+});
+
+const warmupFor = (working: WorkoutSet | undefined, increment: number) =>
+  newSet({
+    setNumber: 0,
+    isWarmup: true,
+    weight: roundToIncrement((working?.weight ?? 0) * 0.45, increment),
+    reps: working?.reps ?? 0,
+  });
+
+/** The rest belongs to an exercise, so it goes away with it. */
+function endRestOf(sessionExerciseId: string) {
+  const timer = useTimerStore.getState();
+  if (timer.sessionExerciseId === sessionExerciseId) timer.skip();
+}
+
+/** The sets to do today, filled in from last time. */
+function planSets(options: {
+  previousSets: PreviousSet[] | null;
+  count: number;
+  trackingType: TrackingType;
+  increment: number;
+  repTarget: number;
+  isMaxedOut: boolean;
+}): WorkoutSet[] {
+  const { previousSets, count, trackingType, increment, repTarget, isMaxedOut } = options;
+  const top = topSetForProgression(previousSets);
+  const last = top ? lastSetAtTopWeight(previousSets, top.weight) : undefined;
+  const { weight, reps } = applyDoubleProgression(top, last, trackingType, increment, repTarget, isMaxedOut);
+  const working = Array.from({ length: count }, (_, i) =>
+    newSet({
+      setNumber: i + 1,
+      weight,
+      reps,
+      durationSeconds: previousSets?.[i]?.durationSeconds ?? null,
+      distance: previousSets?.[i]?.distance ?? null,
+      incline: previousSets?.[i]?.incline ?? null,
+    })
+  );
+  return trackingType === "weight_reps" && weight > 0 ? [warmupFor(working[0], increment), ...working] : working;
+}
+
+/** Saves planned sets in one go. A set that fails is saved the next time it changes. */
+async function insertSets(db: Db, sessionExerciseId: string, sets: WorkoutSet[]): Promise<WorkoutSet[]> {
+  const { data } = await db
+    .from("sets")
+    .insert(sets.map((s) => ({
+      session_exercise_id: sessionExerciseId,
+      set_number: s.setNumber,
+      weight: s.weight,
+      reps: s.reps,
+      rir: s.rir,
+      is_warmup: s.isWarmup,
+      duration_seconds: s.durationSeconds,
+      distance: s.distance,
+      incline: s.incline,
+      completed_at: null,
+    })))
+    .select("id, set_number, is_warmup");
+  return sets.map((s) => ({
+    ...s,
+    dbId: data?.find((r) => r.set_number === s.setNumber && r.is_warmup === s.isWarmup)?.id ?? null,
+  }));
+}
+
 // Sorts warmup sets to the front and renumbers working sets 1, 2, 3…
 function reorderAndRenumber(sets: WorkoutSet[]): WorkoutSet[] {
   const warmups = sets.filter((s) => s.isWarmup);
@@ -160,21 +268,15 @@ function reorderAndRenumber(sets: WorkoutSet[]): WorkoutSet[] {
   ];
 }
 
-const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
-
-function scheduleSave(localId: string, delay: number, fn: () => void): void {
-  const existing = saveTimers.get(localId);
-  if (existing) clearTimeout(existing);
-  saveTimers.set(localId, setTimeout(() => {
-    saveTimers.delete(localId);
-    fn();
-  }, delay));
-}
-
-function cancelSave(localId: string): void {
-  const t = saveTimers.get(localId);
-  if (t) { clearTimeout(t); saveTimers.delete(localId); }
-}
+type TemplateExerciseRow = {
+  exercise_id: string;
+  order: number;
+  superset_group: number | null;
+  target_sets: number | null;
+  progression_increment: number | null;
+  is_maxed_out: boolean | null;
+  exercises: { name: string; muscle_group: string; equipment: string; tracking_type: TrackingType } | null;
+};
 
 function fisherYates<T>(arr: T[]): void {
   for (let i = arr.length - 1; i > 0; i--) {
@@ -183,32 +285,28 @@ function fisherYates<T>(arr: T[]): void {
   }
 }
 
-function shuffleExercisesGrouped(exercises: any[]): any[] {
+function shuffleExercisesGrouped(exercises: TemplateExerciseRow[]): TemplateExerciseRow[] {
   // Group into atomic units: standalone exercises or superset blocks
-  const supersetMap = new Map<number, any[]>();
-  const standalone: any[] = [];
+  const supersetMap = new Map<number, TemplateExerciseRow[]>();
+  const units: { equipment: string; exercises: TemplateExerciseRow[] }[] = [];
   for (const ex of exercises) {
-    if (ex.superset_group !== null && ex.superset_group !== undefined) {
-      if (!supersetMap.has(ex.superset_group)) supersetMap.set(ex.superset_group, []);
-      supersetMap.get(ex.superset_group)!.push(ex);
+    if (ex.superset_group === null) {
+      units.push({ equipment: ex.exercises?.equipment ?? "other", exercises: [ex] });
+      continue;
+    }
+    const members = supersetMap.get(ex.superset_group);
+    if (members) {
+      members.push(ex);
     } else {
-      standalone.push(ex);
+      const group = [ex];
+      supersetMap.set(ex.superset_group, group);
+      units.push({ equipment: ex.exercises?.equipment ?? "other", exercises: group });
     }
   }
-  for (const g of supersetMap.values()) g.sort((a, b) => a.order - b.order);
-
-  type Unit = { equipment: string; exercises: any[] };
-  const units: Unit[] = [
-    ...standalone.map((ex) => ({ equipment: (ex.exercises?.equipment ?? ex.equipment ?? 'other') as string, exercises: [ex] })),
-    ...Array.from(supersetMap.values()).map((g) => ({ equipment: (g[0].exercises?.equipment ?? g[0].equipment ?? 'other') as string, exercises: g })),
-  ];
 
   // Group units by equipment type
-  const byEquipment = new Map<string, Unit[]>();
-  for (const u of units) {
-    if (!byEquipment.has(u.equipment)) byEquipment.set(u.equipment, []);
-    byEquipment.get(u.equipment)!.push(u);
-  }
+  const byEquipment = new Map<string, typeof units>();
+  for (const u of units) byEquipment.set(u.equipment, [...(byEquipment.get(u.equipment) ?? []), u]);
 
   // Shuffle within each equipment group, then shuffle the groups
   for (const group of byEquipment.values()) fisherYates(group);
@@ -218,568 +316,392 @@ function shuffleExercisesGrouped(exercises: any[]): any[] {
   return groups.flat().flatMap((u) => u.exercises);
 }
 
-export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get) => ({
-  ...initialState,
+export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get) => {
+  const findExercise = (sessionExerciseId: string) =>
+    get().exercises.find((e) => e.sessionExerciseId === sessionExerciseId);
 
-  initSession: (sessionId) => {
-    set({ sessionId, status: "active", startedAt: new Date() });
-  },
-
-  startFromTemplate: async (templateId, defaultRestSeconds = 60, progressionRepTarget = DEFAULT_PROGRESSION_REP_TARGET) => {
-    const db = createClient();
-    const user = await getCurrentUser();
-    if (!user) return null;
-
-    const { data: session, error } = await db
-      .from("workout_sessions")
-      .insert({ user_id: user.id, template_id: templateId, status: "active" })
-      .select("id")
-      .single();
-
-    if (error || !session) return null;
-    const sessionId = (session as any).id;
-
-    const [{ data: templateMeta }, { data: templateExercisesRaw }] = await Promise.all([
-      db.from("workout_templates").select("randomize_order").eq("id", templateId).single(),
-      db
-        .from("template_exercises")
-        .select(
-          "exercise_id, order, superset_group, target_sets, rest_seconds, progression_increment, is_maxed_out, exercises(id, name, muscle_group, equipment, tracking_type)"
-        )
-        .eq("template_id", templateId)
-        .order("order"),
-    ]);
-
-    if (!templateExercisesRaw || templateExercisesRaw.length === 0) {
-      set({ sessionId, status: "active", startedAt: new Date(), templateId, initialTemplateExerciseIds: [] });
-      return sessionId;
-    }
-
-    let orderedExercises: any[] = templateExercisesRaw as any[];
-    if ((templateMeta as any)?.randomize_order) {
-      orderedExercises = shuffleExercisesGrouped(orderedExercises);
-    }
-    // Reassign order values 0, 1, 2, … after any shuffle
-    orderedExercises = orderedExercises.map((te, i) => ({ ...te, order: i }));
-
-    const templateExercises = orderedExercises;
-
-    // Insert session_exercises
-    const { data: sessionExercises } = await db
-      .from("session_exercises")
-      .insert(
-        (templateExercises as any[]).map((te) => ({
-          session_id: sessionId,
-          exercise_id: te.exercise_id,
-          order: te.order,
-          superset_group: te.superset_group,
-          rest_seconds: defaultRestSeconds,
-          progression_increment: te.progression_increment ?? 2.5,
-          is_maxed_out: te.is_maxed_out ?? false,
-        }))
-      )
-      .select("id, exercise_id, order, superset_group, rest_seconds, progression_increment, is_maxed_out");
-
-    if (!sessionExercises) return null;
-
-    const seByOrder = new Map(
-      (sessionExercises as any[]).map((se) => [se.order, se])
-    );
-
-    const exercises: WorkoutExercise[] = await Promise.all(
-      (templateExercises as any[]).map(async (te) => {
-        const se = seByOrder.get(te.order);
-        const previousSets = await fetchPreviousSets(db, te.exercise_id, user.id);
-        const targetSets: number = te.target_sets ?? 3;
-        const trackingType = ((te.exercises as any)?.tracking_type ?? 'weight_reps') as 'weight_reps' | 'duration' | 'cardio';
-        const increment: number = se?.progression_increment ?? 2.5;
-        const isMaxedOut: boolean = se?.is_maxed_out ?? false;
-
-        const topPrev = topSetForProgression(previousSets);
-        const lastPrev = topPrev ? lastSetAtTopWeight(previousSets, topPrev.weight) : undefined;
-        const setsBase = Array.from({ length: targetSets }, (_, i) => {
-          const { weight, reps } = applyDoubleProgression(topPrev, lastPrev, trackingType, increment, progressionRepTarget, isMaxedOut);
-          return {
-            localId: uuid(),
-            dbId: null as string | null,
-            setNumber: i + 1,
-            weight,
-            reps,
-            rir: null,
-            isWarmup: false,
-            completed: false,
-            durationSeconds: previousSets?.[i]?.durationSeconds ?? null,
-            distance: previousSets?.[i]?.distance ?? null,
-            incline: previousSets?.[i]?.incline ?? null,
-          };
-        });
-
-        const warmupBase = (trackingType === 'weight_reps' && (setsBase[0]?.weight ?? 0) > 0)
-          ? [{
-              localId: uuid(),
-              dbId: null as string | null,
-              setNumber: 0,
-              weight: roundToIncrement(setsBase[0].weight * 0.45, increment),
-              reps: setsBase[0].reps,
-              rir: null,
-              isWarmup: true,
-              completed: false,
-              durationSeconds: null,
-              distance: null,
-              incline: null,
-            }]
-          : [];
-
-        const allSetsBase = [...warmupBase, ...setsBase];
-
-        const { data: insertedSets } = await db
-          .from("sets")
-          .insert(allSetsBase.map((s) => ({
-            session_exercise_id: se?.id ?? "",
-            set_number: s.setNumber,
-            weight: s.weight,
-            reps: s.reps,
-            rir: s.rir,
-            is_warmup: s.isWarmup,
-            duration_seconds: s.durationSeconds,
-            distance: s.distance,
-            incline: s.incline,
-            completed_at: null,
-          })))
-          .select("id, set_number, is_warmup");
-
-        const sets: WorkoutSet[] = allSetsBase.map((s) => ({
-          ...s,
-          dbId: (insertedSets as any[] | null)?.find(
-            (r) => r.set_number === s.setNumber && r.is_warmup === s.isWarmup
-          )?.id ?? null,
-        }));
-
-        return {
-          sessionExerciseId: se?.id ?? "",
-          exerciseId: te.exercise_id,
-          name: (te.exercises as any)?.name ?? "",
-          muscleGroup: (te.exercises as any)?.muscle_group ?? "",
-          equipment: (te.exercises as any)?.equipment ?? "",
-          trackingType,
-          order: te.order,
-          supersetGroup: te.superset_group,
-          restSeconds: se?.rest_seconds ?? defaultRestSeconds,
-          progressionIncrement: increment,
-          isMaxedOut,
-          sets,
-          previousSets,
-        };
-      })
-    );
-
-    const initialTemplateExerciseIds = exercises.map((e) => e.exerciseId);
-
-    set({
-      sessionId,
-      exercises,
-      status: "active",
-      startedAt: new Date(),
-      templateId,
-      initialTemplateExerciseIds,
-      progressionRepTarget,
-    });
-
-    return sessionId;
-  },
-
-  loadSession: async (sessionId) => {
-    const db = createClient();
-
-    const { data: sessionData } = await db
-      .from("workout_sessions")
-      .select("started_at")
-      .eq("id", sessionId)
-      .single();
-
-    const { data } = await db
-      .from("session_exercises")
-      .select(
-        "id, exercise_id, order, superset_group, rest_seconds, progression_increment, is_maxed_out, exercises(id, name, muscle_group, equipment, tracking_type), sets(id, set_number, weight, reps, rir, is_warmup, duration_seconds, distance, incline, completed_at)"
-      )
-      .eq("session_id", sessionId)
-      .order("order");
-
-    if (!data) return;
-
-    const exercises: WorkoutExercise[] = (data as any[]).map((se) => {
-      const rawSets = (se.sets ?? []).slice().sort((a: { is_warmup: boolean; set_number: number }, b: { is_warmup: boolean; set_number: number }) => {
-        if (a.is_warmup !== b.is_warmup) return a.is_warmup ? -1 : 1;
-        return a.set_number - b.set_number;
-      });
-
-      return {
-        sessionExerciseId: se.id,
-        exerciseId: se.exercise_id,
-        name: se.exercises?.name ?? "",
-        muscleGroup: se.exercises?.muscle_group ?? "",
-        equipment: se.exercises?.equipment ?? "",
-        trackingType: (se.exercises?.tracking_type ?? 'weight_reps') as 'weight_reps' | 'duration' | 'cardio',
-        order: se.order,
-        supersetGroup: se.superset_group,
-        restSeconds: se.rest_seconds ?? 120,
-        progressionIncrement: se.progression_increment ?? 2.5,
-        isMaxedOut: se.is_maxed_out ?? false,
-        sets: rawSets.map((s: any) => ({
-          localId: s.id,
-          dbId: s.id,
-          setNumber: s.set_number,
-          weight: s.weight,
-          reps: s.reps,
-          rir: s.rir,
-          isWarmup: s.is_warmup,
-          completed: s.completed_at !== null,
-          durationSeconds: s.duration_seconds ?? null,
-          distance: s.distance ?? null,
-          incline: s.incline ?? null,
-        })),
-        previousSets: null,
-      };
-    });
-
-    set({
-      sessionId,
-      exercises,
-      status: "active",
-      startedAt: sessionData ? new Date(sessionData.started_at) : new Date(),
-    });
-  },
-
-  addExercise: async (exercise, restSeconds = 120) => {
-    const { sessionId, exercises } = get();
-    if (!sessionId) return;
-
-    const db = createClient();
-    const order = exercises.length;
-
-    const { data: se, error } = await db
-      .from("session_exercises")
-      .insert({ session_id: sessionId, exercise_id: exercise.id, order, rest_seconds: restSeconds })
-      .select("id")
-      .single();
-
-    if (error || !se) return;
-
-    const user = await getCurrentUser();
-
-    let previousSets: WorkoutExercise["previousSets"] = null;
-    if (user) {
-      previousSets = await fetchPreviousSets(db, exercise.id, user.id);
-    }
-
-    const sessionExerciseId = (se as any).id;
-    const addTrackingType = (exercise as any).tracking_type ?? 'weight_reps';
-    const addIncrement = 2.5;
-    const addIsMaxedOut = false;
-    const addRepTarget = get().progressionRepTarget;
-    const addTopPrev = topSetForProgression(previousSets);
-    const addLastPrev = addTopPrev ? lastSetAtTopWeight(previousSets, addTopPrev.weight) : undefined;
-    const setsBase = previousSets
-      ? previousSets.map((prev, i) => {
-          const { weight, reps } = applyDoubleProgression(addTopPrev, addLastPrev, addTrackingType, addIncrement, addRepTarget, addIsMaxedOut);
-          return {
-            localId: uuid(),
-            dbId: null as string | null,
-            setNumber: i + 1,
-            weight,
-            reps,
-            rir: null,
-            isWarmup: false,
-            completed: false,
-            durationSeconds: prev.durationSeconds,
-            distance: prev.distance,
-            incline: prev.incline,
-          };
-        })
-      : [{
-          localId: uuid(),
-          dbId: null as string | null,
-          setNumber: 1,
-          weight: 0,
-          reps: 0,
-          rir: null,
-          isWarmup: false,
-          completed: false,
-          durationSeconds: null,
-          distance: null,
-          incline: null,
-        }];
-
-    const addWarmupBase = (addTrackingType === 'weight_reps' && (setsBase[0]?.weight ?? 0) > 0)
-      ? [{
-          localId: uuid(),
-          dbId: null as string | null,
-          setNumber: 0,
-          weight: roundToIncrement(setsBase[0].weight * 0.45, addIncrement),
-          reps: setsBase[0].reps,
-          rir: null,
-          isWarmup: true,
-          completed: false,
-          durationSeconds: null,
-          distance: null,
-          incline: null,
-        }]
-      : [];
-
-    const addAllSetsBase = [...addWarmupBase, ...setsBase];
-
-    const { data: insertedSets } = await db
-      .from("sets")
-      .insert(addAllSetsBase.map((s) => ({
-        session_exercise_id: sessionExerciseId,
-        set_number: s.setNumber,
-        weight: s.weight,
-        reps: s.reps,
-        rir: s.rir,
-        is_warmup: s.isWarmup,
-        duration_seconds: s.durationSeconds,
-        distance: s.distance,
-        incline: s.incline,
-        completed_at: null,
-      })))
-      .select("id, set_number, is_warmup");
-
-    const sets: WorkoutSet[] = addAllSetsBase.map((s) => ({
-      ...s,
-      dbId: (insertedSets as any[] | null)?.find(
-        (r) => r.set_number === s.setNumber && r.is_warmup === s.isWarmup
-      )?.id ?? null,
-    }));
-
-    set((state) => ({
-      exercises: [
-        ...state.exercises,
-        {
-          sessionExerciseId,
-          exerciseId: exercise.id,
-          name: exercise.name,
-          muscleGroup: exercise.muscle_group,
-          equipment: exercise.equipment,
-          trackingType: (addTrackingType) as 'weight_reps' | 'duration' | 'cardio',
-          order,
-          supersetGroup: null,
-          restSeconds,
-          progressionIncrement: addIncrement,
-          isMaxedOut: addIsMaxedOut,
-          sets,
-          previousSets,
-        },
-      ],
-    }));
-  },
-
-  removeExercise: async (sessionExerciseId) => {
-    const index = get().exercises.findIndex((e) => e.sessionExerciseId === sessionExerciseId);
-    if (index === -1) return;
-    const removed = get().exercises[index];
-    set((state) => ({
-      exercises: state.exercises.filter((e) => e.sessionExerciseId !== sessionExerciseId),
-    }));
-    const { sessionId } = get();
-    const db = createClient();
-    const { error } = await db.from("session_exercises").delete().eq("id", sessionExerciseId);
-    if (error && get().sessionId === sessionId) {
-      set((state) => ({ exercises: state.exercises.toSpliced(index, 0, removed) }));
-    }
-  },
-
-  swapExercise: async (sessionExerciseId, newExercise, restSeconds = 120) => {
-    const db = createClient();
-
-    await Promise.all([
-      db
-        .from("session_exercises")
-        .update({ exercise_id: newExercise.id, rest_seconds: restSeconds, is_maxed_out: false })
-        .eq("id", sessionExerciseId),
-      db.from("sets").delete().eq("session_exercise_id", sessionExerciseId),
-    ]);
-
-    const user = await getCurrentUser();
-
-    let previousSets: WorkoutExercise["previousSets"] = null;
-    if (user) {
-      previousSets = await fetchPreviousSets(db, newExercise.id, user.id);
-    }
-
-    const swapTrackingType = ((newExercise as any).tracking_type ?? 'weight_reps') as 'weight_reps' | 'duration' | 'cardio';
-    const swapIncrement = 2.5;
-    const swapIsMaxedOut = false;
-    const swapRepTarget = get().progressionRepTarget;
-    const swapTopPrev = topSetForProgression(previousSets);
-    const swapLastPrev = swapTopPrev ? lastSetAtTopWeight(previousSets, swapTopPrev.weight) : undefined;
-    const swapSetsBase = previousSets
-      ? previousSets.map((prev, i) => {
-          const { weight, reps } = applyDoubleProgression(swapTopPrev, swapLastPrev, swapTrackingType, swapIncrement, swapRepTarget, swapIsMaxedOut);
-          return {
-            localId: uuid(),
-            dbId: null as string | null,
-            setNumber: i + 1,
-            weight,
-            reps,
-            rir: null,
-            isWarmup: false,
-            completed: false,
-            durationSeconds: prev.durationSeconds,
-            distance: prev.distance,
-            incline: prev.incline,
-          };
-        })
-      : [{
-          localId: uuid(),
-          dbId: null as string | null,
-          setNumber: 1,
-          weight: 0,
-          reps: 0,
-          rir: null,
-          isWarmup: false,
-          completed: false,
-          durationSeconds: null,
-          distance: null,
-          incline: null,
-        }];
-
-    const swapWarmupBase = (swapTrackingType === 'weight_reps' && (swapSetsBase[0]?.weight ?? 0) > 0)
-      ? [{
-          localId: uuid(),
-          dbId: null as string | null,
-          setNumber: 0,
-          weight: roundToIncrement(swapSetsBase[0].weight * 0.45, swapIncrement),
-          reps: swapSetsBase[0].reps,
-          rir: null,
-          isWarmup: true,
-          completed: false,
-          durationSeconds: null,
-          distance: null,
-          incline: null,
-        }]
-      : [];
-
-    const swapAllSetsBase = [...swapWarmupBase, ...swapSetsBase];
-
-    const { data: swapInsertedSets } = await db
-      .from("sets")
-      .insert(swapAllSetsBase.map((s) => ({
-        session_exercise_id: sessionExerciseId,
-        set_number: s.setNumber,
-        weight: s.weight,
-        reps: s.reps,
-        rir: s.rir,
-        is_warmup: s.isWarmup,
-        duration_seconds: s.durationSeconds,
-        distance: s.distance,
-        incline: s.incline,
-        completed_at: null,
-      })))
-      .select("id, set_number, is_warmup");
-
-    const swapSets: WorkoutSet[] = swapAllSetsBase.map((s) => ({
-      ...s,
-      dbId: (swapInsertedSets as any[] | null)?.find(
-        (r) => r.set_number === s.setNumber && r.is_warmup === s.isWarmup
-      )?.id ?? null,
-    }));
-
+  const patchExercise = (sessionExerciseId: string, change: (e: WorkoutExercise) => Partial<WorkoutExercise>) =>
     set((state) => ({
       exercises: state.exercises.map((e) =>
-        e.sessionExerciseId === sessionExerciseId
-          ? {
-              ...e,
-              exerciseId: newExercise.id,
-              name: newExercise.name,
-              muscleGroup: newExercise.muscle_group,
-              equipment: newExercise.equipment,
-              trackingType: swapTrackingType,
-              progressionIncrement: swapIncrement,
-              isMaxedOut: swapIsMaxedOut,
-              restSeconds,
-              sets: swapSets,
-              previousSets,
-            }
-          : e
-      ),
-    }));
-  },
-
-  setExerciseRestSeconds: async (sessionExerciseId, seconds) => {
-    set((state) => ({
-      exercises: state.exercises.map((e) =>
-        e.sessionExerciseId === sessionExerciseId ? { ...e, restSeconds: seconds } : e
-      ),
-    }));
-    const db = createClient();
-    await db
-      .from("session_exercises")
-      .update({ rest_seconds: seconds })
-      .eq("id", sessionExerciseId);
-  },
-
-  setExerciseProgressionIncrement: async (sessionExerciseId, increment) => {
-    const { exercises, progressionRepTarget, templateId } = get();
-    const exercise = exercises.find((e) => e.sessionExerciseId === sessionExerciseId);
-    if (!exercise) return;
-
-    // Recalculate weights for uncompleted working sets in weight-progression mode
-    const setsToUpdate = exercise.sets
-      .filter((s) => {
-        if (s.isWarmup || s.completed) return false;
-        const prev = exercise.previousSets?.[s.setNumber - 1];
-        return prev != null && prev.reps >= progressionRepTarget;
-      })
-      .map((s) => {
-        const prev = exercise.previousSets![s.setNumber - 1];
-        return { ...s, weight: prev.weight + increment };
-      });
-
-    const updatedSetMap = new Map(setsToUpdate.map((s) => [s.localId, s]));
-
-    set((state) => ({
-      exercises: state.exercises.map((e) =>
-        e.sessionExerciseId !== sessionExerciseId ? e : {
-          ...e,
-          progressionIncrement: increment,
-          sets: e.sets.map((s) => updatedSetMap.get(s.localId) ?? s),
-        }
+        e.sessionExerciseId === sessionExerciseId ? { ...e, ...change(e) } : e
       ),
     }));
 
-    const db = createClient();
-    await Promise.all([
-      db
-        .from("session_exercises")
-        .update({ progression_increment: increment })
-        .eq("id", sessionExerciseId),
-      ...(templateId
-        ? [db
-            .from("template_exercises")
-            .update({ progression_increment: increment })
-            .eq("template_id", templateId)
-            .eq("exercise_id", exercise.exerciseId)]
-        : []),
-      ...setsToUpdate
-        .filter((s) => s.dbId)
-        .map((s) =>
-          db.from("sets").update({ weight: s.weight }).eq("id", s.dbId!)
+  const saver = createSetSaver({
+    find: (localId) => {
+      for (const e of get().exercises) {
+        const found = e.sets.find((s) => s.localId === localId);
+        if (found) return { sessionExerciseId: e.sessionExerciseId, set: found };
+      }
+    },
+    patch: (localId, changes) =>
+      set((state) => ({
+        exercises: state.exercises.map((e) =>
+          e.sets.some((s) => s.localId === localId)
+            ? { ...e, sets: e.sets.map((s) => (s.localId === localId ? { ...s, ...changes } : s)) }
+            : e
         ),
-    ]);
-  },
+      })),
+  });
 
-  setExerciseMaxedOut: async (sessionExerciseId, isMaxedOut) => {
-    const { exercises, progressionRepTarget, templateId } = get();
-    const exercise = exercises.find((e) => e.sessionExerciseId === sessionExerciseId);
-    if (!exercise) return;
+  const patchSet = (sessionExerciseId: string, localId: string, changes: Partial<WorkoutSet>) =>
+    patchExercise(sessionExerciseId, (e) => ({
+      sets: e.sets.map((s) => (s.localId === localId ? { ...s, ...changes } : s)),
+    }));
 
-    // Recalculate both weight and reps for uncompleted working sets — toggling
-    // maxed-out can change which branch of the progression governs the outcome,
-    // not just the increment amount.
-    const setsToUpdate = exercise.sets
-      .filter((s) => !s.isWarmup && !s.completed && exercise.previousSets?.[s.setNumber - 1] != null)
-      .map((s) => {
-        const prev = exercise.previousSets![s.setNumber - 1];
+  const replaceSets = (sessionExerciseId: string, changed: WorkoutSet[]) => {
+    const byId = new Map(changed.map((s) => [s.localId, s]));
+    patchExercise(sessionExerciseId, (e) => ({ sets: e.sets.map((s) => byId.get(s.localId) ?? s) }));
+  };
+
+  /** After a reload, looks up last time's sets again. The workout works without them. */
+  async function loadPreviousSets(sessionId: string) {
+    const user = await getCurrentUser();
+    if (!user) return;
+    const db = createClient();
+    await Promise.all(
+      get().exercises.map(async ({ sessionExerciseId, exerciseId }) => {
+        const previousSets = await fetchPreviousSets(db, exerciseId, user.id);
+        if (previousSets && get().sessionId === sessionId && findExercise(sessionExerciseId)?.exerciseId === exerciseId) {
+          patchExercise(sessionExerciseId, () => ({ previousSets }));
+        }
+      })
+    );
+  }
+
+  return {
+    ...initialState,
+
+    initSession: (sessionId) => {
+      saver.clear();
+      set({ ...initialState, sessionId, status: "active", startedAt: new Date() });
+    },
+
+    startFromTemplate: async (templateId, defaultRestSeconds = 120, progressionRepTarget = DEFAULT_PROGRESSION_REP_TARGET) => {
+      const db = createClient();
+      const user = await getCurrentUser();
+      if (!user) throw new Error("Can't start a workout without a login");
+
+      const [{ data: templateMeta }, { data: templateExercisesRaw }] = await Promise.all([
+        db.from("workout_templates").select("name, randomize_order").eq("id", templateId).single().throwOnError(),
+        db
+          .from("template_exercises")
+          .select(
+            "exercise_id, order, superset_group, target_sets, rest_seconds, progression_increment, is_maxed_out, exercises(id, name, muscle_group, equipment, tracking_type)"
+          )
+          .eq("template_id", templateId)
+          .order("order")
+          .throwOnError(),
+      ]);
+      const templateName: string = templateMeta.name;
+
+      const { data: session } = await db
+        .from("workout_sessions")
+        .insert({ user_id: user.id, template_id: templateId, status: "active" })
+        .select("id")
+        .single()
+        .throwOnError();
+      const sessionId: string = session.id;
+      saver.clear();
+
+      if (templateExercisesRaw.length === 0) {
+        set({ sessionId, exercises: [], status: "active", startedAt: new Date(), templateId, templateName, initialTemplateExerciseIds: [], progressionRepTarget });
+        return sessionId;
+      }
+
+      let templateExercises = templateExercisesRaw as unknown as TemplateExerciseRow[];
+      if (templateMeta.randomize_order) templateExercises = shuffleExercisesGrouped(templateExercises);
+      // Reassign order values 0, 1, 2, … after any shuffle
+      templateExercises = templateExercises.map((te, i) => ({ ...te, order: i }));
+
+      const { data: sessionExercises, error } = await db
+        .from("session_exercises")
+        .insert(
+          templateExercises.map((te) => ({
+            session_id: sessionId,
+            exercise_id: te.exercise_id,
+            order: te.order,
+            superset_group: te.superset_group,
+            rest_seconds: defaultRestSeconds,
+            progression_increment: te.progression_increment ?? 2.5,
+            is_maxed_out: te.is_maxed_out ?? false,
+          }))
+        )
+        .select("id, exercise_id, order, superset_group, rest_seconds, progression_increment, is_maxed_out");
+
+      if (error) {
+        // Otherwise Home would offer to continue a workout without exercises
+        await db.from("workout_sessions").delete().eq("id", sessionId);
+        throw new Error("Couldn't start the workout", { cause: error });
+      }
+
+      const seByOrder = new Map(sessionExercises.map((se) => [se.order, se]));
+
+      const exercises: WorkoutExercise[] = await Promise.all(
+        templateExercises.map(async (te) => {
+          const se = seByOrder.get(te.order);
+          const sessionExerciseId: string = se?.id ?? "";
+          const previousSets = await fetchPreviousSets(db, te.exercise_id, user.id);
+          const trackingType = te.exercises?.tracking_type ?? "weight_reps";
+          const increment: number = se?.progression_increment ?? 2.5;
+          const isMaxedOut: boolean = se?.is_maxed_out ?? false;
+          const planned = planSets({
+            previousSets, count: te.target_sets ?? 3, trackingType, increment, repTarget: progressionRepTarget, isMaxedOut,
+          });
+
+          return {
+            sessionExerciseId,
+            exerciseId: te.exercise_id,
+            name: te.exercises?.name ?? "",
+            muscleGroup: te.exercises?.muscle_group ?? "",
+            equipment: te.exercises?.equipment ?? "",
+            trackingType,
+            order: te.order,
+            supersetGroup: te.superset_group,
+            restSeconds: se?.rest_seconds ?? defaultRestSeconds,
+            progressionIncrement: increment,
+            isMaxedOut,
+            sets: await insertSets(db, sessionExerciseId, planned),
+            previousSets,
+          };
+        })
+      );
+
+      set({
+        sessionId,
+        exercises,
+        status: "active",
+        startedAt: new Date(),
+        templateId,
+        templateName,
+        initialTemplateExerciseIds: exercises.map((e) => e.exerciseId),
+        progressionRepTarget,
+      });
+
+      return sessionId;
+    },
+
+    loadSession: async (sessionId, progressionRepTarget = DEFAULT_PROGRESSION_REP_TARGET) => {
+      const db = createClient();
+
+      const [{ data: session }, { data }] = await Promise.all([
+        db
+          .from("workout_sessions")
+          .select("started_at, template_id, workout_templates(name)")
+          .eq("id", sessionId)
+          .single()
+          .throwOnError(),
+        db
+          .from("session_exercises")
+          .select(SESSION_EXERCISE_COLUMNS)
+          .eq("session_id", sessionId)
+          .order("order")
+          .throwOnError(),
+      ]);
+
+      let initialTemplateExerciseIds: string[] = [];
+      if (session.template_id) {
+        const { data: rows } = await db
+          .from("template_exercises")
+          .select("exercise_id")
+          .eq("template_id", session.template_id)
+          .order("order")
+          .throwOnError();
+        initialTemplateExerciseIds = rows.map((r) => r.exercise_id);
+      }
+
+      const exercises = data.map(exerciseFromRow);
+
+      saver.clear();
+      set({
+        sessionId,
+        exercises,
+        status: "active",
+        startedAt: new Date(session.started_at),
+        templateId: session.template_id,
+        templateName: (session.workout_templates as unknown as { name: string } | null)?.name ?? null,
+        initialTemplateExerciseIds,
+        progressionRepTarget,
+      });
+
+      void loadPreviousSets(sessionId).catch(() => {});
+    },
+
+    addExercises: async (added, restSeconds = 120) => {
+      const { sessionId, exercises } = get();
+      if (!sessionId) return;
+
+      const db = createClient();
+      const firstOrder = Math.max(-1, ...exercises.map((e) => e.order)) + 1;
+
+      // All in one request, so trying again after a failure never adds one twice
+      const { data: rows } = await db
+        .from("session_exercises")
+        .insert(
+          added.map((exercise, i) => ({
+            session_id: sessionId,
+            exercise_id: exercise.id,
+            order: firstOrder + i,
+            rest_seconds: restSeconds,
+          }))
+        )
+        .select("id, order")
+        .throwOnError();
+      const idByOrder = new Map(rows.map((row) => [row.order, row.id as string]));
+
+      const user = await getCurrentUser();
+      const complete = await Promise.all(
+        added.map(async (exercise, i): Promise<WorkoutExercise> => {
+          const order = firstOrder + i;
+          const sessionExerciseId = idByOrder.get(order)!;
+          const previousSets = user ? await fetchPreviousSets(db, exercise.id, user.id) : null;
+          const trackingType = (exercise.tracking_type ?? "weight_reps") as TrackingType;
+          const increment = 2.5;
+          const planned = planSets({
+            previousSets,
+            count: previousSets?.length ?? 1,
+            trackingType,
+            increment,
+            repTarget: get().progressionRepTarget,
+            isMaxedOut: false,
+          });
+          return {
+            sessionExerciseId,
+            exerciseId: exercise.id,
+            name: exercise.name,
+            muscleGroup: exercise.muscle_group,
+            equipment: exercise.equipment,
+            trackingType,
+            order,
+            supersetGroup: null,
+            restSeconds,
+            progressionIncrement: increment,
+            isMaxedOut: false,
+            sets: await insertSets(db, sessionExerciseId, planned),
+            previousSets,
+          };
+        })
+      );
+
+      if (get().sessionId === sessionId) {
+        set((state) => ({ exercises: [...state.exercises, ...complete] }));
+      }
+    },
+
+    removeExercise: async (sessionExerciseId) => {
+      const index = get().exercises.findIndex((e) => e.sessionExerciseId === sessionExerciseId);
+      if (index === -1) return;
+      const removed = get().exercises[index];
+      set((state) => ({
+        exercises: state.exercises.filter((e) => e.sessionExerciseId !== sessionExerciseId),
+      }));
+      endRestOf(sessionExerciseId);
+      const { sessionId } = get();
+      const db = createClient();
+      const { error } = await db.from("session_exercises").delete().eq("id", sessionExerciseId);
+      if (!error) return;
+      if (get().sessionId === sessionId) {
+        set((state) => ({ exercises: state.exercises.toSpliced(index, 0, removed) }));
+      }
+      throw error;
+    },
+
+    swapExercise: async (sessionExerciseId, newExercise, restSeconds = 120) => {
+      const old = findExercise(sessionExerciseId);
+      if (!old) return;
+      const db = createClient();
+      // A set still being saved would otherwise end up under the new exercise.
+      await saver.flush();
+
+      const change = (values: Record<string, unknown>) =>
+        db.from("session_exercises").update(values).eq("id", sessionExerciseId);
+      await change({ exercise_id: newExercise.id, rest_seconds: restSeconds, is_maxed_out: false }).throwOnError();
+      const { error } = await db.from("sets").delete().eq("session_exercise_id", sessionExerciseId);
+      if (error) {
+        await change({ exercise_id: old.exerciseId, rest_seconds: old.restSeconds, is_maxed_out: old.isMaxedOut });
+        throw error;
+      }
+      endRestOf(sessionExerciseId);
+
+      const user = await getCurrentUser();
+      const previousSets = user ? await fetchPreviousSets(db, newExercise.id, user.id) : null;
+      const trackingType = (newExercise.tracking_type ?? "weight_reps") as TrackingType;
+      const increment = 2.5;
+      const sets = await insertSets(db, sessionExerciseId, planSets({
+        previousSets,
+        count: previousSets?.length ?? 1,
+        trackingType,
+        increment,
+        repTarget: get().progressionRepTarget,
+        isMaxedOut: false,
+      }));
+
+      patchExercise(sessionExerciseId, () => ({
+        exerciseId: newExercise.id,
+        name: newExercise.name,
+        muscleGroup: newExercise.muscle_group,
+        equipment: newExercise.equipment,
+        trackingType,
+        progressionIncrement: increment,
+        isMaxedOut: false,
+        restSeconds,
+        sets,
+        previousSets,
+      }));
+    },
+
+    setExerciseRestSeconds: async (sessionExerciseId, seconds) => {
+      patchExercise(sessionExerciseId, () => ({ restSeconds: seconds }));
+      const db = createClient();
+      await db
+        .from("session_exercises")
+        .update({ rest_seconds: seconds })
+        .eq("id", sessionExerciseId);
+    },
+
+    setExerciseProgressionIncrement: async (sessionExerciseId, increment) => {
+      const { progressionRepTarget, templateId } = get();
+      const exercise = findExercise(sessionExerciseId);
+      if (!exercise) return;
+
+      // Recalculate weights for uncompleted working sets in weight-progression mode
+      const changed = exercise.sets.flatMap((s) => {
+        const prev = exercise.previousSets?.[s.setNumber - 1];
+        if (s.isWarmup || s.completed || !prev || prev.reps < progressionRepTarget) return [];
+        return [{ ...s, weight: prev.weight + increment }];
+      });
+
+      patchExercise(sessionExerciseId, () => ({ progressionIncrement: increment }));
+      replaceSets(sessionExerciseId, changed);
+
+      const db = createClient();
+      await Promise.all([
+        db
+          .from("session_exercises")
+          .update({ progression_increment: increment })
+          .eq("id", sessionExerciseId),
+        ...(templateId
+          ? [db
+              .from("template_exercises")
+              .update({ progression_increment: increment })
+              .eq("template_id", templateId)
+              .eq("exercise_id", exercise.exerciseId)]
+          : []),
+        ...changed.map((s) => saver.save(s.localId)),
+      ]);
+    },
+
+    setExerciseMaxedOut: async (sessionExerciseId, isMaxedOut) => {
+      const { progressionRepTarget, templateId } = get();
+      const exercise = findExercise(sessionExerciseId);
+      if (!exercise) return;
+
+      // Recalculate both weight and reps for uncompleted working sets — toggling
+      // maxed-out can change which branch of the progression governs the outcome,
+      // not just the increment amount.
+      const changed = exercise.sets.flatMap((s) => {
+        const prev = exercise.previousSets?.[s.setNumber - 1];
+        if (s.isWarmup || s.completed || !prev) return [];
         const { weight, reps } = applyDoubleProgression(
           prev,
           prev,
@@ -788,591 +710,258 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
           progressionRepTarget,
           isMaxedOut
         );
-        return { ...s, weight, reps };
+        return [{ ...s, weight, reps }];
       });
 
-    const updatedSetMap = new Map(setsToUpdate.map((s) => [s.localId, s]));
-
-    set((state) => ({
-      exercises: state.exercises.map((e) =>
-        e.sessionExerciseId !== sessionExerciseId ? e : {
-          ...e,
-          isMaxedOut,
-          sets: e.sets.map((s) => updatedSetMap.get(s.localId) ?? s),
-        }
-      ),
-    }));
-
-    const db = createClient();
-    await Promise.all([
-      db
-        .from("session_exercises")
-        .update({ is_maxed_out: isMaxedOut })
-        .eq("id", sessionExerciseId),
-      ...(templateId
-        ? [db
-            .from("template_exercises")
-            .update({ is_maxed_out: isMaxedOut })
-            .eq("template_id", templateId)
-            .eq("exercise_id", exercise.exerciseId)]
-        : []),
-      ...setsToUpdate
-        .filter((s) => s.dbId)
-        .map((s) =>
-          db.from("sets").update({ weight: s.weight, reps: s.reps }).eq("id", s.dbId!)
-        ),
-    ]);
-  },
-
-  reorderExercises: async (activeId, overId) => {
-    const { exercises } = get();
-    const oldIndex = exercises.findIndex((e) => e.sessionExerciseId === activeId);
-    const newIndex = exercises.findIndex((e) => e.sessionExerciseId === overId);
-    if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return;
-
-    const newExercises = [...exercises];
-    const [moved] = newExercises.splice(oldIndex, 1);
-    newExercises.splice(newIndex, 0, moved);
-    const reordered = newExercises.map((e, i) => ({ ...e, order: i }));
-
-    set({ exercises: reordered });
-
-    const db = createClient();
-    await Promise.all(
-      reordered.map((e) =>
-        db
-          .from("session_exercises")
-          .update({ order: e.order })
-          .eq("id", e.sessionExerciseId)
-      )
-    );
-  },
-
-  addSet: async (sessionExerciseId) => {
-    const exercise = get().exercises.find((e) => e.sessionExerciseId === sessionExerciseId);
-    if (!exercise) return;
-    const workingSets = exercise.sets.filter((s) => !s.isWarmup);
-    const workingCount = workingSets.length;
-    const prevSession = exercise.previousSets?.[workingCount] ?? null;
-    const lastCurrentSet = workingSets[workingCount - 1] ?? null;
-    const topCurrentSet = topSetForProgression(workingSets);
-    const { weight, reps } =
-      exercise.trackingType === "weight_reps" && topCurrentSet
-        ? applyDoubleProgression(
-            topCurrentSet,
-            lastSetAtTopWeight(workingSets, topCurrentSet.weight),
-            exercise.trackingType,
-            exercise.progressionIncrement,
-            get().progressionRepTarget,
-            exercise.isMaxedOut
-          )
-        : {
-            weight: lastCurrentSet?.weight ?? prevSession?.weight ?? 0,
-            reps: lastCurrentSet?.reps ?? prevSession?.reps ?? 0,
-          };
-    const localId = uuid();
-    const newSet: WorkoutSet = {
-      localId,
-      dbId: null,
-      setNumber: workingCount + 1,
-      weight,
-      reps,
-      rir: null,
-      isWarmup: false,
-      completed: false,
-      durationSeconds: lastCurrentSet?.durationSeconds ?? prevSession?.durationSeconds ?? null,
-      distance: lastCurrentSet?.distance ?? prevSession?.distance ?? null,
-      incline: lastCurrentSet?.incline ?? prevSession?.incline ?? null,
-    };
-
-    set((state) => ({
-      exercises: state.exercises.map((e) => {
-        if (e.sessionExerciseId !== sessionExerciseId) return e;
-        return { ...e, sets: reorderAndRenumber([...e.sets, newSet]) };
-      }),
-    }));
-
-    const db = createClient();
-    const { data } = await db
-      .from("sets")
-      .insert({
-        session_exercise_id: sessionExerciseId,
-        set_number: newSet.setNumber,
-        weight: newSet.weight,
-        reps: newSet.reps,
-        rir: newSet.rir,
-        is_warmup: newSet.isWarmup,
-        duration_seconds: newSet.durationSeconds,
-        distance: newSet.distance,
-        incline: newSet.incline,
-        completed_at: null,
-      })
-      .select("id")
-      .single();
-
-    if (data) {
-      set((state) => ({
-        exercises: state.exercises.map((e) => {
-          if (e.sessionExerciseId !== sessionExerciseId) return e;
-          return {
-            ...e,
-            sets: e.sets.map((s) =>
-              s.localId === localId ? { ...s, dbId: (data as any).id } : s
-            ),
-          };
-        }),
-      }));
-    }
-  },
-
-  addWarmupSet: async (sessionExerciseId) => {
-    const localId = uuid();
-    const newSet: WorkoutSet = {
-      localId,
-      dbId: null,
-      setNumber: 0,
-      weight: 0,
-      reps: 0,
-      rir: null,
-      isWarmup: true,
-      completed: false,
-      durationSeconds: null,
-      distance: null,
-      incline: null,
-    };
-
-    set((state) => ({
-      exercises: state.exercises.map((e) => {
-        if (e.sessionExerciseId !== sessionExerciseId) return e;
-        return { ...e, sets: reorderAndRenumber([...e.sets, newSet]) };
-      }),
-    }));
-
-    const db = createClient();
-    const { data } = await db
-      .from("sets")
-      .insert({
-        session_exercise_id: sessionExerciseId,
-        set_number: newSet.setNumber,
-        weight: newSet.weight,
-        reps: newSet.reps,
-        rir: newSet.rir,
-        is_warmup: newSet.isWarmup,
-        duration_seconds: newSet.durationSeconds,
-        distance: newSet.distance,
-        incline: newSet.incline,
-        completed_at: null,
-      })
-      .select("id")
-      .single();
-
-    if (data) {
-      set((state) => ({
-        exercises: state.exercises.map((e) => {
-          if (e.sessionExerciseId !== sessionExerciseId) return e;
-          return {
-            ...e,
-            sets: e.sets.map((s) =>
-              s.localId === localId ? { ...s, dbId: (data as any).id } : s
-            ),
-          };
-        }),
-      }));
-    }
-  },
-
-  toggleWarmup: (sessionExerciseId, localId) => {
-    set((state) => ({
-      exercises: state.exercises.map((e) => {
-        if (e.sessionExerciseId !== sessionExerciseId) return e;
-        const updated = e.sets.map((s) =>
-          s.localId === localId ? { ...s, isWarmup: !s.isWarmup } : s
-        );
-        return { ...e, sets: reorderAndRenumber(updated) };
-      }),
-    }));
-  },
-
-  updateSet: (sessionExerciseId, localId, updates) => {
-    const cascadedLocalIds: string[] = [];
-
-    set((state) => ({
-      exercises: state.exercises.map((e) => {
-        if (e.sessionExerciseId !== sessionExerciseId) return e;
-
-        const currentIndex = e.sets.findIndex((s) => s.localId === localId);
-        const currentSet = e.sets[currentIndex];
-        const cascadeFields: Partial<WorkoutSet> = {};
-        if ("weight" in updates) cascadeFields.weight = updates.weight;
-        if ("reps" in updates) cascadeFields.reps = updates.reps;
-        const hasCascade = Object.keys(cascadeFields).length > 0 && !currentSet?.isWarmup;
-
-        return {
-          ...e,
-          sets: e.sets.map((s, idx) => {
-            if (s.localId === localId) return { ...s, ...updates };
-            if (hasCascade && idx > currentIndex && !s.completed) {
-              cascadedLocalIds.push(s.localId);
-              return { ...s, ...cascadeFields };
-            }
-            return s;
-          }),
-        };
-      }),
-    }));
-
-    const saveSet = async (targetLocalId: string) => {
-      const { exercises } = get();
-      const exercise = exercises.find((e) => e.sessionExerciseId === sessionExerciseId);
-      const s = exercise?.sets.find((s) => s.localId === targetLocalId);
-      if (!s || s.completed) return;
+      patchExercise(sessionExerciseId, () => ({ isMaxedOut }));
+      replaceSets(sessionExerciseId, changed);
 
       const db = createClient();
+      await Promise.all([
+        db
+          .from("session_exercises")
+          .update({ is_maxed_out: isMaxedOut })
+          .eq("id", sessionExerciseId),
+        ...(templateId
+          ? [db
+              .from("template_exercises")
+              .update({ is_maxed_out: isMaxedOut })
+              .eq("template_id", templateId)
+              .eq("exercise_id", exercise.exerciseId)]
+          : []),
+        ...changed.map((s) => saver.save(s.localId)),
+      ]);
+    },
 
-      if (s.dbId) {
-        await db
-          .from("sets")
-          .update({
-            weight: s.weight,
-            reps: s.reps,
-            rir: s.rir,
-            is_warmup: s.isWarmup,
-            duration_seconds: s.durationSeconds ?? null,
-            distance: s.distance ?? null,
-            incline: s.incline ?? null,
-          })
-          .eq("id", s.dbId);
-      } else {
-        const { data, error } = await db
-          .from("sets")
-          .insert({
-            session_exercise_id: sessionExerciseId,
-            set_number: s.setNumber,
-            weight: s.weight,
-            reps: s.reps,
-            rir: s.rir,
-            is_warmup: s.isWarmup,
-            duration_seconds: s.durationSeconds ?? null,
-            distance: s.distance ?? null,
-            incline: s.incline ?? null,
-            completed_at: null,
-          })
-          .select("id")
-          .single();
+    addSet: async (sessionExerciseId) => {
+      const exercise = findExercise(sessionExerciseId);
+      if (!exercise) return;
+      const workingSets = exercise.sets.filter((s) => !s.isWarmup);
+      const workingCount = workingSets.length;
+      const prevSession = exercise.previousSets?.[workingCount] ?? null;
+      const lastCurrentSet = workingSets[workingCount - 1] ?? null;
+      const topCurrentSet = topSetForProgression(workingSets);
+      const { weight, reps } =
+        exercise.trackingType === "weight_reps" && topCurrentSet
+          ? applyDoubleProgression(
+              topCurrentSet,
+              lastSetAtTopWeight(workingSets, topCurrentSet.weight),
+              exercise.trackingType,
+              exercise.progressionIncrement,
+              get().progressionRepTarget,
+              exercise.isMaxedOut
+            )
+          : {
+              weight: lastCurrentSet?.weight ?? prevSession?.weight ?? 0,
+              reps: lastCurrentSet?.reps ?? prevSession?.reps ?? 0,
+            };
+      const added = newSet({
+        setNumber: workingCount + 1,
+        weight,
+        reps,
+        durationSeconds: lastCurrentSet?.durationSeconds ?? prevSession?.durationSeconds ?? null,
+        distance: lastCurrentSet?.distance ?? prevSession?.distance ?? null,
+        incline: lastCurrentSet?.incline ?? prevSession?.incline ?? null,
+      });
 
-        if (!error && data) {
-          set((state) => ({
-            exercises: state.exercises.map((e) => {
-              if (e.sessionExerciseId !== sessionExerciseId) return e;
-              return {
-                ...e,
-                sets: e.sets.map((s) =>
-                  s.localId === targetLocalId
-                    ? { ...s, dbId: (data as { id: string }).id }
-                    : s
-                ),
-              };
-            }),
+      patchExercise(sessionExerciseId, (e) => ({ sets: reorderAndRenumber([...e.sets, added]) }));
+      await saver.save(added.localId);
+    },
+
+    addWarmupSet: async (sessionExerciseId) => {
+      const exercise = findExercise(sessionExerciseId);
+      if (!exercise) return;
+      const added = warmupFor(exercise.sets.find((s) => !s.isWarmup), exercise.progressionIncrement);
+      patchExercise(sessionExerciseId, (e) => ({ sets: reorderAndRenumber([...e.sets, added]) }));
+      await saver.save(added.localId);
+    },
+
+    updateSet: (sessionExerciseId, localId, updates) => {
+      const exercise = findExercise(sessionExerciseId);
+      const index = exercise?.sets.findIndex((s) => s.localId === localId) ?? -1;
+      if (!exercise || index === -1) return;
+
+      // A new weight or rep count carries over to later sets that aren't done.
+      const carried: Partial<WorkoutSet> = {};
+      if (updates.weight !== undefined) carried.weight = updates.weight;
+      if (updates.reps !== undefined) carried.reps = updates.reps;
+      const carries = Object.keys(carried).length > 0 && !exercise.sets[index].isWarmup;
+      const later = carries ? exercise.sets.slice(index + 1).filter((s) => !s.completed) : [];
+
+      replaceSets(sessionExerciseId, [
+        { ...exercise.sets[index], ...updates },
+        ...later.map((s) => ({ ...s, ...carried })),
+      ]);
+
+      for (const s of [exercise.sets[index], ...later]) saver.saveSoon(s.localId);
+    },
+
+    completeSet: async (sessionExerciseId, localId) => {
+      const found = findExercise(sessionExerciseId)?.sets.find((s) => s.localId === localId);
+      if (!found) return null;
+      saver.rememberFinished(found);
+
+      // Optimistic: the saver reopens the set if this fails
+      patchSet(sessionExerciseId, localId, { completed: true, completedAt: new Date().toISOString() });
+      if (!(await saver.save(localId))) return null;
+
+      return findExercise(sessionExerciseId)?.sets.find((s) => s.localId === localId)?.dbId ?? null;
+    },
+
+    uncompleteSet: async (sessionExerciseId, localId) => {
+      const found = findExercise(sessionExerciseId)?.sets.find((s) => s.localId === localId);
+      if (!found) return true;
+      saver.rememberFinished(found);
+      patchSet(sessionExerciseId, localId, { completed: false, completedAt: null });
+      return saver.save(localId);
+    },
+
+    deleteSet: async (sessionExerciseId, localId) => {
+      const { sessionId } = get();
+      const before = findExercise(sessionExerciseId)?.sets ?? [];
+      const index = before.findIndex((s) => s.localId === localId);
+      if (index === -1) return true;
+
+      patchExercise(sessionExerciseId, (e) => ({
+        sets: reorderAndRenumber(e.sets.filter((s) => s.localId !== localId)),
+      }));
+
+      if (!(await saver.remove(before[index]))) {
+        if (get().sessionId === sessionId) {
+          patchExercise(sessionExerciseId, (e) => ({
+            sets: reorderAndRenumber(e.sets.toSpliced(index, 0, before[index])),
           }));
         }
-      }
-    };
-
-    scheduleSave(localId, 300, () => saveSet(localId));
-
-    for (const cascadedId of cascadedLocalIds) {
-      scheduleSave(cascadedId, 300, () => saveSet(cascadedId));
-    }
-  },
-
-  completeSet: async (sessionExerciseId, localId) => {
-    const { exercises } = get();
-    const exercise = exercises.find((e) => e.sessionExerciseId === sessionExerciseId);
-    const s = exercise?.sets.find((s) => s.localId === localId);
-    if (!s) return null;
-
-    // Cancel any pending debounced save — this write is authoritative
-    cancelSave(localId);
-
-    // Optimistic update — mark completed immediately
-    set((state) => ({
-      exercises: state.exercises.map((e) => {
-        if (e.sessionExerciseId !== sessionExerciseId) return e;
-        return {
-          ...e,
-          sets: e.sets.map((s) =>
-            s.localId === localId ? { ...s, completed: true } : s
-          ),
-        };
-      }),
-    }));
-
-    const db = createClient();
-    const now = new Date().toISOString();
-
-    if (s.dbId) {
-      // Row already exists (saved as incomplete) — UPDATE to mark completed
-      const { error } = await db
-        .from("sets")
-        .update({
-          completed_at: now,
-          weight: s.weight,
-          reps: s.reps,
-          rir: s.rir,
-          is_warmup: s.isWarmup,
-          duration_seconds: s.durationSeconds ?? null,
-          distance: s.distance ?? null,
-          incline: s.incline ?? null,
-        })
-        .eq("id", s.dbId);
-
-      if (error) {
-        set((state) => ({
-          exercises: state.exercises.map((e) => {
-            if (e.sessionExerciseId !== sessionExerciseId) return e;
-            return {
-              ...e,
-              sets: e.sets.map((s) =>
-                s.localId === localId ? { ...s, completed: false } : s
-              ),
-            };
-          }),
-        }));
-        return null;
+        return false;
       }
 
-      return s.dbId;
-    }
+      // Later sets moved up a number. Saved too, so the order survives a reload.
+      const numbers = new Map(before.map((s) => [s.localId, s.setNumber]));
+      for (const s of findExercise(sessionExerciseId)?.sets ?? []) {
+        if (numbers.get(s.localId) !== s.setNumber) saver.saveSoon(s.localId);
+      }
+      return true;
+    },
 
-    // No existing DB row — INSERT as completed
-    const { data, error } = await db
-      .from("sets")
-      .insert({
-        session_exercise_id: sessionExerciseId,
-        set_number: s.setNumber,
-        weight: s.weight,
-        reps: s.reps,
-        rir: s.rir,
-        is_warmup: s.isWarmup,
-        duration_seconds: s.durationSeconds ?? null,
-        distance: s.distance ?? null,
-        incline: s.incline ?? null,
-        completed_at: now,
-      })
-      .select("id")
-      .single();
+    flushSaves: () => saver.flush(),
 
-    if (error || !data) {
-      set((state) => ({
-        exercises: state.exercises.map((e) => {
-          if (e.sessionExerciseId !== sessionExerciseId) return e;
-          return {
-            ...e,
-            sets: e.sets.map((s) =>
-              s.localId === localId ? { ...s, completed: false } : s
-            ),
-          };
-        }),
-      }));
-      return null;
-    }
+    groupAsSuperset: async (ids) => {
+      const { exercises } = get();
+      // Find the highest existing superset_group and use the next number
+      const maxGroup = exercises.reduce(
+        (max, e) => Math.max(max, e.supersetGroup ?? 0),
+        0
+      );
+      const nextGroup = maxGroup + 1;
 
-    set((state) => ({
-      exercises: state.exercises.map((e) => {
-        if (e.sessionExerciseId !== sessionExerciseId) return e;
-        return {
-          ...e,
-          sets: e.sets.map((s) =>
-            s.localId === localId ? { ...s, dbId: (data as any).id } : s
-          ),
-        };
-      }),
-    }));
+      const grouped = groupExercises(exercises, ids, nextGroup);
+      set({ exercises: grouped });
 
-    return (data as any).id;
-  },
-
-  uncompleteSet: async (sessionExerciseId, localId) => {
-    const { exercises } = get();
-    const exercise = exercises.find((e) => e.sessionExerciseId === sessionExerciseId);
-    const s = exercise?.sets.find((s) => s.localId === localId);
-    if (!s?.dbId) return;
-
-    // Optimistic update — keep dbId, the row stays in DB as incomplete
-    set((state) => ({
-      exercises: state.exercises.map((e) => {
-        if (e.sessionExerciseId !== sessionExerciseId) return e;
-        return {
-          ...e,
-          sets: e.sets.map((s) =>
-            s.localId === localId ? { ...s, completed: false } : s
-          ),
-        };
-      }),
-    }));
-
-    const db = createClient();
-    const { error } = await db
-      .from("sets")
-      .update({ completed_at: null })
-      .eq("id", s.dbId);
-
-    if (error) {
-      set((state) => ({
-        exercises: state.exercises.map((e) => {
-          if (e.sessionExerciseId !== sessionExerciseId) return e;
-          return {
-            ...e,
-            sets: e.sets.map((s) =>
-              s.localId === localId ? { ...s, completed: true } : s
-            ),
-          };
-        }),
-      }));
-    }
-  },
-
-  deleteSet: async (sessionExerciseId, localId) => {
-    cancelSave(localId);
-
-    const { exercises } = get();
-    const exercise = exercises.find((e) => e.sessionExerciseId === sessionExerciseId);
-    const s = exercise?.sets.find((s) => s.localId === localId);
-
-    // Optimistic update
-    set((state) => ({
-      exercises: state.exercises.map((e) => {
-        if (e.sessionExerciseId !== sessionExerciseId) return e;
-        const newSets = e.sets
-          .filter((s) => s.localId !== localId)
-          .map((s, i) => ({ ...s, setNumber: i + 1 }));
-        return { ...e, sets: newSets };
-      }),
-    }));
-
-    if (s?.dbId) {
+      // Moving members together can shift every exercise's position
       const db = createClient();
-      await db.from("sets").delete().eq("id", s.dbId);
-    }
-  },
+      await Promise.all(
+        grouped.map((e) =>
+          db
+            .from("session_exercises")
+            .update({ order: e.order, superset_group: e.supersetGroup })
+            .eq("id", e.sessionExerciseId)
+        )
+      );
+    },
 
-  groupAsSuperset: async (ids) => {
-    const { exercises } = get();
-    // Find the highest existing superset_group and use the next number
-    const maxGroup = exercises.reduce(
-      (max, e) => Math.max(max, e.supersetGroup ?? 0),
-      0
-    );
-    const nextGroup = maxGroup + 1;
+    ungroupSuperset: async (sessionExerciseId) => {
+      const { exercises } = get();
+      const exercise = findExercise(sessionExerciseId);
+      if (!exercise?.supersetGroup) return;
 
-    const grouped = groupExercises(exercises, ids, nextGroup);
-    set({ exercises: grouped });
+      const groupId = exercise.supersetGroup;
+      const groupMembers = exercises.filter((e) => e.supersetGroup === groupId);
 
-    // Moving members together can shift every exercise's position
-    const db = createClient();
-    await Promise.all(
-      grouped.map((e) =>
+      // If only 2 members, ungroup both; otherwise just remove this one from the group
+      const idsToUngroup =
+        groupMembers.length <= 2
+          ? groupMembers.map((e) => e.sessionExerciseId)
+          : [sessionExerciseId];
+
+      set((state) => ({
+        exercises: state.exercises.map((e) =>
+          idsToUngroup.includes(e.sessionExerciseId) ? { ...e, supersetGroup: null } : e
+        ),
+      }));
+
+      const db = createClient();
+      await Promise.all(
+        idsToUngroup.map((id) =>
+          db
+            .from("session_exercises")
+            .update({ superset_group: null })
+            .eq("id", id)
+        )
+      );
+    },
+
+    cancelWorkout: async () => {
+      const { sessionId } = get();
+      if (sessionId) {
+        await createClient().from("workout_sessions").delete().eq("id", sessionId).throwOnError();
+      }
+      get().reset();
+      useTimerStore.getState().reset();
+    },
+
+    endWorkout: async () => {
+      const { sessionId } = get();
+      if (!sessionId) return null;
+
+      await inTime(saver.flush());
+
+      const db = createClient();
+      const { exercises } = get();
+      const totalVolume = exercises
+        .flatMap((e) => e.sets)
+        .filter((s) => !s.isWarmup && s.completed)
+        .reduce((sum, s) => sum + s.weight * s.reps, 0);
+
+      await inTime(
         db
+          .from("workout_sessions")
+          .update({
+            ended_at: new Date().toISOString(),
+            total_volume: totalVolume,
+            status: "completed",
+          })
+          .eq("id", sessionId)
+          .throwOnError()
+      );
+
+      const tidyUp = async () => {
+        // Drop exercises that were never logged. Only after the workout has ended,
+        // so going back to it after a failure still shows everything. The database
+        // decides, since sets may also have been logged on another device.
+        const { data: rows } = await db
           .from("session_exercises")
-          .update({ order: e.order, superset_group: e.supersetGroup })
-          .eq("id", e.sessionExerciseId)
-      )
-    );
-  },
+          .select("id, sets(completed_at, is_warmup)")
+          .eq("session_id", sessionId)
+          .throwOnError();
+        const emptyIds = rows
+          .filter((row) => !row.sets.some((s) => s.completed_at !== null && !s.is_warmup))
+          .map((row) => row.id as string);
+        if (emptyIds.length > 0) await db.from("session_exercises").delete().in("id", emptyIds);
 
-  ungroupSuperset: async (sessionExerciseId) => {
-    const { exercises } = get();
-    const exercise = exercises.find((e) => e.sessionExerciseId === sessionExerciseId);
-    if (!exercise?.supersetGroup) return;
+        const user = await getCurrentUser();
+        if (user) await detectAndSavePRs(sessionId, user.id, db);
+      };
+      // The workout is saved by now, and the summary looks for records again.
+      await inTime(tidyUp()).catch((e) => console.error("Couldn't tidy up the workout", e));
 
-    const groupId = exercise.supersetGroup;
-    const groupMembers = exercises.filter((e) => e.supersetGroup === groupId);
+      get().reset();
+      useTimerStore.getState().reset();
+      return sessionId;
+    },
 
-    // If only 2 members, ungroup both; otherwise just remove this one from the group
-    const idsToUngroup =
-      groupMembers.length <= 2
-        ? groupMembers.map((e) => e.sessionExerciseId)
-        : [sessionExerciseId];
-
-    set((state) => ({
-      exercises: state.exercises.map((e) =>
-        idsToUngroup.includes(e.sessionExerciseId) ? { ...e, supersetGroup: null } : e
-      ),
-    }));
-
-    const db = createClient();
-    await Promise.all(
-      idsToUngroup.map((id) =>
-        db
-          .from("session_exercises")
-          .update({ superset_group: null })
-          .eq("id", id)
-      )
-    );
-  },
-
-  cancelWorkout: async () => {
-    const { sessionId } = get();
-    set(initialState);
-    if (!sessionId) return;
-    const db = createClient();
-    try {
-      await db.from("workout_sessions").delete().eq("id", sessionId);
-    } catch {
-      // Network failure — session stays active in DB but HomeRefresher
-      // will re-check next time the user returns to the home page.
-    }
-  },
-
-  endWorkout: async () => {
-    const { sessionId, exercises } = get();
-    if (!sessionId) return null;
-
-    const db = createClient();
-
-    // Drop any session_exercises with no completed sets — covers exercises
-    // removed from the session whose delete never reached the database (e.g. the
-    // user finished the workout before a dropped connection retried), as
-    // well as exercises added but never actually logged.
-    const keepIds = new Set(
-      exercises
-        .filter((e) => e.sets.some((s) => s.completed && !s.isWarmup))
-        .map((e) => e.sessionExerciseId)
-    );
-    const { data: existing } = await db
-      .from("session_exercises")
-      .select("id")
-      .eq("session_id", sessionId);
-    const emptyIds = (existing ?? [])
-      .map((row) => row.id as string)
-      .filter((id) => !keepIds.has(id));
-    if (emptyIds.length > 0) {
-      await db.from("session_exercises").delete().in("id", emptyIds);
-    }
-
-    let totalVolume = 0;
-    exercises.forEach((e) => {
-      e.sets.forEach((s) => {
-        if (!s.isWarmup && s.completed) {
-          totalVolume += s.weight * s.reps;
-        }
-      });
-    });
-
-    await db
-      .from("workout_sessions")
-      .update({
-        ended_at: new Date().toISOString(),
-        total_volume: totalVolume,
-        status: "completed",
-      })
-      .eq("id", sessionId)
-      .throwOnError();
-
-    const completedId = sessionId;
-    get().reset();
-    return completedId;
-  },
-
-  reset: () => set(initialState),
-}));
+    reset: () => {
+      saver.clear();
+      set(initialState);
+    },
+  };
+});

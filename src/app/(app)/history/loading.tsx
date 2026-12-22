@@ -1,41 +1,18 @@
-import { Card, CardContent } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-
+/** The outline of History. */
 export default function HistoryLoading() {
+  const pulse = "animate-pulse bg-card motion-reduce:animate-none";
   return (
-    <div className="space-y-4 p-4 pt-6 lg:max-w-2xl lg:mx-auto">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <Skeleton className="h-8 w-28" />
-        <Skeleton className="h-7 w-32 rounded-lg" />
+    <div
+      role="status"
+      aria-label="Loading"
+      className="list-page flex-1 bg-background px-4 pt-[calc(22px+env(safe-area-inset-top))] pb-8 lg:grid lg:grid-cols-[1.35fr_1fr] lg:gap-x-[26px] lg:px-8 lg:pt-7"
+    >
+      <div>
+        <div className={`h-9 w-32 rounded-lg ${pulse}`} />
+        <div className={`mt-2.5 h-12 rounded-lg ${pulse}`} />
+        <div className={`mt-4 h-[340px] rounded-[22px] ${pulse}`} />
       </div>
-
-      {/* Month label */}
-      <Skeleton className="h-4 w-24" />
-
-      {/* Session cards */}
-      {Array.from({ length: 5 }).map((_, i) => (
-        <Card key={i}>
-          <CardContent className="px-4 py-3">
-            {/* Template name */}
-            <Skeleton className="h-4 w-40" />
-            {/* Date + stats row */}
-            <div className="mt-1 flex items-center justify-between">
-              <Skeleton className="h-3 w-28" />
-              <div className="flex gap-2">
-                <Skeleton className="h-3 w-8" />
-                <Skeleton className="h-3 w-10" />
-              </div>
-            </div>
-            {/* Muscle chips */}
-            <div className="mt-2 flex gap-1">
-              <Skeleton className="h-5 w-16 rounded-full" />
-              <Skeleton className="h-5 w-14 rounded-full" />
-              <Skeleton className="h-5 w-12 rounded-full" />
-            </div>
-          </CardContent>
-        </Card>
-      ))}
+      <div className={`mt-10 h-[270px] rounded-[20px] ${pulse}`} />
     </div>
   );
 }

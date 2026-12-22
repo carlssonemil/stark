@@ -24,7 +24,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
-  themeColor: "#0a0a0a",
+  themeColor: "#0C0C0C",
 };
 
 export default function RootLayout({
@@ -35,13 +35,15 @@ export default function RootLayout({
   return (
     <html lang="en" className={cn("font-sans", inter.variable)} suppressHydrationWarning>
       <body className="antialiased">
-        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
+        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
           {children}
           <Toaster richColors />
         </ThemeProvider>
         <script
           dangerouslySetInnerHTML={{
-            __html: `if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js'); }`,
+            // Android offers installing before setup asks about it, so the offer is kept
+            __html: `if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js'); }
+addEventListener('beforeinstallprompt', function (e) { if (/Android/.test(navigator.userAgent)) { e.preventDefault(); window.__installPrompt = e; } });`,
           }}
         />
       </body>

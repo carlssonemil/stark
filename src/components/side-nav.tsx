@@ -2,48 +2,36 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BicepsFlexed } from "lucide-react";
+import { forgetScroll } from "@/lib/kept-scroll";
 import { cn } from "@/lib/utils";
-import { NAV_ITEMS } from "@/lib/nav-items";
+import { isActiveNavItem, NAV_ITEMS } from "@/lib/nav-items";
 
 export function SideNav({ className }: { className?: string }) {
   const pathname = usePathname();
 
   return (
-    <aside
-      className={cn(
-        "flex w-56 flex-col border-r bg-background p-3 pt-6",
-        className
-      )}
-    >
-      <div className="mb-6 px-3 flex items-center gap-2">
-        <BicepsFlexed className="h-5 w-5 text-primary -translate-y-px" />
-        <span className="text-xl font-bold tracking-tight text-foreground">
-          Stark
-        </span>
-      </div>
-      <nav className="flex flex-1 flex-col gap-1">
+    <aside className={cn("flex w-[204px] shrink-0 flex-col border-r px-3.5 py-[26px]", className)}>
+      <span className="mx-3 mb-[22px] text-[26px] leading-[1.35] font-semibold tracking-[-0.05em]">Stark</span>
+      <nav className="flex flex-col">
         {NAV_ITEMS.map(({ href, icon: Icon, label }) => {
-          const isActive =
-            href === "/" ? pathname === "/" : pathname.startsWith(href);
+          const active = isActiveNavItem(href, pathname);
           return (
             <Link
               key={href}
               href={href}
+              onClick={forgetScroll}
+              aria-current={active ? "page" : undefined}
               className={cn(
-                "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors",
-                isActive
-                  ? "bg-primary/10 font-medium text-foreground [&>svg]:text-primary"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                "flex h-[46px] items-center gap-3 rounded-[14px] px-3 text-[16px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                active ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
-              <Icon className="h-4 w-4" strokeWidth={isActive ? 2.5 : 1.75} />
+              <Icon aria-hidden className="size-[21px]" />
               {label}
             </Link>
           );
         })}
       </nav>
-
     </aside>
   );
 }

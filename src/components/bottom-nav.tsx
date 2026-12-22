@@ -2,44 +2,33 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { forgetScroll } from "@/lib/kept-scroll";
 import { cn } from "@/lib/utils";
-import { NAV_ITEMS } from "@/lib/nav-items";
+import { isActiveNavItem, NAV_ITEMS } from "@/lib/nav-items";
 
 export function BottomNav({ className }: { className?: string }) {
   const pathname = usePathname();
+  // Forms have their own button there.
+  if (pathname.endsWith("/edit") || pathname.startsWith("/planner/template/")) return null;
 
   return (
-    <nav
-      className={cn(
-        "fixed bottom-0 left-0 right-0 z-50 border-t bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80",
-        className
-      )}
-    >
-      <div className="flex h-16 items-stretch">
+    <nav className={cn("shrink-0 border-t pb-[env(safe-area-inset-bottom)]", className)}>
+      <div className="mx-auto flex h-[66px] max-w-[480px] items-stretch px-1.5">
         {NAV_ITEMS.map(({ href, icon: Icon, label }) => {
-          const isActive =
-            href === "/" ? pathname === "/" : pathname.startsWith(href);
+          const active = isActiveNavItem(href, pathname);
           return (
             <Link
               key={href}
               href={href}
+              onClick={forgetScroll}
+              aria-current={active ? "page" : undefined}
               className={cn(
-                "flex flex-1 flex-col items-center justify-center gap-0.5 text-[10px] transition-colors",
-                !isActive && "text-muted-foreground hover:text-foreground"
+                "flex flex-1 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-medium outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                active ? "text-foreground" : "text-muted-foreground",
               )}
             >
-              <span
-                className={cn(
-                  "flex items-center justify-center rounded-full px-3 py-1 transition-colors",
-                  isActive && "bg-primary/10"
-                )}
-              >
-                <Icon
-                  className={cn("h-5 w-5", isActive && "text-primary")}
-                  strokeWidth={isActive ? 2.5 : 1.75}
-                />
-              </span>
-              <span className={cn("font-medium", isActive && "text-foreground")}>{label}</span>
+              <Icon aria-hidden className="size-[22px]" />
+              {label}
             </Link>
           );
         })}

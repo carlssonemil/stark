@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stark: finish, rating and summary</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap">
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:Inter,system-ui,sans-serif;color:var(--foreground)}
+button{font:inherit;color:inherit;letter-spacing:inherit;cursor:pointer;background:none;border:0;padding:0;text-align:left;touch-action:manipulation}
+.wrap{display:grid;grid-template-columns:330px 1fr;gap:32px}
+.side{min-width:0;display:flex;flex-direction:column}
+.jump{display:flex;flex-direction:column;margin:0 0 0 -12px}
+.jump button{padding:9px 12px;border-radius:8px;font-size:15px;color:var(--muted-foreground)}
+.jump button[aria-pressed=true]{background:var(--secondary);color:var(--foreground);font-weight:600}
+.say2{margin-top:20px;font-size:15px;line-height:1.55;color:var(--muted-foreground);min-height:120px}
+.mode{display:inline-flex;border:1px solid var(--border);border-radius:8px;padding:2px;align-self:flex-start;margin-top:auto}
+.mode button{font-size:13px;padding:6px 12px;border-radius:6px;color:var(--muted-foreground)}
+.mode button[aria-pressed=true]{background:var(--secondary);color:var(--foreground)}
+@media(max-width:680px){.wrap{display:flex;flex-direction:column-reverse;align-items:center;gap:18px}.side{width:100%}.jump{flex-direction:row;overflow-x:auto;margin:0}.jump button{white-space:nowrap}.say2{margin-top:12px;min-height:94px}.mode{margin-top:12px}}
+.ph{--b:#0C0C0C;--s:#1A1A1A;--r:#2A2A2A;--t:#F7F7F7;--m:#A3A3A3;--l:#2B2B2B;--a:#DB2636;--o:#fff;--d:#FF6B74;--gb:#0C0C0C;--gs:#1A1A1A;
+ width:330px;height:690px;border-radius:32px;overflow:hidden;position:relative;background:var(--b);color:var(--t);box-shadow:0 0 0 1px var(--border);font-size:16px;line-height:1.35;letter-spacing:-.008em;font-variant-numeric:tabular-nums;user-select:none;touch-action:pan-y}
+.light .ph{--b:#FCFCFC;--s:#F1F1F1;--r:#E3E3E3;--t:#141414;--m:#636363;--l:#E4E4E4;--a:#CE1B2B;--d:#CE1B2B;--gb:#F1F1F1;--gs:#fff}
+.ph button:focus-visible,.ph input:focus-visible{outline:2px solid var(--t);outline-offset:2px;border-radius:8px}
+.ph .cta:focus-visible{border-radius:32px}
+.ph b{font-weight:600}.mu{color:var(--m)}.g{flex:1}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+svg.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none}
+.scr{position:absolute;inset:0;display:flex;flex-direction:column;padding:0 20px 24px}
+.top{display:block;width:100%;padding:24px 0 6px}
+.segs{display:flex;gap:5px}
+.segs i{height:6px;flex:1;border-radius:3px;background:var(--r);overflow:hidden}
+.segs u{display:block;height:100%;background:var(--a);border-radius:3px;transition:width .3s}
+.segs .c{box-shadow:0 0 0 2px var(--b),0 0 0 3.5px var(--t)}
+.nm{font-size:22px;font-weight:600;letter-spacing:-.03em;display:flex;align-items:center;gap:4px;min-width:0}
+.nm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nm svg,.sl svg{width:20px;height:20px;color:var(--m)}
+.rp{position:absolute;right:20px;top:88px;height:36px;padding:0 13px;border-radius:18px;background:var(--t);color:var(--b);font-size:15px}.rp::after{content:"";position:absolute;inset:-6px}
+.tag{font-size:13px;font-weight:600;background:var(--t);color:var(--b);border-radius:20px;padding:4px 10px;white-space:nowrap}
+.sl{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;color:var(--m)}
+.pips{display:flex;gap:5px;align-items:center}
+.pips i{width:10px;height:10px;border-radius:50%;background:var(--r)}
+.pips .w{width:6px;height:6px}
+.pips .y{background:var(--a)}.pips .n{background:none;box-shadow:inset 0 0 0 2.5px var(--t)}.pips .w.n{box-shadow:inset 0 0 0 2px var(--t);width:8px;height:8px}
+.big{font:inherit;color:inherit;font-weight:600;letter-spacing:-.06em;line-height:1;text-align:center;width:150px;background:none;border:0;padding:0;height:74px;display:block;font-variant-numeric:tabular-nums}
+div.big{display:grid;place-items:center}
+.un{text-align:center;color:var(--m)}
+.st{width:58px;height:58px;border-radius:50%;background:var(--s);display:grid;place-items:center;flex:none;font-weight:600;font-size:16px;text-align:center}
+.st:active{background:var(--r)}
+.st.sm{width:48px;height:48px}
+.cta{width:100%;height:64px;border-radius:32px;background:var(--a);color:var(--o);font-size:18px;font-weight:600;text-align:center;flex:none;padding:0 14px}
+.cta.q{background:var(--s);color:var(--t)}
+.cta:active{filter:brightness(.92)}
+.note{text-align:center;color:var(--m);min-height:44px;margin-bottom:12px;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:15px}
+.note b{color:var(--t)}.note button{padding:10px 14px}
+.chips{display:flex;gap:5px}
+.chips button{flex:1;height:46px;border-radius:14px;background:var(--s);text-align:center;font-weight:600}
+.chips button[aria-pressed=true]{background:var(--t);color:var(--b)}
+.wrapc{flex-wrap:wrap;padding-bottom:12px;gap:7px}.wrapc button{flex:0 0 auto;padding:0 14px;height:42px;font-size:15px;background:var(--r)}
+.dim{position:absolute;inset:0;background:rgb(0 0 0/.55);width:100%}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--sh);border-radius:28px 28px 0 0;padding:20px 16px 22px;max-height:91%;overflow:auto;scrollbar-width:none}
+.dark .sheet{--sh:#141414;--gs:#202020;--l:#303030;--r:#343434}.light .sheet{--sh:#F1F1F1}
+.open .sheet{animation:up .32s cubic-bezier(.32,.72,0,1)}.open .dim{animation:fd .2s}
+@keyframes up{from{transform:translateY(100%)}}@keyframes fd{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.open .sheet,.open .dim{animation:none}.segs u{transition:none}}
+.ph h1{font-size:26px;font-weight:700;letter-spacing:-.035em;line-height:1.15}
+.ph h2{font-size:17px;font-weight:600;letter-spacing:-.02em;margin:20px 4px 8px}
+.grp{background:var(--gs);border-radius:20px;padding:0 16px;margin-top:14px}
+.grp>.i{width:100%;min-height:54px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0}
+.grp>.i+.i,.grp>.wrapc+.i{border-top:1px solid var(--l)}
+.grp small{display:block;font-size:14px;color:var(--m)}
+.ck{width:26px;height:26px;border-radius:50%;background:var(--a);color:var(--o);display:grid;place-items:center;flex:none}
+.ck.e{background:none;box-shadow:inset 0 0 0 2px var(--r)}
+.ck svg{width:15px;height:15px;stroke-width:3.2}
+.now{font-size:13px;font-weight:600;background:var(--t);color:var(--b);border-radius:20px;padding:4px 10px}
+.toast{position:absolute;left:20px;right:20px;top:20px;background:var(--t);color:var(--b);border-radius:16px;padding:12px 16px;font-size:15px;text-align:center}
+.tri{display:grid;grid-template-columns:repeat(3,1fr);margin:20px 4px 24px}
+.tri b{display:block;font-size:25px;letter-spacing:-.04em}
+
+.jump button{padding:8px 12px}.jump p{font-size:13px;color:var(--muted-foreground);padding:12px 12px 4px}.jump p:first-child{padding-top:0}
+@media(max-width:680px){.jump p{display:none}}
+.hd{font-weight:600;letter-spacing:-.055em;line-height:1}
+.rate{display:flex;align-items:flex-end;gap:7px;height:210px}
+.rate button{flex:1;height:100%;display:flex;align-items:flex-end;border-radius:14px}
+.rate i{display:block;width:100%;border-radius:14px;background:var(--s);transition:background .16s}
+.rate .y i{background:var(--a)}
+.ends{display:flex;justify-content:space-between;color:var(--m);font-size:15px;margin-top:10px}
+.nt{width:100%;font:inherit;color:var(--t);background:var(--s);border:0;border-radius:18px;padding:14px 16px;height:78px;resize:none;user-select:text;display:block}
+.nt::placeholder,.fi::placeholder{color:var(--m)}.nt:focus,.fi:focus{outline:0;box-shadow:inset 0 0 0 2px var(--t)}
+.sec{height:48px;width:100%;text-align:center;font-weight:500;margin-top:6px}
+.sm{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;background:var(--gb);padding:24px 16px 120px}.sm::-webkit-scrollbar{display:none}
+.ph h2{margin:24px 4px 8px;font-size:18px}
+.tri{margin:24px 4px 4px;grid-template-columns:1fr 1.25fr .7fr}
+.bars{display:inline-flex;align-items:flex-end;gap:3px;height:18px}.bars i{width:5px;border-radius:2px;background:var(--r)}.bars .y{background:var(--a)}
+.ft{position:absolute;left:0;right:0;bottom:0;padding:34px 16px 24px;background:linear-gradient(transparent,var(--gb) 40%)}
+.sets{padding:0 0 12px;color:var(--m);font-size:15px}.sets p{display:flex;justify-content:space-between;padding:4px 0}
+.i svg{width:20px;height:20px;color:var(--m)}.i .ck svg{color:var(--o);width:15px;height:15px}.i[aria-expanded=true] svg{transform:rotate(180deg)}
+.fi{display:block;width:100%;font:inherit;color:var(--t);height:54px;border:0;border-radius:16px;background:var(--gs);padding:0 16px;margin:16px 0 14px;user-select:text}
+.cta:disabled{background:var(--gs);color:var(--m);cursor:default}
+</style></head><body class="dark">
+<div class="wrap"><div class="ph" id="A"></div>
+<div class="side"><div class="jump" id="jump"></div><p class="say2" id="say" aria-live="polite"></p>
+<div class="mode" role="group" aria-label="Appearance"><button data-m="light">Light</button><button data-m="dark">Dark</button></div></div></div>
+<script>
+const I={ck:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',down:'<path d="m6 9 6 6 6-6"/>',right:'<path d="m9 6 6 6-6 6"/>'};
+const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`,$=i=>document.getElementById(i);
+const WD=["Terrible","Bad","Okay","Good","Amazing"],rep=(n,s)=>Array(n).fill(s);
+const FULL=[["Bench press",["82.5 kg × 8|2 left","82.5 kg × 8|1 left","82.5 kg × 8|1 left","82.5 kg × 7|0 left"],"82.5 kg × 8"],["Incline dumbbell press",["60 kg × 10|2 left","60 kg × 10|1 left","60 kg × 9|0 left"],"60 kg × 10"],["Cable fly",rep(3,"20 kg × 12|"),"20 kg × 12"],["Triceps pushdown",rep(3,"35 kg × 12|"),"35 kg × 12"],["Plank",["1:05|","1:00|","0:52|"],"1:05"],["Treadmill",["12:00, 2.1 km at 4%|"],"12:00"]];
+const S={
+ rec:{h:"Heaviest bench press yet",s:"You did 82.5 kg for 8 reps. Your best before was 80 kg.",n:["52 min","6,277 kg","17"],e:FULL,r:[["Bench press","82.5 kg","Was 80 kg"],["Cable fly","20 kg","Was 17.5 kg"]]},
+ plain:{h:"97 kg more than last Push",s:"That's 6,277 kg in 52 minutes.",n:["52 min","6,277 kg","17"],e:FULL},
+ less:{h:"Push done",s:"You finished 10 of 17 sets in 31 minutes.",n:["31 min","5,017 kg","10"],e:FULL.slice(0,3),p:[100,100,50,0,0]},
+ first:{h:"Your first workout is in the books",s:"Next time, Stark fills in these weights for you and shows how you compare.",n:["52 min","6,277 kg","17"],e:FULL}};
+S.chg={...S.rec,e:FULL.map(x=>x[0]=="Cable fly"?["Machine fly",rep(3,"45 kg × 12|"),"45 kg × 12"]:x),r:[["Bench press","82.5 kg","Was 80 kg"]],n:["52 min","7,177 kg","17"],c:1};
+let mode="dark",state="feel",view="feel",key="rec",r=null,note="",open=null,tp=null,sheet=null,nm="",err=false,toast="",tt,fresh=false,ed=false;
+const bar=p=>`<span class="segs">${(p||rep(5,100)).map(x=>`<i><u style="width:${x}%"></u></i>`).join("")}</span>`;
+const mini=n=>`<span class="bars" aria-hidden="true">${[6,9,12,15,18].map((h,i)=>`<i class="${i<n?"y":""}" style="height:${h}px"></i>`).join("")}</span>`;
+function feel(){return `<div class="scr" style="padding-top:24px">${bar(S[key].p)}<div class="g"></div><div class="hd" style="font-size:${r?68:50}px;height:104px;display:flex;align-items:flex-end;margin:0 0 26px -2px" role="heading" aria-level="1" aria-live="polite">${r?WD[r-1]:"How did it feel?"}</div>
+ <div class="rate" role="radiogroup" aria-label="How did it feel?">${WD.map((w,i)=>`<button role="radio" aria-checked="${r==i+1}" aria-label="${w}" data-rt="${i+1}" class="${r&&i<r?"y":""}"><i style="height:${[24,42,60,80,100][i]}%"></i></button>`).join("")}</div><div class="ends"><span>Terrible</span><span>Amazing</span></div>
+ <div class="g"></div><div style="height:156px;display:flex;flex-direction:column;justify-content:flex-end">${r?`<textarea class="nt" id="nt" placeholder="Add a note" aria-label="Note">${note.replace(/</g,"&lt;")}</textarea><button class="cta" data-save="1" style="margin-top:14px">${ed?"Save changes":"Continue"}</button>`:`<button class="sec" data-skip="1">Skip</button>`}</div></div>`}
+function summ(){const s=S[key];return `<div class="sm" id="sm"><div style="padding:0 4px">${bar(s.p)}<p class="mu" style="margin-top:22px">Tuesday 22 December</p><div class="hd" role="heading" aria-level="1" style="font-size:${s.h.length<12?58:44}px;margin:6px 0 14px -2px;letter-spacing:-.05em;line-height:1.02">${s.h}</div><p style="font-size:17px;line-height:1.45">${s.s}</p></div>
+ <div class="tri">${s.n.map((x,i)=>`<div><b>${x}</b><span class="mu">${["Time","Lifted","Sets"][i]}</span></div>`).join("")}</div>
+ ${s.c?(tp?`<div class="grp"><div class="i"><span>${tp}</span><span class="ck">${ic("ck")}</span></div></div>`:`<h2>Change your Push template too?</h2><p class="mu" style="margin:0 4px 10px">You swapped cable fly for machine fly.</p><div class="grp" style="margin-top:0"><button class="i" data-tp="Push now has machine fly">Update Push</button><button class="i" data-nw="1">Save as a new template${ic("right")}</button><button class="i" data-tp="Push stays as it was">Only this time</button></div>`):""}
+ ${s.r&&s.r.length>1?`<h2>New bests</h2><div class="grp" style="margin-top:0">${s.r.map(x=>`<div class="i"><span>${x[0]}<small>${x[2]}</small></span><b>${x[1]}</b></div>`).join("")}</div>`:""}
+ <h2>Exercises</h2><div class="grp" style="margin-top:0">${s.e.map((x,i)=>`<button class="i" data-op="${i}" aria-expanded="${open===i}"><span>${x[0]}<small>${x[0]=="Treadmill"?"2.1 km at 4%":`${x[1].length} sets, best ${x[2]}`}</small></span>${ic("down")}</button>${open===i?`<div class="sets">${x[1].map((t,j)=>{const[a,b]=t.split("|");return `<p><span>Set ${j+1}</span><span>${a}${b?`, ${b}`:""}</span></p>`}).join("")}</div>`:""}`).join("")}</div>
+ <h2>How it felt</h2><div class="grp" style="margin-top:0"><button class="i" data-ed="1">${r?`<span>${WD[r-1]}${note?`<small>${note.replace(/</g,"&lt;")}</small>`:""}</span>${mini(r)}`:`<span>Add a rating</span>${ic("right")}`}</button></div></div>
+ <div class="ft"><button class="cta" data-done="1">Done</button></div>`}
+const fail=()=>`<div class="scr" style="padding-top:24px">${bar()}<div class="g"></div><div class="hd" role="heading" aria-level="1" style="font-size:50px;margin-bottom:16px">Couldn't end the workout</div><p style="font-size:17px;line-height:1.45">Stark can't reach the server. The sets you've finished are already saved. Check your connection and try again.</p><div class="g"></div><button class="cta" data-retry="1">Try again</button><button class="sec" data-back="1">Back to workout</button></div>`;
+function draw(k){const o=$("sm"),y=o&&k?o.scrollTop:0;$("A").innerHTML=(view=="feel"?feel():view=="fail"?fail():summ())+(sheet?`<div class="${fresh?"open":""}"><button class="dim" data-close="1" aria-label="Close"></button><div class="sheet" role="dialog" aria-label="Save as a new template"><div style="padding:0 4px"><h1>Name the template</h1></div><input class="fi" id="nm" aria-label="Template name" placeholder="Push with machine fly" value="${nm.replace(/"/g,"&quot;")}"><button class="cta" id="mk" data-mk="1" ${nm?"":"disabled"}>Save template</button></div></div>`:"")+(toast?`<div class="toast" role="status">${toast}</div>`:"");if($("sm"))$("sm").scrollTop=y;fresh=false}
+const T=[["Rating"],["feel","How did it feel?","Comes up right after you end the workout. Tap a bar, from terrible to amazing. You can skip it and add a rating later."],["rated","Rated","The word takes over the headline, and only then does the note field appear."],
+["Summary"],["rec","New best","The most important thing about the workout becomes the headline. Scroll for the rest, and tap an exercise to see its sets."],["plain","No record","With no new best, it compares you with the last time you did the same workout, if you did more."],["less","A shorter day","If you lifted less or stopped early, it says what you did. It never tells you that you fell short."],["first","First workout","The first time, everything would count as a record, so it doesn't list any."],["chg","Changed exercises","The template question moves here, out of the way of the rating. Pressing Done without answering leaves the template alone."],
+["Problems"],["fail","No connection","Says what's safe and what to do. Today you only get a short message."]];
+function go(s){state=s;open=null;tp=null;sheet=null;nm="";note="";r=null;toast="";ed=false;key=S[s]?s:"rec";view=S[s]?"sum":s=="fail"?"fail":"feel";if(s=="rated")r=4;if(S[s]){r=s=="less"?3:4;if(s=="rec")note="Slept well, bench felt light."}draw();side()}
+function side(){$("jump").innerHTML=T.map(t=>t.length==1?`<p>${t[0]}</p>`:`<button data-s="${t[0]}" aria-pressed="${t[0]==state}">${t[1]}</button>`).join("");$("say").textContent=T.find(t=>t[0]==state)[2];document.body.className=mode;document.querySelectorAll("[data-m]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m==mode))}
+const say=m=>{toast=m;clearTimeout(tt);tt=setTimeout(()=>{toast="";const t=$("A").querySelector(".toast");if(t)t.remove()},2200)};
+$("A").addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b)return;const s=b.dataset,was=view;
+ if(s.rt)r=+s.rt;if(s.save||s.skip){view="sum";ed=false}
+ if(s.op)open=open===+s.op?null:+s.op;if(s.tp)tp=s.tp;if(s.nw){sheet=1;fresh=true}if(s.close)sheet=null;
+ if(s.mk){tp=`Saved as ${nm.replace(/</g,"&lt;")}`;sheet=null}
+ if(s.ed){view="feel";ed=true}if(s.done)say("Goes back to Home, now showing Done");
+ if(s.retry){view="feel";r=null}if(s.back)say("Goes back to the workout screen");
+ const q=Object.keys(s).map(k=>`[data-${k}="${s[k]}"]`).join("");draw(view==was);const n=$("A").querySelector(sheet?"#nm":q);if(n)n.focus({preventScroll:true})});
+$("A").addEventListener("input",e=>{if(e.target.id=="nt")note=e.target.value.trim();if(e.target.id=="nm"){nm=e.target.value.trim();$("mk").disabled=!nm}});
+document.querySelector(".side").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.s)go(b.dataset.s);if(b.dataset.m){mode=b.dataset.m;side()}});
+go("feel");
+/*INIT*/
+</script></body></html>

@@ -26,14 +26,14 @@ Copy `.env.local.example` to `.env.local`. Required variables:
 
 ## Architecture
 
-**Stark** is a PWA workout tracker: Next.js 16 App Router + Neon (Postgres & Data API) + Better Auth + Zustand + shadcn/ui. Hosted on Vercel in `fra1` (`vercel.json`), next to the database.
+**Stark** is a PWA workout tracker: Next.js 16 App Router + Neon (Postgres & Data API) + Better Auth + Zustand + Tailwind. Hosted on Vercel in `fra1` (`vercel.json`), next to the database.
 
 ### Route structure
 
-- `src/app/(app)/` — authenticated app shell (dashboard, exercises, history, planner, profile, stats)
-- `src/app/workout/[id]/` — active workout session (separate from the app shell, no nav)
+- `src/app/(app)/` — authenticated app shell. The menu's names differ from the addresses: Home `/`, History `/history`, Plan `/planner`, Progress `/stats` (with `/exercises`), Me `/profile` (with `/profile/settings`)
+- `src/app/workout/` — the active workout (`[id]`), then `rate/[id]` and `summary/[id]`; no menu
 - `src/app/auth/login/` — Google login, the only way in
-- `src/app/onboarding/` — first-run setup; creates the `profiles` row
+- `src/app/onboarding/` — first-run setup; creates the `profiles` row. `src/lib/install-guide.ts` picks the Home Screen steps for the browser
 - `src/app/api/auth/[...all]/` — Better Auth's endpoints
 - `src/app/api/push/` — Web Push API routes (`subscribe`, `schedule`, `send`, `cancel`)
 
@@ -48,13 +48,25 @@ Better Auth runs inside the app (`src/lib/auth/server.ts`) and keeps its tables 
 
 ### State management
 
-Three Zustand stores in `src/stores/`:
+Zustand stores in `src/stores/`:
 
 - **`workout-store`** — entire active session: exercises, sets, status. Most mutations do optimistic updates with rollback. Sets use a dual-ID pattern: `localId` (UUID created client-side) + `dbId` (set after the DB insert confirms). `previousSets` on each exercise is pre-populated from the user's last completed session for auto-fill.
-- **`template-store`** — workout templates CRUD + sync from session.
-- **`timer-store`** — rest timer, persisted to `localStorage` via Zustand `persist` middleware. Coordinates both the service-worker notification and the server-side push.
+  - Every write to a set goes through `set-saver.ts`, one at a time per set. Never write to `sets` directly during a workout: a tap while an earlier save is running would be lost.
+- **`timer-store`** — rest timer, persisted to `localStorage` via Zustand `persist` middleware. Coordinates both the service-worker notification and the server-side push. **Rest belongs to the exercise that started it** (`sessionExerciseId`). Looking at another exercise must never clear or pause it.
+- **`progress-store`, `history-store`** — which period, list or month you last looked at. `src/lib/kept-scroll.ts` does the same for scrolling.
 
-`UserPreferencesContext` (`src/contexts/user-preferences-context.tsx`) provides `weightUnit` and `distanceUnit` globally. Values are read from the DB in the `(app)` layout and passed down.
+`UserPreferencesContext` (`src/contexts/user-preferences-context.tsx`) provides units and training settings. They're read from the DB in the `(app)` and `workout` layouts and passed down. Save them with `src/lib/save-preference.ts`. Changing unit never converts logged weights.
+
+### Workouts
+
+- `src/lib/workout/items.ts` turns exercises into what the screen shows. A superset is **one** item, and `nextStep()` decides which set comes next.
+- Records (`personal_records`) are saved when the workout ends, not when the summary opens. Editing or deleting a workout recalculates them (`detect-prs.ts`). There's no record type for timed exercises, so those bests are worked out from earlier sets. Older saved records can be too low, so never call something a new best without comparing with earlier sets.
+- Without a connection, the service worker shows `public/offline.html`. Keep it like `cant-reach.tsx`, and free of other files.
+- Templates have no store: use the functions in `src/lib/workout/templates.ts`.
+
+### Dates
+
+The server runs in UTC. `TimeZoneSync` saves the phone's time zone in a `tz` cookie, and `getTimeZone()` reads it. Use the helpers in `src/lib/dates.ts` with it for anything like "today" or "this week".
 
 ### Database clients
 
@@ -95,4 +107,18 @@ Enabled via `reactCompiler: true` in `next.config.ts`. Avoid manual `useMemo`/`u
 
 ### UI components
 
-`src/components/ui/` contains shadcn/ui components. Add new ones with `npx shadcn add <component>`. Domain components live in `src/components/workout/`, `src/components/exercises/`, and `src/components/templates/`.
+`src/components/stark/` holds the shared parts: `MainButton`, `BottomSheet`, `ConfirmSheet`, `Group` and `Row`, `Choices`, `NumberStepper`, charts and more. Look there before building something new. Only toasts (`src/components/ui/sonner.tsx`) still come from shadcn/ui. Domain components live in `src/components/workout/` and `src/components/exercises/`.
+
+### Design rules
+
+The full design is in [the redesign spec](docs/superpowers/specs/2026-12-22-redesign-design.md). The rules that are easiest to break:
+
+- Use the colour tokens in `globals.css`, never hex values. Solid red means the next step or work done. Red text means deleting or an error. Selected choices are white (black in light mode), not red. No other colours and no emojis.
+- One 64px main button per screen, at the bottom.
+- No single word on its own row, checked at 320, 375 and 430px. Long exercise names are the exception.
+- Text is at least 13px (11px in the bottom menu), contrast at least 4.5:1, and tap targets at least 44px.
+- Deleting always asks first.
+- From 1024px there's a side menu, and most pages have two columns. Everything must work with mouse and keyboard.
+- Show names, units and numbers through `src/lib/format.ts`.
+- `html` is 17px, so give sizes in px. In `cn()`, put `leading-*` after the text size, or it's dropped.
+- `motion-reduce:animate-none` needs a trailing `!` when the animation has a state prefix such as `data-open:`.

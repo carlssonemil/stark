@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stark: workout screen</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap">
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:Inter,system-ui,sans-serif;color:var(--foreground)}
+button{font:inherit;color:inherit;letter-spacing:inherit;cursor:pointer;background:none;border:0;padding:0;text-align:left;touch-action:manipulation}
+.wrap{display:grid;grid-template-columns:330px 1fr;gap:32px}
+.side{min-width:0;display:flex;flex-direction:column}
+.jump{display:flex;flex-direction:column;margin:0 0 0 -12px}
+.jump button{padding:9px 12px;border-radius:8px;font-size:15px;color:var(--muted-foreground)}
+.jump button[aria-pressed=true]{background:var(--secondary);color:var(--foreground);font-weight:600}
+.say2{margin-top:20px;font-size:15px;line-height:1.55;color:var(--muted-foreground);min-height:120px}
+.mode{display:inline-flex;border:1px solid var(--border);border-radius:8px;padding:2px;align-self:flex-start;margin-top:auto}
+.mode button{font-size:13px;padding:6px 12px;border-radius:6px;color:var(--muted-foreground)}
+.mode button[aria-pressed=true]{background:var(--secondary);color:var(--foreground)}
+@media(max-width:680px){.wrap{display:flex;flex-direction:column-reverse;align-items:center;gap:18px}.side{width:100%}.jump{flex-direction:row;overflow-x:auto;margin:0}.jump button{white-space:nowrap}.say2{margin-top:12px;min-height:94px}.mode{margin-top:12px}}
+.ph{--b:#0C0C0C;--s:#1A1A1A;--r:#2A2A2A;--t:#F7F7F7;--m:#A3A3A3;--l:#2B2B2B;--a:#DB2636;--o:#fff;--d:#FF6B74;--gb:#0C0C0C;--gs:#1A1A1A;
+ width:330px;height:690px;border-radius:32px;overflow:hidden;position:relative;background:var(--b);color:var(--t);box-shadow:0 0 0 1px var(--border);font-size:16px;line-height:1.35;letter-spacing:-.008em;font-variant-numeric:tabular-nums;user-select:none;touch-action:pan-y}
+.light .ph{--b:#FCFCFC;--s:#F1F1F1;--r:#E3E3E3;--t:#141414;--m:#636363;--l:#E4E4E4;--a:#CE1B2B;--d:#CE1B2B;--gb:#F1F1F1;--gs:#fff}
+.ph button:focus-visible,.ph input:focus-visible{outline:2px solid var(--t);outline-offset:2px;border-radius:8px}
+.ph .cta:focus-visible{border-radius:32px}
+.ph b{font-weight:600}.mu{color:var(--m)}.g{flex:1}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+svg.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none}
+.scr{position:absolute;inset:0;display:flex;flex-direction:column;padding:0 20px 24px}
+.top{display:block;width:100%;padding:24px 0 6px}
+.segs{display:flex;gap:5px}
+.segs i{height:6px;flex:1;border-radius:3px;background:var(--r);overflow:hidden}
+.segs u{display:block;height:100%;background:var(--a);border-radius:3px;transition:width .3s}
+.segs .c{box-shadow:0 0 0 2px var(--b),0 0 0 3.5px var(--t)}
+.nm{font-size:22px;font-weight:600;letter-spacing:-.03em;display:flex;align-items:center;gap:4px;min-width:0}
+.nm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nm svg,.sl svg{width:20px;height:20px;color:var(--m)}
+.rp{position:absolute;right:20px;top:88px;height:36px;padding:0 13px;border-radius:18px;background:var(--t);color:var(--b);font-size:15px}.rp::after{content:"";position:absolute;inset:-6px}
+.tag{font-size:13px;font-weight:600;background:var(--t);color:var(--b);border-radius:20px;padding:4px 10px;white-space:nowrap}
+.sl{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;color:var(--m)}
+.pips{display:flex;gap:5px;align-items:center}
+.pips i{width:10px;height:10px;border-radius:50%;background:var(--r)}
+.pips .w{width:6px;height:6px}
+.pips .y{background:var(--a)}.pips .n{background:none;box-shadow:inset 0 0 0 2.5px var(--t)}.pips .w.n{box-shadow:inset 0 0 0 2px var(--t);width:8px;height:8px}
+.big{font:inherit;color:inherit;font-weight:600;letter-spacing:-.06em;line-height:1;text-align:center;width:150px;background:none;border:0;padding:0;height:74px;display:block;font-variant-numeric:tabular-nums}
+div.big{display:grid;place-items:center}
+.un{text-align:center;color:var(--m)}
+.st{width:58px;height:58px;border-radius:50%;background:var(--s);display:grid;place-items:center;flex:none;font-weight:600;font-size:16px;text-align:center}
+.st:active{background:var(--r)}
+.st.sm{width:48px;height:48px}
+.cta{width:100%;height:64px;border-radius:32px;background:var(--a);color:var(--o);font-size:18px;font-weight:600;text-align:center;flex:none;padding:0 14px}
+.cta.q{background:var(--s);color:var(--t)}
+.cta:active{filter:brightness(.92)}
+.note{text-align:center;color:var(--m);min-height:44px;margin-bottom:12px;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:15px}
+.note b{color:var(--t)}.note button{padding:10px 14px}
+.chips{display:flex;gap:5px}
+.chips button{flex:1;height:46px;border-radius:14px;background:var(--s);text-align:center;font-weight:600}
+.chips button[aria-pressed=true]{background:var(--t);color:var(--b)}
+.wrapc{flex-wrap:wrap;padding-bottom:12px;gap:7px}.wrapc button{flex:0 0 auto;padding:0 14px;height:42px;font-size:15px;background:var(--r)}
+.dim{position:absolute;inset:0;background:rgb(0 0 0/.55);width:100%}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--sh);border-radius:28px 28px 0 0;padding:20px 16px 22px;max-height:91%;overflow:auto;scrollbar-width:none}
+.dark .sheet{--sh:#141414;--gs:#202020;--l:#303030;--r:#343434}.light .sheet{--sh:#F1F1F1}
+.open .sheet{animation:up .32s cubic-bezier(.32,.72,0,1)}.open .dim{animation:fd .2s}
+@keyframes up{from{transform:translateY(100%)}}@keyframes fd{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.open .sheet,.open .dim{animation:none}.segs u{transition:none}}
+.ph h1{font-size:26px;font-weight:700;letter-spacing:-.035em;line-height:1.15}
+.ph h2{font-size:17px;font-weight:600;letter-spacing:-.02em;margin:20px 4px 8px}
+.grp{background:var(--gs);border-radius:20px;padding:0 16px;margin-top:14px}
+.grp>.i{width:100%;min-height:54px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0}
+.grp>.i+.i,.grp>.wrapc+.i{border-top:1px solid var(--l)}
+.grp small{display:block;font-size:14px;color:var(--m)}
+.ck{width:26px;height:26px;border-radius:50%;background:var(--a);color:var(--o);display:grid;place-items:center;flex:none}
+.ck.e{background:none;box-shadow:inset 0 0 0 2px var(--r)}
+.ck svg{width:15px;height:15px;stroke-width:3.2}
+.now{font-size:13px;font-weight:600;background:var(--t);color:var(--b);border-radius:20px;padding:4px 10px}
+.toast{position:absolute;left:20px;right:20px;top:20px;background:var(--t);color:var(--b);border-radius:16px;padding:12px 16px;font-size:15px;text-align:center}
+.tri{display:grid;grid-template-columns:repeat(3,1fr);margin:20px 4px 24px}
+.tri b{display:block;font-size:25px;letter-spacing:-.04em}
+</style></head><body class="dark">
+<div class="wrap"><div class="ph" id="A"></div>
+<div class="side"><div class="jump" id="jump"></div><p class="say2" id="say" aria-live="polite"></p>
+<div class="mode" role="group" aria-label="Appearance"><button data-m="light">Light</button><button data-m="dark">Dark</button></div></div></div>
+<script>
+const I={ck:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',minus:'<path d="M5 12h14"/>',plus:'<path d="M5 12h14M12 5v14"/>',down:'<path d="m6 9 6 6 6-6"/>',right:'<path d="m9 6 6 6-6 6"/>'};
+const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`,$=i=>document.getElementById(i);
+const mmss=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+const W=(w,r,wu)=>({w,r,wu,d:0,rir:null}),rep=(n,f)=>Array.from({length:n},f);
+let rf=null,E,cur,view,sel,rest,run,ran,recent,exp,fresh,toast,tt,el=24*60+18,mode="dark",state="work";
+function mk(){E=[
+ {n:"Bench press",k:"w",u:0,rest:90,inc:2.5,s:[W(40,10,1),W(60,5,1),...rep(4,()=>W(82.5,8))],p:"Last time 80 kg for 8",up:"Up 2.5 kg today"},
+ {n:"Incline dumbbell press",k:"w",u:1,rest:90,inc:2.5,max:1,s:rep(3,()=>W(60,10)),p:"Last time 60 kg for 9",up:"Heaviest you have, so add reps"},
+ {n:"Cable fly",k:"w",u:2,rest:60,inc:2.5,s:rep(3,()=>W(20,12)),p:"Last time 17.5 kg for 12",up:"Up 2.5 kg today"},
+ {n:"Triceps pushdown",k:"w",u:2,rest:60,inc:2.5,s:rep(3,()=>W(35,12)),p:"Last time 35 kg for 11",up:"One more rep today"},
+ {n:"Plank",k:"t",u:3,rest:60,s:rep(3,()=>({t:60,d:0})),p:"Last time 0:50"},
+ {n:"Treadmill",k:"c",u:4,rest:0,s:[{t:720,km:2,inc:4,d:0}],p:"Last time 12:00, 1.9 km at 4%"}];
+ cur=0;view="set";sel=null;rest=0;run=false;ran=0;recent=[];exp=null;fresh=false;toast="";rf=null}
+const resting=i=>rest>0&&rf!==null&&E[rf]&&E[rf].u==E[i].u,home=()=>state=="empty"?"empty":resting(cur)&&sel===null?"rest":"set";
+const work=e=>e.s.filter(x=>!x.wu),dn=e=>e.s.every(x=>x.d),units=()=>[...new Set(E.map(e=>e.u))].map(u=>E.map((e,i)=>i).filter(i=>E[i].u==u));
+const ix=e=>{const i=e.s.findIndex(x=>!x.d);return i<0?e.s.length-1:i},si=()=>sel??ix(E[cur]);
+const desc=(e,x)=>e.k=="t"?mmss(x.t):e.k=="c"?`${mmss(x.t)}, ${x.km} km at ${x.inc}%`:`${x.w} kg × ${x.r}`;
+const plan=e=>{const w=work(e),x=w[w.length-1];return e.k=="w"?`${w.length} × ${x.r} at ${x.w} kg`:e.k=="t"?`${w.length} × ${mmss(x.t)}`:desc(e,x)};
+const prog=u=>{const a=u.flatMap(i=>work(E[i]));return a.filter(x=>x.d).length/a.length*100};
+const bar=c=>`<span class="segs">${units().map(u=>`<i class="${c&&u.includes(cur)?"c":""}"><u style="width:${prog(u)}%"></u></i>`).join("")}</span>`;
+function head(){const e=E[cur],k=si(),x=e.s[k],w=work(e),wu=e.s.filter(y=>y.wu),ss=E.filter(y=>y.u==e.u).length>1;
+ const lbl=x.wu?`Warm-up ${wu.indexOf(x)+1} of ${wu.length}`:`${ss?"Round":"Set"} ${w.indexOf(x)+1} of ${w.length}`;
+ return `<button class="top" data-list="1" aria-label="${e.n}. Show all exercises">${bar(1)}<span class="row" style="margin-top:18px"><span class="nm" style="${e.n.length>18?"font-size:18.5px;line-height:30px":""}"><span>${e.n}</span>${ic("down")}</span><span class="mu" data-el></span></span></button>${rest&&!resting(cur)?`<button class="rp" data-torest="1" aria-label="Back to ${E[rf].n}">Rest <b data-rest></b></button>`:""}
+ <button class="sl" data-ex="1" aria-label="${lbl}. Show sets and options"><span>${home()=="rest"?"Up next, "+lbl.toLowerCase():lbl}${rest&&!resting(cur)?`<span style="display:inline-block;vertical-align:-4px">${ic("right")}</span>`:""}</span>${rest&&!resting(cur)?"":`<span class="pips">${e.s.map((y,i)=>`<i class="${y.wu?"w ":""}${y.d?"y":""}${i==k?" n":""}"></i>`).join("")}${ic("right")}</span>`}</button>`}
+const fs=v=>{const n=String(v).length;return n<5?74:n==5?57:47};
+const step=(f,by,v,u,sm,l)=>`<div class="row"><button class="st ${sm?"sm":""}" data-f="${f}" data-by="${-by}" aria-label="Less ${l}">${ic("minus")}</button><div><input class="big" style="font-size:${sm?38:fs(v)}px;${sm?"height:40px":""}" data-in="${f}" inputmode="decimal" aria-label="${l}" value="${v}"><p class="un">${u}</p></div><button class="st ${sm?"sm":""}" data-f="${f}" data-by="${by}" aria-label="More ${l}">${ic("plus")}</button></div>`;
+function setS(){const e=E[cur],x=e.s[si()],mate=E.find(y=>y.u==e.u&&y!=e),edit=sel!==null;let mid,note,cta="Finish set";
+ if(e.k=="w"){mid=step("w",e.inc,x.w,"kg",0,"weight")+'<div style="height:26px"></div>'+step("r",1,x.r,"reps",0,"reps");
+  note=x.wu?"Doesn't count towards your progress":mate&&!(E.indexOf(mate)<cur)?`<b>Then ${mate.n.toLowerCase()}, no rest</b>${e.p}`:mate?`Rest after this one<br>${e.p}`:`${e.p}<br>${e.up}`}
+ if(e.k=="t"){mid=run?`<div class="big" id="run" style="width:100%;height:110px;font-size:104px">${mmss(ran)}</div><p class="un">Goal ${mmss(x.t)}</p>`:step("t",5,mmss(x.t),"goal",0,"time");note=run?"":e.p;cta=run?"Stop":"Start"}
+ if(e.k=="c"){mid=step("t",60,mmss(x.t),"time",0,"time")+'<div style="height:20px"></div>'+step("km",.1,x.km,"km",1,"distance")+'<div style="height:14px"></div>'+step("inc",.5,x.inc,"% incline",1,"incline");note=e.p;cta="Finish"}
+ if(edit){note=`<button data-delset="1" style="color:var(--d);font-weight:500">Delete set</button>`;cta=x.d?"Save changes":cta}
+ if(dn(e)&&!edit){note="All sets done";cta="Choose next exercise"}
+ return `<div class="scr">${head()}<div class="g"></div>${mid}<div class="g"></div><div class="note">${note}</div><button class="cta" data-fin="1">${cta}</button></div>`}
+const rir=()=>recent.filter(q=>E[q[0]].k=="w"&&!E[q[0]].s[q[1]].wu).map((q,j,a)=>`<div style="margin-top:${j?12:0}px"><p style="margin-bottom:9px" class="${j?"mu":""}">${a.length>1?(j?E[q[0]].n:"Reps left after "+E[q[0]].n.toLowerCase()):"How many more reps could you do?"}</p><div class="chips">${[0,1,2,3,4,5].map(n=>`<button data-rir="${n}" data-q="${q}" aria-pressed="${E[q[0]].s[q[1]].rir===n}">${n}</button>`).join("")}</div></div>`).join("");
+function restS(){const e=E[cur],x=e.s[ix(e)],q=recent[recent.length-1],l=q&&E[q[0]].s[q[1]];
+ return `<div class="scr">${head()}<div class="g"></div><p class="un" style="margin-bottom:6px">Rest</p><div class="row"><button class="st" data-add="-30" aria-label="30 seconds less">−30</button><div class="big" style="font-size:72px" data-rest></div><button class="st" data-add="30" aria-label="30 seconds more">+30</button></div><div class="g"></div>${rir()}<div class="g"></div><div class="note">${l?`<button data-undo="1">${desc(E[q[0]],l)} saved. <b>Undo</b></button>`:""}</div><button class="cta" data-skip="1">Start ${desc(e,x)}</button></div>`}
+const item=u=>{const m=u.map(i=>E[i]),ss=u.length>1,w=work(m[0]).length,d=Math.min(...m.map(e=>work(e).filter(x=>x.d).length)),all=m.every(dn),t=u.find(i=>!dn(E[i])&&E[i].s.filter(x=>x.d).length==Math.min(...m.map(e=>e.s.filter(x=>x.d).length)))??u[0];
+ return `<button class="i" data-go="${t}"><span>${m.map((e,j)=>j?e.n.toLowerCase():e.n).join(" &amp; ")}<small>${ss?`Superset, ${w} rounds`:plan(m[0])}</small></span>${all?`<span class="ck">${ic("ck")}</span>`:resting(u[0])?'<span class="tag">Rest <span data-rest></span></span>':u.includes(cur)&&view!="free"?'<span class="now">Now</span>':d?`<span class="mu">${d} of ${w}</span>`:""}</button>`};
+const lists=f=>units().filter(u=>u.some(i=>!dn(E[i]))==f);
+const groups=us=>`<div class="grp">${us.map(item).join("")}</div>`;
+function freeS(){const u=lists(true);if(!u.length)return `<div class="scr" style="padding-top:24px">${bar()}<div class="g"></div><div style="font-size:46px;font-weight:600;letter-spacing:-.05em;line-height:1.05">That's every exercise done.</div><div class="g"></div><button class="cta" data-end="1">End workout</button></div>`;
+ return `<div class="scr" style="padding:24px 16px;background:var(--gb)"><div style="padding:0 4px">${bar()}<p class="mu" style="margin-top:16px">${E[cur].n} done</p>${rir()?`<div style="margin-top:14px">${rir()}</div>`:""}<h1 style="font-size:30px;margin-top:22px">What's free?</h1></div><div style="overflow:auto;flex:1;scrollbar-width:none;margin-bottom:12px">${groups(u)}</div><button class="cta" data-go="${u[0][0]}" style="font-size:17px">Start ${E[u[0][0]].n.toLowerCase()}</button></div>`}
+const emptyS=()=>`<div class="scr"><div class="row" style="padding-top:42px"><span class="nm">New workout</span><span class="mu" data-el></span></div><div class="g"></div><div style="font-size:46px;font-weight:600;letter-spacing:-.05em;line-height:1.05">What are you starting with?</div><div class="g"></div><button class="cta" data-pick="1">Add exercise</button></div>`;
+const tot=()=>E.flatMap(work),vol=()=>E.flatMap(e=>e.k=="w"?work(e).filter(x=>x.d):[]).reduce((a,x)=>a+x.w*x.r,0);
+function sheet(){let h="";
+ if(view=="list"){const d=lists(false);h=`<div class="row" style="padding:0 4px"><h1>Push</h1><span class="mu">${tot().filter(x=>x.d).length} of ${tot().length} sets</span></div>${groups(lists(true))}${d.length?`<h2>Done</h2><div class="grp" style="margin-top:0">${d.map(item).join("")}</div>`:""}<div class="grp"><button class="i" data-pick="1">Add exercise</button><button class="i" data-end="1">End workout</button></div>`}
+ if(view=="ex"){const e=E[cur];h=`<div style="padding:0 4px"><h1>${e.n}</h1></div><div class="grp">${e.s.map((x,i)=>`<button class="i" data-sel="${i}"><span class="row" style="gap:14px"><span class="mu" style="width:16px;text-align:center">${x.wu?"W":work(e).indexOf(x)+1}</span><span>${desc(e,x)}</span></span><span class="row">${x.rir!=null?`<span class="mu">${x.rir} left</span>`:""}<span class="ck ${x.d?"":"e"}">${x.d?ic("ck"):""}</span></span></button>`).join("")}</div>
+ <div class="grp"><button class="i" data-addset="1">Add set</button>${e.k=="w"?'<button class="i" data-addwu="1">Add warm-up</button>':""}</div>
+ <div class="grp"><button class="i" data-exp="rest"><span>Rest between sets</span><span class="mu">${mmss(e.rest)}</span></button>${exp=="rest"?`<div class="chips wrapc">${[45,60,90,120,180,300].map(s=>`<button data-setrest="${s}" aria-pressed="${e.rest==s}">${mmss(s)}</button>`).join("")}</div>`:""}
+ ${e.k=="w"?`<button class="i" data-exp="inc"><span>Weight goes up by</span><span class="mu">${e.max?"Can't go heavier":e.inc+" kg"}</span></button>${exp=="inc"?`<div class="chips wrapc">${[1.25,2.5,5,10].map(s=>`<button data-setinc="${s}" aria-pressed="${!e.max&&e.inc==s}">${s} kg</button>`).join("")}<button data-setinc="max" aria-pressed="${!!e.max}">Can't go heavier</button><button data-later="Opens the number keypad">Other</button></div>`:""}`:""}
+ <button class="i" data-later="Opens past workouts for this exercise"><span>History</span><span class="mu">${ic("right")}</span></button></div>
+ <div class="grp">${E.filter(y=>y.u==e.u).length>1?'<button class="i" data-ungroup="1">Split superset</button>':'<button class="i" data-later="Opens a list of exercises to pair with">Make a superset</button>'}<button class="i" data-later="Opens the exercise picker">Swap exercise</button><button class="i" data-rem="1" style="color:var(--d)">Remove exercise</button></div>`}
+ if(view=="end"){const l=tot().filter(x=>!x.d).length;h=`<div style="padding:0 4px"><h1>End workout?</h1><p class="mu" style="margin-top:4px">${l?`${l} sets aren't finished. They won't count.`:"Every set is finished."}</p></div><div class="tri"><div><b data-el></b><span class="mu">Time</span></div><div><b>${tot().filter(x=>x.d).length}</b><span class="mu">Sets</span></div><div><b>${vol().toLocaleString("en")}</b><span class="mu">kg lifted</span></div></div><button class="cta" data-restart="1">End workout</button><button class="cta q" data-close="1" style="margin-top:10px;background:var(--gs)">Keep going</button><button data-disc="1" style="display:block;width:100%;text-align:center;padding:16px 0 4px;color:var(--d);font-weight:500">Discard workout</button>`}
+ if(view=="disc"||view=="rem"){const r=view=="rem";h=`<div style="padding:0 4px 22px"><h1>${r?`Remove ${E[cur].n.toLowerCase()}?`:"Discard workout?"}</h1><p class="mu" style="margin-top:4px">${r?"The sets you've finished for it will be deleted.":"Every set you've finished will be deleted. You can't undo this."}</p></div><button class="cta q" data-close="1" style="background:var(--gs)">${r?"Keep exercise":"Keep workout"}</button><button data-${r?"remyes":"restart"}="1" style="display:block;width:100%;text-align:center;padding:18px 0 4px;color:var(--d);font-weight:600">${r?"Remove exercise":"Discard workout"}</button>`}
+ return h&&`<div class="${fresh?"open":""}"><button class="dim" data-close="1" aria-label="Close"></button><div class="sheet" role="dialog">${h}</div></div>`}
+const T={
+ warm:["Warm-up","Warm-up sets come first and look the same, so nothing new to learn. Their dots are smaller and they don't fill the red bar."],
+ work:["Working set","The weight and reps are filled in from last time. Use the round buttons, or tap a number to type it. If you change either, the sets after it follow, like today."],
+ rest:["Rest","The timer takes over the screen and asks for reps in reserve while you catch your breath. Answering is optional. The button already shows your next set, and Undo covers a mistaken tap. Swipe to look at other exercises: the timer keeps running under the clock, and tapping it brings you back."],
+ sup:["Superset","Finish one and it moves straight to the other. Rest only starts after the full round, and then it asks about both. The pair shares one piece of the top bar."],
+ time:["Timed","Start the clock, get into position, stop when you drop. It saves the time you actually held, even past your goal."],
+ card:["Cardio","Time leads, with distance and incline smaller below. Type in what the machine says when you're done."],
+ free:["What's free?","Shown after an exercise's last set. The top suggestion is on the button, and unfinished exercises stay in the list. A superset is one row, because you do it as one thing."],
+ ex:["Sets and options","Tap the “Set 3 of 4” line. Fix or delete any set, add more, and change rest or weight steps. This replaces today's row of small icons and the menu."],
+ list:["All exercises","Tap the top bar. Switch, add an exercise or end the workout here, so the main screen stays clear."],
+ end:["End workout","Solid red finishes and saves. Discard is plain red text and always asks once more."],
+ empty:["Empty workout","What you see when you start without a template."]};
+function go(s){state=s;mk();const d=(i,n)=>E[i].s.slice(0,n).forEach(x=>x.d=1);
+ if(s!="warm"&&s!="empty")d(0,4);
+ if(s=="rest"){recent=[[0,3]];rf=0;rest=84;view="rest"}
+ if(["sup","time","card","free"].includes(s))d(0,6);
+ if(s=="free"){recent=[[0,5]];view="free"}
+ if(s=="sup"){cur=2}
+ if(s=="time"||s=="card"){[1,2,3].forEach(i=>d(i,3));cur=4}
+ if(s=="card"){d(4,3);cur=5}
+ if(s=="ex"||s=="end"||s=="list")E[0].s[2].rir=2,E[0].s[3].rir=1;
+ if(["ex","list","end","empty"].includes(s))view=s;draw();side()}
+function side(){$("jump").innerHTML=Object.entries(T).map(([k,v])=>`<button data-s="${k}" aria-pressed="${k==state}">${v[0]}</button>`).join("");$("say").textContent=T[state][1];document.body.className=mode;document.querySelectorAll("[data-m]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m==mode))}
+function tick(){document.querySelectorAll("[data-el]").forEach(n=>n.textContent=mmss(el));document.querySelectorAll("[data-rest]").forEach(n=>n.textContent=mmss(rest));const r=$("run");if(r)r.textContent=mmss(ran)}
+function draw(){const o=$("A").querySelector(".sheet"),y=o?o.scrollTop:0;const v=["list","ex","end","disc","rem"].includes(view)?home():view;const base=v=="rest"?restS():v=="free"?freeS():v=="empty"?emptyS():setS();
+ $("A").innerHTML=base+sheet()+(toast?`<div class="toast" role="status">${toast}</div>`:"");const n=$("A").querySelector(".sheet");if(n&&!fresh)n.scrollTop=y;fresh=false;tick()}
+const sec=()=>{el++;if(run)ran++;if(rest&&!run){rest--;if(!rest){const away=E[rf].u!=E[cur].u;if(view=="rest")view="set";recent=[];if(away)say(`Rest over. ${E[rf].n} is ready.`);draw()}}tick()};setInterval(sec,1000);
+const say=m=>{toast=m;clearTimeout(tt);tt=setTimeout(()=>{toast="";const t=$("A").querySelector(".toast");if(t)t.remove()},2200)};
+const parse=(f,v)=>{if(f=="t"){const p=String(v).split(":").map(Number);const n=p.length>1?p[0]*60+p[1]:p[0];return n}return parseFloat(String(v).replace(",","."))};
+function put(f,v){if(!(v>=0))return;const e=E[cur],k=si(),x=e.s[k];v=Math.round(v*100)/100;x[f]=f=="r"?Math.max(1,Math.round(v)):v;if((f=="w"||f=="r")&&!x.wu)e.s.slice(k+1).forEach(y=>{if(!y.d)y[f]=x[f]})}
+function finish(){const e=E[cur];
+ if(sel!==null&&e.s[sel].d){sel=null;view="ex";fresh=true;return}
+ if(dn(e)&&sel===null){view="free";recent=[];return}
+ const k=si(),x=e.s[k];
+ if(e.k=="t"&&!run){run=true;ran=0;rest=0;recent=[];return}
+ if(run){run=false;x.t=Math.max(1,ran)}
+ x.d=1;sel=null;if(rest||view!="set"||!recent.every(q=>E[q[0]].u==e.u))recent=[];rest=0;recent.push([cur,k]);
+ const u=units().find(q=>q.includes(cur)),c=i=>E[i].s.filter(y=>y.d).length,mate=u.find(i=>i>cur&&!dn(E[i])&&c(i)<c(cur));
+ if(mate!==undefined){cur=mate;return}
+ const left=u.filter(i=>!dn(E[i]));if(!left.length){view="free";return}
+ cur=left[0];rf=cur;rest=e.rest;view=rest?"rest":"set"}
+$("A").addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b)return;const s=b.dataset,e=E[cur];
+ const was=view;
+ if(s.list)view="list";if(s.ex)view="ex";if(s.end)view="end";if(s.disc)view="disc";
+ if(s.close)view=home();
+ if(s.go){cur=+s.go;sel=null;run=false;view=home()}
+ if(s.f){put(s.f,E[cur].s[si()][s.f]+ +s.by)}
+ if(s.fin)finish();
+ if(s.add)rest=Math.max(1,rest+ +s.add);
+ if(s.skip){rest=0;recent=[];view="set"}
+ if(s.torest){cur=rf;sel=null;view="rest"}
+ if(s.undo){const q=recent.pop();E[q[0]].s[q[1]].d=0;E[q[0]].s[q[1]].rir=null;cur=q[0];rest=0;recent=[];view="set"}
+ if(s.rir){const q=s.q.split(",");const x=E[q[0]].s[q[1]];x.rir=x.rir===+s.rir?null:+s.rir}
+ if(s.sel){sel=+s.sel;view="set"}
+ if(s.delset){e.s.splice(sel,1);sel=null;if(!work(e).length)e.s.push(W(60,8));view="ex"}
+ if(s.addset){e.s.push({...e.s[e.s.length-1],d:0,rir:null})}
+ if(s.addwu){const n=e.s.filter(x=>x.wu).length;e.s.splice(n,0,W(Math.round(work(e)[0].w*.5/2.5)*2.5,10,1))}
+ if(s.exp)exp=exp==s.exp?null:s.exp;
+ if(s.setrest)e.rest=+s.setrest;
+ if(s.setinc){if(s.setinc=="max")e.max=1;else{e.max=0;e.inc=+s.setinc}}
+ if(s.ungroup)e.u=Math.max(...E.map(x=>x.u))+1;
+ if(s.rem)view="rem";
+ if(s.remyes){if(resting(cur))rest=0;E.splice(cur,1);if(rf>cur)rf--;cur=0;view=E.length?"free":"empty";recent=[]}
+ if(s.later)say(s.later);if(s.pick)say("Opens the exercise picker");
+ if(s.restart)return go("warm");
+ fresh=view!=was&&["list","ex","end","disc","rem"].includes(view);
+ const key=Object.keys(s).map(k=>`[data-${k}="${s[k]}"]`).join("");draw();const f=$("A").querySelector(key);if(f)f.focus({preventScroll:true})});
+$("A").addEventListener("change",e=>{const f=e.target.dataset.in;if(f){put(f,parse(f,e.target.value));setTimeout(draw)}});
+$("A").addEventListener("focusin",e=>{if(e.target.dataset.in)e.target.select()});
+$("A").addEventListener("keydown",e=>{if(e.key=="Enter"&&e.target.dataset.in)e.target.blur()});
+let sx=null,sy;$("A").addEventListener("pointerdown",e=>{sx=(view=="set"||view=="rest")&&!run&&sel===null&&e.target.tagName!="INPUT"?e.clientX:null;sy=e.clientY});
+addEventListener("pointerup",e=>{if(sx===null)return;const dx=e.clientX-sx;sx=null;if(Math.abs(dx)>70&&Math.abs(e.clientY-sy)<60){const n=cur+(dx<0?1:-1);if(E[n]){cur=n;view=home();draw()}}});
+document.querySelector(".side").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.s)go(b.dataset.s);if(b.dataset.m){mode=b.dataset.m;side()}});
+go("work");
+/*INIT*/
+</script></body></html>

@@ -1,42 +1,14 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import type { DistanceUnit, WeightUnit } from "@/lib/utils";
+import { readPreferences, type Preferences } from "@/lib/preferences";
 
-interface UserPreferences {
-  distanceUnit: DistanceUnit;
-  weightUnit: WeightUnit;
-  defaultRestSeconds: number;
-  progressionRepTarget: number;
+const UserPreferencesContext = createContext<Preferences>(readPreferences(null));
+
+export function UserPreferencesProvider({ value, children }: { value: Preferences; children: React.ReactNode }) {
+  return <UserPreferencesContext.Provider value={value}>{children}</UserPreferencesContext.Provider>;
 }
 
-const UserPreferencesContext = createContext<UserPreferences>({
-  distanceUnit: "km",
-  weightUnit: "kg",
-  defaultRestSeconds: 60,
-  progressionRepTarget: 8,
-});
-
-export function UserPreferencesProvider({
-  children,
-  distanceUnit,
-  weightUnit,
-  defaultRestSeconds,
-  progressionRepTarget,
-}: {
-  children: React.ReactNode;
-  distanceUnit: DistanceUnit;
-  weightUnit: WeightUnit;
-  defaultRestSeconds: number;
-  progressionRepTarget: number;
-}) {
-  return (
-    <UserPreferencesContext.Provider value={{ distanceUnit, weightUnit, defaultRestSeconds, progressionRepTarget }}>
-      {children}
-    </UserPreferencesContext.Provider>
-  );
-}
-
-export function useUserPreferences(): UserPreferences {
+export function useUserPreferences(): Preferences {
   return useContext(UserPreferencesContext);
 }
