@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { getCurrentUser } from "@/lib/auth/browser-session";
 import { createClient } from "@/lib/db/client";
+import { detectAndSavePRs } from "@/lib/workout/detect-prs";
 import { applyDoubleProgression, topSetForProgression, lastSetAtTopWeight, DEFAULT_PROGRESSION_REP_TARGET } from "@/lib/workout/progression";
 import { groupExercises } from "@/lib/workout/superset";
 
@@ -1330,26 +1331,6 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
 
     const db = createClient();
 
-    // Drop any session_exercises with no completed sets — covers exercises
-    // removed from the session whose delete never reached the database (e.g. the
-    // user finished the workout before a dropped connection retried), as
-    // well as exercises added but never actually logged.
-    const keepIds = new Set(
-      exercises
-        .filter((e) => e.sets.some((s) => s.completed && !s.isWarmup))
-        .map((e) => e.sessionExerciseId)
-    );
-    const { data: existing } = await db
-      .from("session_exercises")
-      .select("id")
-      .eq("session_id", sessionId);
-    const emptyIds = (existing ?? [])
-      .map((row) => row.id as string)
-      .filter((id) => !keepIds.has(id));
-    if (emptyIds.length > 0) {
-      await db.from("session_exercises").delete().in("id", emptyIds);
-    }
-
     let totalVolume = 0;
     exercises.forEach((e) => {
       e.sets.forEach((s) => {
@@ -1368,6 +1349,35 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
       })
       .eq("id", sessionId)
       .throwOnError();
+
+    // Drop any session_exercises with no completed sets — covers exercises
+    // removed from the session whose delete never reached the database (e.g. the
+    // user finished the workout before a dropped connection retried), as
+    // well as exercises added but never actually logged. Only after the workout
+    // has ended, so going back to it after a failure still shows everything.
+    const keepIds = new Set(
+      exercises
+        .filter((e) => e.sets.some((s) => s.completed && !s.isWarmup))
+        .map((e) => e.sessionExerciseId)
+    );
+    const { data: existing } = await db
+      .from("session_exercises")
+      .select("id")
+      .eq("session_id", sessionId);
+    const emptyIds = (existing ?? [])
+      .map((row) => row.id as string)
+      .filter((id) => !keepIds.has(id));
+    if (emptyIds.length > 0) {
+      await db.from("session_exercises").delete().in("id", emptyIds);
+    }
+
+    // The summary looks for records again, so a failure here loses nothing.
+    try {
+      const user = await getCurrentUser();
+      if (user) await detectAndSavePRs(sessionId, user.id, db);
+    } catch (e) {
+      console.error("Couldn't save records", e);
+    }
 
     const completedId = sessionId;
     get().reset();

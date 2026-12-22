@@ -10,6 +10,7 @@ const client = () =>
     options: { global: { fetch: fetchMock } },
   });
 vi.mock("@/lib/db/client", () => ({ createClient: () => client() }));
+vi.mock("@/lib/auth/browser-session", () => ({ getCurrentUser: async () => ({ id: "u1" }) }));
 
 import { detectAndSavePRs } from "@/lib/workout/detect-prs";
 import { useTemplateStore } from "./template-store";
@@ -93,6 +94,35 @@ describe("workouts", () => {
     answer({ "PATCH workout_sessions": "fail" });
     await expect(useWorkoutStore.getState().endWorkout()).rejects.toBeTruthy();
     expect(useWorkoutStore.getState().sessionId).toBe("s1");
+    // Nothing may be cleaned up while the user can still go back.
+    expect(sent()).not.toContain("DELETE session_exercises");
+  });
+
+  const finished = {
+    "GET session_exercises": [
+      {
+        id: "se1",
+        exercise_id: "e1",
+        exercises: { id: "e1", name: "Squat" },
+        sets: [{ id: "x", weight: 50, reps: 5, is_warmup: false, completed_at: "2026-12-22T10:00:00Z" }],
+      },
+    ],
+  };
+
+  it("saves records as part of ending the workout", async () => {
+    useWorkoutStore.setState({ sessionId: "s1", exercises: [exercise] as never });
+    answer(finished);
+    expect(await useWorkoutStore.getState().endWorkout()).toBe("s1");
+    expect(sent()).toContain("POST personal_records");
+    expect(sent().indexOf("PATCH workout_sessions")).toBeLessThan(sent().indexOf("POST personal_records"));
+  });
+
+  it("ends the workout even if saving records fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    useWorkoutStore.setState({ sessionId: "s1", exercises: [exercise] as never });
+    answer({ ...finished, "GET personal_records": "fail" });
+    expect(await useWorkoutStore.getState().endWorkout()).toBe("s1");
+    expect(useWorkoutStore.getState().sessionId).toBeNull();
   });
 });
 
@@ -104,7 +134,7 @@ describe("records", () => {
           id: "se1",
           exercise_id: "e1",
           exercises: { id: "e1", name: "Squat" },
-          sets: [{ id: "x", weight: 50, reps: 5, is_warmup: false }],
+          sets: [{ id: "x", weight: 50, reps: 5, is_warmup: false, completed_at: "2026-12-22T10:00:00Z" }],
         },
       ],
       "GET personal_records": "fail",
