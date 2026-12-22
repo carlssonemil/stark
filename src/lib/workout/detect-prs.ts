@@ -36,26 +36,21 @@ export function findBests<T extends { weight: number; reps: number }>(sets: T[])
   return bests;
 }
 
-/** Saves what the workout did better than ever before. Safe to run again. */
+/** Saves what a completed workout did better than ever before. Safe to run again. */
 export async function detectAndSavePRs(
   sessionId: string,
   userId: string,
   db: NeonPostgrestClient
-): Promise<PRResult[]> {
+): Promise<void> {
   const { data: sessionExercises } = await db
     .from("session_exercises")
-    .select(
-      `id, exercise_id, exercises(id, name), sets(id, weight, reps, is_warmup, completed_at)`
-    )
+    .select("exercise_id, sets(id, weight, reps, is_warmup, completed_at)")
     .eq("session_id", sessionId)
     .throwOnError();
 
-  const newPRs: PRResult[] = [];
+  const beaten: string[] = [];
 
   for (const se of sessionExercises) {
-    const exercise = se.exercises as unknown as { id: string; name: string } | null;
-    if (!exercise) continue;
-
     const sets = se.sets as { id: string; weight: number; reps: number; is_warmup: boolean; completed_at: string | null }[];
     const bests = findBests(sets.filter((s) => !s.is_warmup && s.completed_at !== null));
     if (bests.size === 0) continue;
@@ -66,28 +61,16 @@ export async function detectAndSavePRs(
       .from("personal_records")
       .select("record_type, value")
       .eq("user_id", userId)
-      .eq("exercise_id", exercise.id)
+      .eq("exercise_id", se.exercise_id)
       .throwOnError();
     const current = new Map(existingPRs.map((pr) => [pr.record_type as RecordType, Number(pr.value)]));
 
-    for (const [recordType, { value, set }] of bests) {
-      if (value <= (current.get(recordType) ?? 0)) continue;
-      await db.from("personal_records").upsert(
-        {
-          user_id: userId,
-          exercise_id: exercise.id,
-          record_type: recordType,
-          value,
-          set_id: set.id,
-          achieved_at: new Date().toISOString(),
-        },
-        { onConflict: "user_id,exercise_id,record_type" }
-      ).throwOnError();
-      newPRs.push({ exerciseId: exercise.id, exerciseName: exercise.name, recordType, value, setId: set.id });
-    }
+    if ([...bests].some(([type, { value }]) => value > (current.get(type) ?? 0))) beaten.push(se.exercise_id);
   }
 
-  return newPRs;
+  // Saved records can be too low: they used to be saved only if you opened the
+  // summary. So what looks like a new one is worked out from every set.
+  await recalculateRecords(beaten, userId, db);
 }
 
 /** The saved records that were set in this workout, and haven't been beaten since. */

@@ -68,6 +68,10 @@ describe("newBests", () => {
       .toMatchObject([{ recordType: "max_weight", value: 82.5, before: 80, set: { id: "a" } }]);
   });
 
+  it("leaves out a saved record that was too low, when you've done better before", () => {
+    expect(newBests(workout, [benchWeight], [earlier("Bench Press", 100, 3)])).toEqual([]);
+  });
+
   it("counts the longest hold for timed exercises", () => {
     const bests = newBests(workout, [], [earlier("Plank", 0, 0, 55), earlier("Plank", 0, 0, 40)]);
     expect(bests).toMatchObject([{ exerciseName: "Plank", recordType: "max_duration", value: 65, before: 55 }]);

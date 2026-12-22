@@ -25,6 +25,7 @@ const workout: WorkoutDetail = {
   exercises: [
     exercise("a", "Bench Press", [set("a1"), set("a2", { setNumber: 2 })]),
     exercise("p", "Plank", [set("p1", { weight: 0, reps: 0, durationSeconds: 65 })], "duration"),
+    exercise("t", "Treadmill", [set("t1", { weight: 20.411656, reps: 0, durationSeconds: 600.4, distance: 1609.344, incline: 0 })], "cardio"),
   ],
 };
 const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
@@ -57,6 +58,12 @@ it("saves changed, added and removed sets", async () => {
   expect(plank.sets[0].durationSeconds).toBe(80);
   expect(saved()).toMatchObject({ startedAt: workout.startedAt, endedAt: workout.endedAt });
   await leaves();
+});
+
+it("leaves values you didn't touch exactly as they were", async () => {
+  type("Treadmill, set 1, time", "11:00");
+  await tap("Save changes");
+  expect(saved().exercises[2].sets[0]).toMatchObject({ weight: 20.411656, durationSeconds: 660, distance: 1609.344, incline: 0 });
 });
 
 it("moves the end along with the start, and changes how long it took", async () => {
@@ -111,6 +118,7 @@ it("asks before removing an exercise, and needs at least one set", async () => {
   await act(async () => void fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove exercise" })));
   expect(screen.queryByText("Bench press")).toBeNull();
   await tap("Remove set 1 of plank");
+  await tap("Remove set 1 of treadmill");
   await tap("Save changes");
   expect(save).not.toHaveBeenCalled();
   expect(screen.getByRole("alert").textContent).toContain("at least one set");

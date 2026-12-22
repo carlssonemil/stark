@@ -19,7 +19,9 @@ type NumberStepperProps = {
   parse?: (text: string) => number;
 };
 
-const parseNumber = (text: string) => (text.trim() ? Number(text.trim().replace(",", ".")) : NaN);
+/** Imported weights can have many decimals. */
+const shortNumber = (n: number) => String(Math.round(n * 100) / 100);
+const parseNumber =(text: string) => (text.trim() ? Number(text.trim().replace(",", ".")) : NaN);
 
 /** Longer numbers get smaller text, so 1247.5 fits a narrow phone. */
 const fontSize = (text: string, size: "large" | "small") => {
@@ -36,7 +38,7 @@ export function NumberStepper({
   unit,
   size = "large",
   onChange,
-  format = String,
+  format = shortNumber,
   parse = parseNumber,
 }: NumberStepperProps) {
   // What's being typed, until the field is left.

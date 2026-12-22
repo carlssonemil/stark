@@ -24,6 +24,14 @@ describe("NumberStepper", () => {
     expect(onChange).toHaveBeenLastCalledWith(82.5);
   });
 
+  it("shortens the long decimals of imported weights, without changing them", () => {
+    const { onChange, input } = setup(20.411656);
+    expect(input.value).toBe("20.41");
+    fireEvent.focus(input);
+    fireEvent.blur(input);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("never steps below the minimum", () => {
     const { onChange } = setup(1);
     fireEvent.click(screen.getByRole("button", { name: "Less weight" }));

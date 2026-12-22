@@ -87,9 +87,24 @@ it("knows how an exercise was logged", () => {
 });
 
 it("leaves out workouts that are already there", async () => {
-  answer({ "GET workout_sessions": () => [{ started_at: "2026-03-07T09:00:00+00:00" }] });
+  answer({ "GET workout_sessions": () => [{ id: "s", started_at: "2026-03-07T09:00:00+00:00", session_exercises: [{ sets: [{ id: "x" }] }] }] });
   const { workouts } = await prepareImport(parseFitbodCSV(FILE));
   expect(workouts.map((w) => w.dateKey)).toEqual(["2026-03-09"]);
+});
+
+it("replaces a workout that was only half saved when the app was closed", async () => {
+  answer({
+    "GET workout_sessions": () => [
+      { id: "no-exercises", started_at: "2026-03-07T09:00:00+00:00", session_exercises: [] },
+      { id: "no-sets", started_at: "2026-03-09T10:22:02+00:00", session_exercises: [{ sets: [] }] },
+    ],
+  });
+  const { workouts } = await prepareImport(parseFitbodCSV(FILE));
+  expect(workouts.map((w) => w.dateKey)).toEqual(["2026-03-07", "2026-03-09"]);
+  await importWorkouts({ workouts, exerciseIds, from: 0, onSaved: () => {} });
+  const deleted = sent("DELETE workout_sessions").map((r) => r.url).join();
+  expect(deleted).toContain("no-exercises");
+  expect(deleted).toContain("no-sets");
 });
 
 const exerciseIds = { "Barbell Bench Press": "bench", "Machine Row, Seated": "row", Plank: "plank", Treadmill: "mill" };
@@ -130,5 +145,5 @@ it("says how far it got when the import stops halfway, and continues from there"
   expect(requests.filter((r) => r.what.endsWith("workout_sessions")).map((r) => r.what)).toEqual([
     "DELETE workout_sessions", "POST workout_sessions",
   ]);
-  expect(sent("DELETE workout_sessions")[0].url).toContain(`id=eq.${workouts[1].id}`);
+  expect(sent("DELETE workout_sessions")[0].url).toContain(workouts[1].id);
 });

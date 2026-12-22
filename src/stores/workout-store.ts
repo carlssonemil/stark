@@ -97,7 +97,8 @@ type WorkoutActions = {
   updateSet: (sessionExerciseId: string, localId: string, updates: SetUpdates) => void;
   /** Resolves to the set's id, or null when it couldn't be saved and was reopened. */
   completeSet: (sessionExerciseId: string, localId: string) => Promise<string | null>;
-  uncompleteSet: (sessionExerciseId: string, localId: string) => Promise<void>;
+  /** Resolves to false when it failed and the set is finished again. */
+  uncompleteSet: (sessionExerciseId: string, localId: string) => Promise<boolean>;
   /** Resolves to false when it failed and the set was put back. */
   deleteSet: (sessionExerciseId: string, localId: string) => Promise<boolean>;
   /** Waits for every change to a set to reach the database. */
@@ -122,6 +123,17 @@ const initialState: WorkoutState = {
 };
 
 type Db = ReturnType<typeof createClient>;
+
+const END_TIMEOUT_MS = 15_000;
+
+/** Rejects when it takes too long. A bad connection can otherwise hang for minutes. */
+function inTime<T>(work: PromiseLike<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const tooLong = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("Took too long")), END_TIMEOUT_MS);
+  });
+  return Promise.race([work, tooLong]).finally(() => clearTimeout(timer));
+}
 
 async function fetchPreviousSets(db: Db, exerciseId: string, userId: string): Promise<PreviousSet[] | null> {
   // sets!inner requires a matching, completed, non-warmup set to exist, so a
@@ -798,10 +810,10 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
 
     uncompleteSet: async (sessionExerciseId, localId) => {
       const found = findExercise(sessionExerciseId)?.sets.find((s) => s.localId === localId);
-      if (!found) return;
+      if (!found) return true;
       saver.rememberFinished(found);
       patchSet(sessionExerciseId, localId, { completed: false, completedAt: null });
-      await saver.save(localId);
+      return saver.save(localId);
     },
 
     deleteSet: async (sessionExerciseId, localId) => {
@@ -901,7 +913,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
       const { sessionId } = get();
       if (!sessionId) return null;
 
-      await saver.flush();
+      await inTime(saver.flush());
 
       const db = createClient();
       const { exercises } = get();
@@ -910,44 +922,37 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
         .filter((s) => !s.isWarmup && s.completed)
         .reduce((sum, s) => sum + s.weight * s.reps, 0);
 
-      await db
-        .from("workout_sessions")
-        .update({
-          ended_at: new Date().toISOString(),
-          total_volume: totalVolume,
-          status: "completed",
-        })
-        .eq("id", sessionId)
-        .throwOnError();
-
-      // Drop any session_exercises with no completed sets — covers exercises
-      // removed from the session whose delete never reached the database (e.g. the
-      // user finished the workout before a dropped connection retried), as
-      // well as exercises added but never actually logged. Only after the workout
-      // has ended, so going back to it after a failure still shows everything.
-      const keepIds = new Set(
-        exercises
-          .filter((e) => e.sets.some((s) => s.completed && !s.isWarmup))
-          .map((e) => e.sessionExerciseId)
+      await inTime(
+        db
+          .from("workout_sessions")
+          .update({
+            ended_at: new Date().toISOString(),
+            total_volume: totalVolume,
+            status: "completed",
+          })
+          .eq("id", sessionId)
+          .throwOnError()
       );
-      const { data: existing } = await db
-        .from("session_exercises")
-        .select("id")
-        .eq("session_id", sessionId);
-      const emptyIds = (existing ?? [])
-        .map((row) => row.id as string)
-        .filter((id) => !keepIds.has(id));
-      if (emptyIds.length > 0) {
-        await db.from("session_exercises").delete().in("id", emptyIds);
-      }
 
-      // The summary looks for records again, so a failure here loses nothing.
-      try {
+      const tidyUp = async () => {
+        // Drop exercises that were never logged. Only after the workout has ended,
+        // so going back to it after a failure still shows everything. The database
+        // decides, since sets may also have been logged on another device.
+        const { data: rows } = await db
+          .from("session_exercises")
+          .select("id, sets(completed_at, is_warmup)")
+          .eq("session_id", sessionId)
+          .throwOnError();
+        const emptyIds = rows
+          .filter((row) => !row.sets.some((s) => s.completed_at !== null && !s.is_warmup))
+          .map((row) => row.id as string);
+        if (emptyIds.length > 0) await db.from("session_exercises").delete().in("id", emptyIds);
+
         const user = await getCurrentUser();
         if (user) await detectAndSavePRs(sessionId, user.id, db);
-      } catch (e) {
-        console.error("Couldn't save records", e);
-      }
+      };
+      // The workout is saved by now, and the summary looks for records again.
+      await inTime(tidyUp()).catch((e) => console.error("Couldn't tidy up the workout", e));
 
       get().reset();
       useTimerStore.getState().reset();

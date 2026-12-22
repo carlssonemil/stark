@@ -21,7 +21,7 @@ describe("proxy", () => {
   });
 
   // Browsers ask for the manifest without cookies, and can't install the app without it.
-  it.each(["/manifest.webmanifest", "/sw.js", "/icon.svg"])("never sees %s", (path) => {
+  it.each(["/manifest.webmanifest", "/sw.js", "/offline.html", "/icon.svg"])("never sees %s", (path) => {
     expect(path).not.toMatch(new RegExp(`^${config.matcher[0]}$`));
     expect("/history").toMatch(new RegExp(`^${config.matcher[0]}$`));
   });

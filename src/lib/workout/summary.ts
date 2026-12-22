@@ -69,7 +69,7 @@ export function newBests(workout: WorkoutDetail, records: PRResult[], earlier: E
     });
 
   const known = new Set(earlier.map((s) => s.exerciseId));
-  return bestPerExercise([...saved, ...holds].filter((b) => known.has(b.exerciseId)));
+  return bestPerExercise([...saved, ...holds].filter((b) => known.has(b.exerciseId) && b.value > b.before));
 }
 
 type HeadlineInput = {

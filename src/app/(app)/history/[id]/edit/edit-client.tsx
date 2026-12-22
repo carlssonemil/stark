@@ -60,19 +60,22 @@ function invalidFields(type: TrackingType, set: DraftSet): FieldName[] {
   return enough ? bad : [...bad, "time"];
 }
 
-function readSet(type: TrackingType, set: DraftSet, old: FinishedSetDetail | undefined, { distanceUnit }: Units): FinishedSetDetail {
+function readSet(type: TrackingType, set: DraftSet, old: FinishedSetDetail | undefined, units: Units): FinishedSetDetail {
   const time = set.time ? parseClock(set.time, type === "cardio" ? "minutes" : "seconds") : 0;
   const distance = readNumber(set.distance);
+  // The fields show rounded numbers, so what wasn't changed comes from the old set.
+  const shown = old && draftSet(old, units);
+  const kept = (field: FieldName) => shown?.[field] === set[field];
   return {
     id: set.id,
     setNumber: 0,
     isWarmup: set.isWarmup,
     rir: old?.rir ?? null,
-    weight: readNumber(set.weight),
-    reps: readNumber(set.reps),
-    durationSeconds: time || null,
-    distance: distance > 0 ? unitToMeters(distance, distanceUnit) : null,
-    incline: readNumber(set.incline) || null,
+    weight: old && kept("weight") ? old.weight : readNumber(set.weight),
+    reps: old && kept("reps") ? old.reps : readNumber(set.reps),
+    durationSeconds: old && kept("time") ? old.durationSeconds : time || null,
+    distance: old && kept("distance") ? old.distance : distance > 0 ? unitToMeters(distance, units.distanceUnit) : null,
+    incline: old && kept("incline") ? old.incline : readNumber(set.incline) || null,
   };
 }
 

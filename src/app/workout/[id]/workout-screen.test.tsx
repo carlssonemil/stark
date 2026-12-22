@@ -157,6 +157,15 @@ it("undoes a set from the rest screen", async () => {
   expect(timer().isRunning).toBe(false);
 });
 
+it("says so when undoing fails", async () => {
+  await open([bench()]);
+  await tap(/^Finish set$/);
+  down = true;
+  await tap(/Undo$/);
+  await settle(5000);
+  expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("undo"));
+});
+
 it("goes back to the set and stops resting when saving fails", async () => {
   await open([bench()]);
   down = true;

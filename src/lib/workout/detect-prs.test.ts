@@ -31,6 +31,9 @@ beforeEach(() => {
 });
 
 const DONE = "2026-12-22T10:00:00Z";
+const finished = (id: string, weight: number, reps: number, date = "2026-11-01T10:00:00Z") => ({
+  id, weight, reps, session_exercises: { workout_sessions: { started_at: date } },
+});
 const session = (sets: object[]) => [
   { id: "se1", exercise_id: "e1", exercises: { id: "e1", name: "Squat" }, sets },
 ];
@@ -40,7 +43,7 @@ describe("detectAndSavePRs", () => {
     answer({
       "GET session_exercises": session([{ id: "a", weight: 200, reps: 5, is_warmup: false, completed_at: null }]),
     });
-    expect(await detectAndSavePRs("s1", "u1", db)).toEqual([]);
+    await detectAndSavePRs("s1", "u1", db);
     expect(calls("POST personal_records")).toEqual([]);
   });
 
@@ -50,14 +53,36 @@ describe("detectAndSavePRs", () => {
         { id: "a", weight: 100, reps: 5, is_warmup: false, completed_at: DONE },
         { id: "b", weight: 200, reps: 1, is_warmup: true, completed_at: DONE },
       ]),
-      "GET personal_records": [{ record_type: "max_reps", value: 8 }],
+      "GET personal_records": [{ record_type: "max_weight", value: 90 }],
+      "GET sets": [finished("a", 100, 5)],
     });
-    const records = await detectAndSavePRs("s1", "u1", db);
-    expect(records.map((r) => [r.recordType, r.value])).toEqual([
+    await detectAndSavePRs("s1", "u1", db);
+    const saved = calls("POST personal_records")[0].body as { record_type: string; value: number }[];
+    expect(saved.map((r) => [r.record_type, r.value])).toEqual([
       ["max_weight", 100],
+      ["max_reps", 5],
       ["max_volume", 500],
       ["max_e1rm", 100 * (1 + 5 / 30)],
     ]);
+  });
+
+  it("corrects a saved record that was too low instead of beating it", async () => {
+    answer({
+      "GET session_exercises": session([{ id: "new", weight: 90, reps: 5, is_warmup: false, completed_at: DONE }]),
+      "GET personal_records": [{ record_type: "max_weight", value: 85 }],
+      "GET sets": [finished("old", 100, 5), finished("new", 90, 5, DONE)],
+    });
+    await detectAndSavePRs("s1", "u1", db);
+    for (const row of calls("POST personal_records").flatMap((c) => c.body)) expect(row.set_id).toBe("old");
+  });
+
+  it("reads no history when nothing was beaten", async () => {
+    answer({
+      "GET session_exercises": session([{ id: "a", weight: 50, reps: 5, is_warmup: false, completed_at: DONE }]),
+      "GET personal_records": ["max_weight", "max_reps", "max_volume", "max_e1rm"].map((record_type) => ({ record_type, value: 999 })),
+    });
+    await detectAndSavePRs("s1", "u1", db);
+    expect(calls("GET sets")).toEqual([]);
   });
 });
 
@@ -76,9 +101,7 @@ describe("getSessionRecords", () => {
 });
 
 describe("recalculateRecords", () => {
-  const set = (id: string, weight: number, reps: number, date: string) => ({
-    id, weight, reps, session_exercises: { workout_sessions: { started_at: date } },
-  });
+  const set = finished;
 
   it("lowers a record when its workout is gone", async () => {
     answer({

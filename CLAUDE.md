@@ -60,7 +60,8 @@ Zustand stores in `src/stores/`:
 ### Workouts
 
 - `src/lib/workout/items.ts` turns exercises into what the screen shows. A superset is **one** item, and `nextStep()` decides which set comes next.
-- Records (`personal_records`) are saved when the workout ends, not when the summary opens. Editing or deleting a workout recalculates them (`detect-prs.ts`). There's no record type for timed exercises, so those bests are worked out from earlier sets.
+- Records (`personal_records`) are saved when the workout ends, not when the summary opens. Editing or deleting a workout recalculates them (`detect-prs.ts`). There's no record type for timed exercises, so those bests are worked out from earlier sets. Older saved records can be too low, so never call something a new best without comparing with earlier sets.
+- Without a connection, the service worker shows `public/offline.html`. Keep it like `cant-reach.tsx`, and free of other files.
 - Templates have no store: use the functions in `src/lib/workout/templates.ts`.
 
 ### Dates

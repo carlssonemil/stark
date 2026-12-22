@@ -1,9 +1,10 @@
 const CACHE = "stark-v2";
+const OFFLINE = "/offline.html";
 
 const STATIC_PATHS = ["/_next/static/", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/"])));
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll([OFFLINE])));
   self.skipWaiting();
 });
 
@@ -43,10 +44,10 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-first for navigation — fall back to cached shell
+  // A cached Home would be out of date, and wrong at any other address.
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(() => caches.match("/")),
+      fetch(request).catch(() => caches.match(OFFLINE)),
     );
     return;
   }

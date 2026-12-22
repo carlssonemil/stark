@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- What the service worker shows when a page can't be fetched. It has to work without any other file.
+     Looks like src/components/stark/cant-reach.tsx. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stark</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0c0c0c; --text: #f7f7f7; --red: #db2636; }
+      :root.light { color-scheme: light; --bg: #fcfcfc; --text: #141414; --red: #ce1b2b; }
+      * { box-sizing: border-box; margin: 0; }
+      body {
+        display: flex; flex-direction: column; max-width: 480px; min-height: 100dvh; margin: 0 auto;
+        padding: 40px 20px calc(24px + env(safe-area-inset-bottom));
+        background: var(--bg); color: var(--text); font-family: Inter, system-ui, sans-serif;
+      }
+      html { background: var(--bg); }
+      main { display: flex; flex: 1; flex-direction: column; justify-content: center; gap: 14px; }
+      h1 { font-size: min(40px, 10.5vw); font-weight: 600; line-height: 1.05; letter-spacing: -0.05em; text-wrap: balance; }
+      p { font-size: 17px; line-height: 1.45; text-wrap: balance; }
+      button {
+        height: 64px; border: 0; border-radius: 999px; background: var(--red); color: #fff;
+        font: 600 18px Inter, system-ui, sans-serif; cursor: pointer;
+      }
+      button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+    </style>
+    <script>
+      try {
+        var theme = localStorage.getItem("theme");
+        var dark = matchMedia("(prefers-color-scheme: dark)").matches;
+        if (theme === "light" || (theme === "system" && !dark)) document.documentElement.classList.add("light");
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1>Can't reach Stark right now</h1>
+      <p>Check your connection and try again.</p>
+    </main>
+    <button type="button" onclick="location.reload()">Try again</button>
+  </body>
+</html>

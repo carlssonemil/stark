@@ -77,7 +77,8 @@ describe("workouts", () => {
 
   it("saves records as part of ending the workout", async () => {
     useWorkoutStore.setState({ sessionId: "s1", exercises: [exercise] as never });
-    answer(finished);
+    const history = { workout_sessions: { started_at: "2026-12-22T10:00:00Z" } };
+    answer({ ...finished, "GET sets": [{ id: "a", weight: 100, reps: 5, session_exercises: history }] });
     expect(await useWorkoutStore.getState().endWorkout()).toBe("s1");
     expect(sent()).toContain("POST personal_records");
     expect(sent().indexOf("PATCH workout_sessions")).toBeLessThan(sent().indexOf("POST personal_records"));

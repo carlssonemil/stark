@@ -24,6 +24,6 @@ export const config = {
      * - favicon.ico, sitemap.xml, robots.txt
      * - public folder assets (icons, manifest, etc.)
      */
-    "/((?!_next/static|_next/image|favicon.ico|icons/|sw.js|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icons/|sw.js|offline.html|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

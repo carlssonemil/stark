@@ -170,6 +170,37 @@ describe("saving sets", () => {
     expect(keys()).toContain("PATCH sets");
     expect(keys().indexOf("PATCH sets")).toBeLessThan(keys().indexOf("PATCH workout_sessions"));
   });
+
+  it("removes only exercises without finished sets in the database, which another device may have added", async () => {
+    start([makeSet("a")]);
+    replies["GET session_exercises"] = [
+      { id: "se1", sets: [{ completed_at: null, is_warmup: false }] },
+      { id: "warmed-up", sets: [{ completed_at: "2026-12-22T10:00:00Z", is_warmup: true }] },
+      { id: "elsewhere", sets: [{ completed_at: "2026-12-22T10:00:00Z", is_warmup: false }] },
+    ];
+    await store().endWorkout();
+    const [remove] = calls.filter((c) => c.key === "DELETE session_exercises");
+    expect(remove.query).toContain("se1");
+    expect(remove.query).toContain("warmed-up");
+    expect(remove.query).not.toContain("elsewhere");
+  });
+
+  it("gives up ending when the connection hangs, and keeps the workout", async () => {
+    vi.useFakeTimers();
+    try {
+      start([makeSet("a", { completed: true })]);
+      store().updateSet("se1", "a", { rir: 1 });
+      const release = hold("PATCH sets");
+      const ended = store().endWorkout().then(() => "ended", () => "failed");
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(await Promise.race([ended, Promise.resolve().then(() => "waiting")])).toBe("failed");
+      expect(store().sessionId).toBe("s1");
+      expect(keys()).not.toContain("PATCH workout_sessions");
+      release();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("adding exercises", () => {

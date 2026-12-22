@@ -228,10 +228,11 @@ function ActiveWorkout() {
     toast.error(`Your ${midSentence(step.exercise.name)} set wasn't saved. Check your connection and try again.`);
   };
 
-  const undo = ({ exercise, set }: FinishedSet) => {
+  const undo = async ({ exercise, set }: FinishedSet) => {
     useTimerStore.getState().skip();
     if (set.rir !== null) updateSet(exercise.sessionExerciseId, set.localId, { rir: null });
-    void uncompleteSet(exercise.sessionExerciseId, set.localId);
+    if (await uncompleteSet(exercise.sessionExerciseId, set.localId)) return;
+    toast.error("Couldn't undo the set. Check your connection and try again.");
   };
 
   const startStopwatch = (step: Step) => {

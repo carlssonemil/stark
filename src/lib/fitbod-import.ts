@@ -27,7 +27,13 @@ type FitbodWorkout = {
 };
 
 export type FitbodFile = { workouts: FitbodWorkout[]; uniqueExerciseNames: string[]; totalSets: number };
-export type NewWorkout = FitbodWorkout & { /** Its id in the database. */ id: string };
+export type NewWorkout = FitbodWorkout & {
+  /** Its id in the database. */
+  id: string;
+  /** What an earlier import saved of it before the app was closed. */
+  replaces: string | null;
+};
+type SavedWorkout = { id: string; started_at: string; session_exercises: { sets: { id: string }[] }[] };
 export type KnownExercise = { id: string; name: string };
 export type TrackingType = "weight_reps" | "duration" | "cardio";
 
@@ -187,18 +193,27 @@ export async function prepareImport(file: FitbodFile): Promise<{ known: KnownExe
       // The built-in ones first, so they win when names are the same
       db.from("exercises").select("id, name").order("is_default", { ascending: false }).order("id").range(from, to),
     ),
-    fetchAll<{ started_at: string }>((from, to) =>
-      db.from("workout_sessions").select("started_at").eq("user_id", user.id).order("id").range(from, to),
+    fetchAll<SavedWorkout>((from, to) =>
+      db
+        .from("workout_sessions")
+        .select("id, started_at, session_exercises(sets(id))")
+        .eq("user_id", user.id)
+        .limit(1, { referencedTable: "session_exercises.sets" })
+        .order("id")
+        .range(from, to),
     ),
   ]);
-  const starts = new Set(saved.map((s) => Date.parse(s.started_at)));
+  // Sets are saved last, so without them the app was closed halfway through that workout.
+  const isWhole = (s: SavedWorkout) => s.session_exercises.some((e) => e.sets.length > 0);
+  const starts = new Set(saved.filter(isWhole).map((s) => Date.parse(s.started_at)));
+  const halves = new Map(saved.filter((s) => !isWhole(s)).map((s) => [Date.parse(s.started_at), s.id]));
   return {
     known,
     workouts: file.workouts
       .filter((w) => !starts.has(Date.parse(w.startedAt)))
       // So a record goes to the first time you reached it
       .toSorted((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt))
-      .map((w) => ({ ...w, id: uuid() })),
+      .map((w) => ({ ...w, id: uuid(), replaces: halves.get(Date.parse(w.startedAt)) ?? null })),
   };
 }
 
@@ -232,7 +247,8 @@ export async function importWorkouts({ workouts, exerciseIds, from, onSaved }: I
   for (const [i, workout] of workouts.entries()) {
     if (i < from) continue;
     // Last time may have stopped halfway through this one
-    if (i === from) await db.from("workout_sessions").delete().eq("id", workout.id).throwOnError();
+    const halfSaved = [i === from ? workout.id : null, workout.replaces].filter((id) => id !== null);
+    if (halfSaved.length > 0) await db.from("workout_sessions").delete().in("id", halfSaved).throwOnError();
     await saveWorkout(db, user.id, workout, exerciseIds, records);
     onSaved(i + 1);
   }
