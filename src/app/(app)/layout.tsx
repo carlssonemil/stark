@@ -1,12 +1,14 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/db/server";
+import { PREFERENCE_COLUMNS, readPreferences } from "@/lib/preferences";
+import { getTimeZone } from "@/lib/time-zone";
 import { BottomNav } from "@/components/bottom-nav";
 import { SideNav } from "@/components/side-nav";
 import { UserPreferencesProvider } from "@/contexts/user-preferences-context";
 import { PushSubscriptionSync } from "@/components/push-subscription-sync";
 import { SessionKeepAlive } from "@/components/session-keep-alive";
-import type { DistanceUnit, WeightUnit } from "@/lib/utils";
+import { TimeZoneSync } from "@/components/time-zone-sync";
 
 export default async function AppLayout({
   children,
@@ -19,7 +21,7 @@ export default async function AppLayout({
   const db = await createClient();
   const { data: profile, error } = await db
     .from("profiles")
-    .select("onboarded, preferred_distance_unit, preferred_unit, preferences")
+    .select(`onboarded, ${PREFERENCE_COLUMNS}`)
     .eq("id", user.id)
     .maybeSingle();
 
@@ -27,24 +29,16 @@ export default async function AppLayout({
   if (error) throw new Error("Couldn't load the profile", { cause: error });
   if (!profile?.onboarded) redirect("/onboarding");
 
-  const distanceUnit: DistanceUnit =
-    profile?.preferred_distance_unit === "mi" ? "mi" : "km";
-  const weightUnit: WeightUnit =
-    profile?.preferred_unit === "lbs" ? "lbs" : "kg";
-  const defaultRestSeconds: number =
-    (profile?.preferences as any)?.default_rest_seconds ?? 60;
-  const progressionRepTarget: number =
-    (profile?.preferences as any)?.progression_rep_target ?? 8;
-
   return (
-    <UserPreferencesProvider distanceUnit={distanceUnit} weightUnit={weightUnit} defaultRestSeconds={defaultRestSeconds} progressionRepTarget={progressionRepTarget}>
+    <UserPreferencesProvider value={readPreferences(profile)}>
       <SessionKeepAlive />
       <PushSubscriptionSync />
+      <TimeZoneSync saved={await getTimeZone()} />
       <div className="flex h-dvh overflow-hidden">
         <SideNav className="hidden lg:flex" />
-        <div className="flex flex-1 flex-col overflow-hidden">
-          <main className="flex-1 overflow-y-auto pb-16 lg:pb-0">
-            <div className="mx-auto w-full max-w-3xl">{children}</div>
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          <main className="min-h-0 flex-1 overflow-y-auto">
+            <div className="mx-auto min-h-full w-full max-w-[480px] lg:max-w-[1200px]">{children}</div>
           </main>
           <BottomNav className="lg:hidden" />
         </div>

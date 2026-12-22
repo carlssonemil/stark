@@ -118,7 +118,6 @@ summary {
 .list-page {
   --background: var(--page);
   --secondary: var(--card);
-  background-color: var(--page);
 }
 
 @theme inline {
@@ -170,6 +169,10 @@ summary {
   }
   body {
     @apply bg-background text-foreground;
+    /* Covers the navigation and the edges of wide screens too. */
+    &:has(.list-page) {
+      background-color: var(--page);
+    }
     letter-spacing: -0.01em;
     font-variant-numeric: tabular-nums;
   }

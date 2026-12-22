@@ -1,38 +1,25 @@
 import { SessionKeepAlive } from "@/components/session-keep-alive";
+import { TimeZoneSync } from "@/components/time-zone-sync";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/db/server";
+import { PREFERENCE_COLUMNS, readPreferences } from "@/lib/preferences";
+import { getTimeZone } from "@/lib/time-zone";
 import { UserPreferencesProvider } from "@/contexts/user-preferences-context";
-import type { DistanceUnit, WeightUnit } from "@/lib/utils";
 
 export default async function WorkoutLayout({ children }: { children: React.ReactNode }) {
-  const db = await createClient();
   const user = await getCurrentUser();
-
-  let weightUnit: WeightUnit = "kg";
-  let distanceUnit: DistanceUnit = "km";
-  let defaultRestSeconds = 60;
-  let progressionRepTarget = 8;
-  if (user) {
-    const { data: profile } = await db
-      .from("profiles")
-      .select("preferred_unit, preferred_distance_unit, preferences")
-      .eq("id", user.id)
-      .single();
-    if (profile?.preferred_unit === "lbs") weightUnit = "lbs";
-    if (profile?.preferred_distance_unit === "mi") distanceUnit = "mi";
-    const prefs = profile?.preferences as any;
-    if (typeof prefs?.default_rest_seconds === "number") defaultRestSeconds = prefs.default_rest_seconds;
-    if (typeof prefs?.progression_rep_target === "number") progressionRepTarget = prefs.progression_rep_target;
-  }
+  const db = await createClient();
+  const { data: profile, error } = user
+    ? await db.from("profiles").select(PREFERENCE_COLUMNS).eq("id", user.id).maybeSingle()
+    : { data: null, error: null };
+  // Better a retry than showing kg to someone who lifts in lbs.
+  if (error) throw new Error("Couldn't load the profile", { cause: error });
 
   return (
-    <UserPreferencesProvider weightUnit={weightUnit} distanceUnit={distanceUnit} defaultRestSeconds={defaultRestSeconds} progressionRepTarget={progressionRepTarget}>
+    <UserPreferencesProvider value={readPreferences(profile)}>
       <SessionKeepAlive />
-      <div className="flex h-dvh flex-col items-center overflow-hidden bg-background">
-        <div className="flex h-full w-full max-w-3xl flex-col overflow-hidden">
-          {children}
-        </div>
-      </div>
+      <TimeZoneSync saved={await getTimeZone()} />
+      <div className="mx-auto flex h-dvh w-full max-w-[480px] flex-col overflow-hidden">{children}</div>
     </UserPreferencesProvider>
   );
 }
