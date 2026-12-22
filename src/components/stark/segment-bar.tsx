@@ -8,17 +8,18 @@ type SegmentBarProps = {
 
 export function SegmentBar({ segments, label }: SegmentBarProps) {
   return (
-    <span role="img" aria-label={label} className="flex w-full gap-[5px]">
+    <span role="img" aria-label={label} className="flex h-1.5 w-full items-center gap-[5px]">
       {segments.map(({ done, current }, i) => (
         <span
           key={i}
+          // Thicker as well as brighter, so it still stands out when it's all red
           className={cn(
-            "h-1.5 min-w-0 flex-1 overflow-hidden rounded-[3px] bg-raised",
-            current && "ring-[1.5px] ring-foreground ring-offset-2 ring-offset-background",
+            "min-w-0 flex-1 overflow-hidden rounded-full",
+            current ? "h-2.5 bg-foreground" : "h-1.5 bg-raised",
           )}
         >
           <span
-            className="block h-full rounded-[3px] bg-primary transition-[width] duration-300 motion-reduce:transition-none"
+            className="block h-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
             style={{ width: `${Math.min(1, Math.max(0, done)) * 100}%` }}
           />
         </span>

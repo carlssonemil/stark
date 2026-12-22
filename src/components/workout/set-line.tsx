@@ -50,11 +50,7 @@ export function SetLine({ item, step, resting, elsewhere, onOpen }: SetLineProps
                   className={cn(
                     "shrink-0 rounded-full",
                     set.isWarmup ? (current ? "size-2" : "size-1.5") : "size-2.5",
-                    current
-                      ? cn("border-foreground", set.isWarmup ? "border-2" : "border-[2.5px]")
-                      : set.completed
-                        ? "bg-primary"
-                        : "bg-raised",
+                    current ? "bg-foreground" : set.completed ? "bg-primary" : "bg-raised",
                   )}
                 />
               );
