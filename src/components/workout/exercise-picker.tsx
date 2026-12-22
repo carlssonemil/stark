@@ -19,6 +19,8 @@ type ExercisePickerProps = {
   inWorkout: string[];
   /** Set to replace this exercise with one tap, instead of adding several. */
   swapping?: { id: string; name: string; muscleGroup: string };
+  /** A title of its own, for choosing one exercise with one tap. */
+  single?: string;
   /** The picker closes once this resolves. If it rejects, the selection stays. */
   onPick: (exercises: PickedExercise[]) => Promise<void>;
 };
@@ -26,7 +28,7 @@ type ExercisePickerProps = {
 const TEXT_BUTTON =
   "relative -my-2 rounded-lg px-1 py-2 font-medium outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
-export function ExercisePicker({ open, onOpenChange, inWorkout, swapping, onPick }: ExercisePickerProps) {
+export function ExercisePicker({ open, onOpenChange, inWorkout, swapping, single, onPick }: ExercisePickerProps) {
   /** The name to start with while creating an exercise. */
   const [newName, setNewName] = useState<string | null>(null);
 
@@ -41,7 +43,9 @@ export function ExercisePicker({ open, onOpenChange, inWorkout, swapping, onPick
       open={open}
       onOpenChange={change}
       title={
-        newName !== null ? "New exercise" : swapping ? `Swap ${midSentence(swapping.name)}` : "Add exercises"
+        newName !== null
+          ? "New exercise"
+          : (single ?? (swapping ? `Swap ${midSentence(swapping.name)}` : "Add exercises"))
       }
       aside={
         newName !== null ? (
@@ -58,6 +62,7 @@ export function ExercisePicker({ open, onOpenChange, inWorkout, swapping, onPick
       <PickerBody
         inWorkout={inWorkout}
         swapping={swapping}
+        oneTap={swapping !== undefined || single !== undefined}
         newName={newName}
         onNewName={setNewName}
         onPick={async (exercises) => {
@@ -70,6 +75,7 @@ export function ExercisePicker({ open, onOpenChange, inWorkout, swapping, onPick
 }
 
 type PickerBodyProps = Pick<ExercisePickerProps, "inWorkout" | "swapping" | "onPick"> & {
+  oneTap: boolean;
   newName: string | null;
   onNewName: (name: string | null) => void;
 };
@@ -87,7 +93,7 @@ async function loadExercises() {
 }
 
 /** Only exists while the sheet is open, so it starts fresh every time. */
-function PickerBody({ inWorkout, swapping, newName, onNewName, onPick }: PickerBodyProps) {
+function PickerBody({ inWorkout, swapping, oneTap, newName, onNewName, onPick }: PickerBodyProps) {
   const [exercises, setExercises] = useState<PickedExercise[] | null>(null);
   const [counts, setCounts] = useState<ExerciseCounts>({});
   const [loadFailed, setLoadFailed] = useState(false);
@@ -127,7 +133,7 @@ function PickerBody({ inWorkout, swapping, newName, onNewName, onPick }: PickerB
   };
 
   const tap = (exercise: PickedExercise) => {
-    if (swapping) return void pick([exercise]);
+    if (oneTap) return void pick([exercise]);
     setPicked((now) =>
       now.some((e) => e.id === exercise.id) ? now.filter((e) => e.id !== exercise.id) : [...now, exercise],
     );
@@ -254,12 +260,12 @@ function PickerBody({ inWorkout, swapping, newName, onNewName, onPick }: PickerB
                           <Row
                             key={exercise.id}
                             label={exerciseName(exercise.name)}
-                            detail={!swapping && inWorkout.includes(exercise.id) ? `${detail}, in this workout` : detail}
-                            pressed={swapping ? undefined : selected}
-                            disabled={swapping !== undefined && adding.length > 0}
+                            detail={!oneTap && inWorkout.includes(exercise.id) ? `${detail}, already added` : detail}
+                            pressed={oneTap ? undefined : selected}
+                            disabled={oneTap && adding.length > 0}
                             onClick={() => tap(exercise)}
                             trailing={
-                              swapping ? (
+                              oneTap ? (
                                 adding.includes(exercise.id) && <Loader2 aria-hidden className="size-5 animate-spin" />
                               ) : (
                                 <Tick on={selected} />

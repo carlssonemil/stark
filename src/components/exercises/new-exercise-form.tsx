@@ -24,17 +24,18 @@ const TRACKING = [
 
 type NewExerciseFormProps = {
   initialName?: string;
+  initialTracking?: string;
   /** Changes this exercise instead of creating one. */
   editing?: PickedExercise;
   onSaved: (exercise: PickedExercise) => void;
 };
 
 /** Fills the rest of a full-height sheet. */
-export function NewExerciseForm({ initialName = "", editing, onSaved }: NewExerciseFormProps) {
+export function NewExerciseForm({ initialName = "", initialTracking = "weight_reps", editing, onSaved }: NewExerciseFormProps) {
   const [name, setName] = useState(editing?.name ?? initialName.charAt(0).toUpperCase() + initialName.slice(1));
   const [muscle, setMuscle] = useState(editing?.muscle_group ?? "");
   const [equipment, setEquipment] = useState(editing?.equipment ?? "");
-  const [tracking, setTracking] = useState(editing?.tracking_type ?? "weight_reps");
+  const [tracking, setTracking] = useState(editing?.tracking_type ?? initialTracking);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
 

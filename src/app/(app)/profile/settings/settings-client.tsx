@@ -1,415 +1,278 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Bell, BellOff, CheckCircle2, ChevronLeft, Loader, LogOut, Monitor, Moon, Sun, Timer, TrendingUp } from "lucide-react";
-import { clearBrowserSession, getCurrentUser } from "@/lib/auth/browser-session";
+
+import { BottomSheet } from "@/components/stark/bottom-sheet";
+import { Choices } from "@/components/stark/choices";
+import { Group, Row } from "@/components/stark/group";
+import { MainButton } from "@/components/stark/main-button";
+import { PageColumn } from "@/components/stark/page-columns";
+import { PageTitle } from "@/components/stark/page-title";
+import { SwitchRow } from "@/components/stark/switch-row";
+import { ValueControl } from "@/components/stark/value-control";
+import { useUserPreferences } from "@/contexts/user-preferences-context";
+import { clearBrowserSession } from "@/lib/auth/browser-session";
 import { authClient } from "@/lib/auth/client";
-import { createClient } from "@/lib/db/client";
-import { subscribeToPush } from "@/lib/push-subscription";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Field, FieldContent, FieldDescription, FieldLabel, FieldTitle } from "@/components/ui/field";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Separator } from "@/components/ui/separator";
-import { FitbodImport } from "./fitbod-import";
+import { formatClock } from "@/lib/format";
+import type { Preferences } from "@/lib/preferences";
+import { savePreference, saveProfile } from "@/lib/save-preference";
+import { useNotificationPermission } from "@/lib/use-notification-permission";
 
-const REST_PRESETS = [
-  { value: 45, label: "45s" },
-  { value: 60, label: "1 min" },
-  { value: 90, label: "1:30" },
-  { value: 120, label: "2 min" },
-  { value: 180, label: "3 min" },
-  { value: 300, label: "5 min" },
-] as const;
+const REST = [45, 60, 90, 120, 180, 300].map((s) => ({ value: String(s), label: formatClock(s) }));
+const REPS = [5, 6, 8, 10, 12, 15].map((n) => ({ value: String(n), label: `${n} reps` }));
+const WEIGHT = [{ value: "kg", label: "kg" }, { value: "lbs", label: "lbs" }] as const;
+const DISTANCE = [{ value: "km", label: "km" }, { value: "mi", label: "mi" }] as const;
+const LOOK = [{ value: "dark", label: "Dark" }, { value: "light", label: "Light" }, { value: "system", label: "Auto" }] as const;
 
-const REP_TARGET_PRESETS = [
-  { value: 4, label: "4 reps" },
-  { value: 5, label: "5 reps" },
-  { value: 6, label: "6 reps" },
-  { value: 8, label: "8 reps" },
-  { value: 10, label: "10 reps" },
-  { value: 12, label: "12 reps" },
-] as const;
+const TITLE = "mx-1 mt-6 mb-2.5 text-[19px] font-semibold tracking-[-0.02em]";
+const NOTE = "mx-1 mt-2.5 text-[14px] text-muted-foreground";
+const never = () => () => {};
 
-const THEMES = [
-  { value: "light", label: "Light", icon: Sun },
-  { value: "dark", label: "Dark", icon: Moon },
-  { value: "system", label: "System", icon: Monitor },
-] as const;
+export function SettingsClient({ name: savedName, email }: { name: string; email: string }) {
+  const router = useRouter();
+  const saved = useUserPreferences();
+  const [changes, setChanges] = useState<Partial<Preferences>>({});
+  const prefs = { ...saved, ...changes };
+  const { theme, setTheme } = useTheme();
+  // The server doesn't know the look
+  const inBrowser = useSyncExternalStore(never, () => true, () => false);
+  const { permission, ask } = useNotificationPermission();
+  const [name, setName] = useState(savedName);
+  const [open, setOpen] = useState<"rest" | "reps" | "name" | "sign out" | null>(null);
 
-interface Props {
-  preferredUnit: "kg" | "lbs";
-  preferredDistanceUnit: "km" | "mi";
-  defaultRestSeconds: number;
-  progressionRepTarget: number;
+  const change = async <K extends keyof Preferences>(key: K, value: Preferences[K]) => {
+    const before = prefs[key];
+    if (value === before) return;
+    setChanges((c) => ({ ...c, [key]: value }));
+    try {
+      await savePreference(key, value);
+      router.refresh();
+    } catch {
+      setChanges((c) => (c[key] === value ? { ...c, [key]: before } : c));
+      toast.error("Couldn't save that. Check your connection and try again.");
+    }
+  };
+
+  const setAlerts = async (on: boolean) => {
+    if (on && permission !== "granted" && !(await ask())) return;
+    await change("restAlerts", on);
+  };
+
+  return (
+    <div className="list-page flex-1 bg-background px-4 pt-[calc(22px+env(safe-area-inset-top))] pb-8 lg:pt-7">
+      <PageColumn width={640}>
+        <PageTitle back={{ href: "/profile", label: "Me" }}>Settings</PageTitle>
+
+        <h2 className={TITLE}>Training</h2>
+        <Group className="[&>*]:min-h-[62px]">
+          <Row
+            label="Rest between sets"
+            trailing={<ValueControl>{formatClock(prefs.defaultRestSeconds)}</ValueControl>}
+            onClick={() => setOpen("rest")}
+          />
+          <Row
+            label="Add weight after"
+            trailing={<ValueControl>{prefs.progressionRepTarget} reps</ValueControl>}
+            onClick={() => setOpen("reps")}
+          />
+          {permission === "denied" ? (
+            <Row
+              label="Alert when rest is over"
+              detail="Blocked. Allow notifications for Stark in your phone's or browser's settings."
+            />
+          ) : permission === "unsupported" ? (
+            <Row label="Alert when rest is over" detail="Put Stark on your Home Screen first. Your browser only allows alerts there." />
+          ) : (
+            <SwitchRow
+              label="Alert when rest is over"
+              checked={permission === "granted" && prefs.restAlerts}
+              disabled={permission === null}
+              onChange={setAlerts}
+            />
+          )}
+        </Group>
+        <p className={NOTE}>
+          Reach {prefs.progressionRepTarget} reps on your last set and the weight goes up next time.
+        </p>
+
+        <h2 className={TITLE}>App</h2>
+        <Group>
+          <Line label="Weight">
+            <Choices layout="inline" label="Weight" options={[...WEIGHT]} value={prefs.weightUnit} onChange={(v) => change("weightUnit", v)} />
+          </Line>
+          <Line label="Distance">
+            <Choices layout="inline" label="Distance" options={[...DISTANCE]} value={prefs.distanceUnit} onChange={(v) => change("distanceUnit", v)} />
+          </Line>
+          <Line label="Look">
+            <Choices
+              layout="inline"
+              label="Look"
+              options={[...LOOK]}
+              value={inBrowser ? (LOOK.find((l) => l.value === theme)?.value ?? null) : null}
+              onChange={setTheme}
+            />
+          </Line>
+        </Group>
+        <p className={NOTE}>Weights you&apos;ve already logged keep their number when you change unit.</p>
+
+        <h2 className={TITLE}>Data</h2>
+        <Group>
+          <Row label="Import from Fitbod" href="/profile/settings/import" />
+        </Group>
+
+        <h2 className={TITLE}>Account</h2>
+        <Group>
+          <Row
+            label="Name"
+            trailing={<ValueControl><span className="max-w-[40vw] truncate">{name || "Add"}</span></ValueControl>}
+            onClick={() => setOpen("name")}
+          />
+          <Row label="Google" value={<span className="max-w-[60vw] truncate lg:max-w-none">{email}</span>} />
+          <Row label="Sign out" onClick={() => setOpen("sign out")} />
+        </Group>
+      </PageColumn>
+
+      <BottomSheet
+        open={open === "rest"}
+        onOpenChange={() => setOpen(null)}
+        title="Rest between sets"
+        description="You can still change it for a single exercise."
+      >
+        <Choices
+          layout="grid"
+          label="Rest between sets"
+          options={REST}
+          value={String(prefs.defaultRestSeconds)}
+          onChange={(v) => {
+            setOpen(null);
+            void change("defaultRestSeconds", Number(v));
+          }}
+        />
+      </BottomSheet>
+      <BottomSheet
+        open={open === "reps"}
+        onOpenChange={() => setOpen(null)}
+        title="Add weight after"
+        description="Reach this many reps on your last set and the weight goes up next time."
+      >
+        <Choices
+          layout="grid"
+          label="Add weight after"
+          options={REPS}
+          value={String(prefs.progressionRepTarget)}
+          onChange={(v) => {
+            setOpen(null);
+            void change("progressionRepTarget", Number(v));
+          }}
+        />
+      </BottomSheet>
+      <BottomSheet open={open === "name"} onOpenChange={() => setOpen(null)} title="Your name">
+        <NameForm
+          name={name}
+          onSaved={(next) => {
+            setName(next);
+            setOpen(null);
+          }}
+        />
+      </BottomSheet>
+      <BottomSheet
+        open={open === "sign out"}
+        onOpenChange={() => setOpen(null)}
+        title="Sign out?"
+        description="Your workouts are safe and will be here when you're back."
+      >
+        <SignOut onStay={() => setOpen(null)} />
+      </BottomSheet>
+    </div>
+  );
 }
 
-export function SettingsClient({ preferredUnit: initialUnit, preferredDistanceUnit: initialDistanceUnit, defaultRestSeconds: initialRestSeconds, progressionRepTarget: initialRepTarget }: Props) {
-  const router = useRouter();
-  const { theme, setTheme } = useTheme();
-  const [unit, setUnit] = useState<"kg" | "lbs">(initialUnit);
-  const [savingUnit, setSavingUnit] = useState(false);
-  const [distanceUnit, setDistanceUnit] = useState<"km" | "mi">(initialDistanceUnit);
-  const [savingDistanceUnit, setSavingDistanceUnit] = useState(false);
-  const [restSeconds, setRestSeconds] = useState(initialRestSeconds);
-  const [savingRest, setSavingRest] = useState(false);
-  const [repTarget, setRepTarget] = useState(initialRepTarget);
-  const [savingRepTarget, setSavingRepTarget] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
-  const [notifPermission, setNotifPermission] = useState<NotificationPermission | "unsupported">("default");
-  const [requestingPermission, setRequestingPermission] = useState(false);
+const Line = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div className="relative flex min-h-[54px] items-center justify-between gap-3 px-4 py-[7px] text-[16px] not-first:before:absolute not-first:before:inset-x-4 not-first:before:top-0 not-first:before:h-px not-first:before:bg-border">
+    {label}
+    {children}
+  </div>
+);
 
-  useEffect(() => {
-    if (typeof Notification !== "undefined") {
-      setNotifPermission(Notification.permission);
-    } else {
-      setNotifPermission("unsupported");
-    }
-  }, []);
+function NameForm({ name, onSaved }: { name: string; onSaved: (name: string) => void }) {
+  const [text, setText] = useState(name);
+  const [state, setState] = useState<"idle" | "saving" | "failed">("idle");
 
-  async function handleUnitChange(newUnit: "kg" | "lbs") {
-    if (newUnit === unit) return;
-    setUnit(newUnit);
-    setSavingUnit(true);
+  const save = async () => {
+    setState("saving");
     try {
-      const db = createClient();
-      const user = await getCurrentUser();
-      if (!user) throw new Error("Not authenticated");
-      const { error } = await db
-        .from("profiles")
-        .update({ preferred_unit: newUnit })
-        .eq("id", user.id);
-      if (error) throw error;
-      toast.success(`Unit changed to ${newUnit}`);
-      router.refresh();
+      await saveProfile({ display_name: text.trim() });
+      onSaved(text.trim());
     } catch {
-      toast.error("Failed to save setting");
-      setUnit(initialUnit);
-    } finally {
-      setSavingUnit(false);
+      setState("failed");
     }
-  }
+  };
 
-  async function handleDistanceUnitChange(newUnit: "km" | "mi") {
-    if (newUnit === distanceUnit) return;
-    setDistanceUnit(newUnit);
-    setSavingDistanceUnit(true);
-    try {
-      const db = createClient();
-      const user = await getCurrentUser();
-      if (!user) throw new Error("Not authenticated");
-      const { error } = await db
-        .from("profiles")
-        .update({ preferred_distance_unit: newUnit })
-        .eq("id", user.id);
-      if (error) throw error;
-      toast.success(`Distance unit changed to ${newUnit}`);
-      router.refresh();
-    } catch {
-      toast.error("Failed to save setting");
-      setDistanceUnit(distanceUnit);
-    } finally {
-      setSavingDistanceUnit(false);
-    }
-  }
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (text.trim() && state !== "saving") void save();
+      }}
+    >
+      <input
+        type="text"
+        aria-label="Name"
+        autoComplete="name"
+        enterKeyHint="done"
+        maxLength={60}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        className="mb-4 h-[54px] w-full rounded-[16px] bg-card px-4 text-[17px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      />
+      {state === "failed" && (
+        <p role="alert" className="px-1 pb-3 text-destructive">
+          Couldn&apos;t save your name. Check your connection and try again.
+        </p>
+      )}
+      <MainButton type="submit" pending={state === "saving"} disabled={!text.trim()}>
+        Save name
+      </MainButton>
+    </form>
+  );
+}
 
-  async function handleRestSecondsChange(newSeconds: number) {
-    if (newSeconds === restSeconds) return;
-    setRestSeconds(newSeconds);
-    setSavingRest(true);
-    try {
-      const db = createClient();
-      const { error } = await db.rpc("set_profile_preference", {
-        p_key: "default_rest_seconds",
-        p_value: newSeconds,
-      });
-      if (error) throw error;
-      toast.success("Rest timer updated");
-      router.refresh();
-    } catch {
-      toast.error("Failed to save setting");
-      setRestSeconds(initialRestSeconds);
-    } finally {
-      setSavingRest(false);
-    }
-  }
+function SignOut({ onStay }: { onStay: () => void }) {
+  const [state, setState] = useState<"idle" | "leaving" | "failed">("idle");
 
-  async function handleRepTargetChange(newTarget: number) {
-    if (newTarget === repTarget) return;
-    setRepTarget(newTarget);
-    setSavingRepTarget(true);
-    try {
-      const db = createClient();
-      const { error } = await db.rpc("set_profile_preference", {
-        p_key: "progression_rep_target",
-        p_value: newTarget,
-      });
-      if (error) throw error;
-      toast.success("Progression target updated");
-      router.refresh();
-    } catch {
-      toast.error("Failed to save setting");
-      setRepTarget(initialRepTarget);
-    } finally {
-      setSavingRepTarget(false);
-    }
-  }
-
-  async function handleRequestNotifications() {
-    if (typeof Notification === "undefined") return;
-    setRequestingPermission(true);
-    try {
-      const result = await Notification.requestPermission();
-      setNotifPermission(result);
-      if (result === "granted") {
-        await subscribeToPush();
-        toast.success("Notifications enabled!");
-      } else if (result === "denied") {
-        toast.error("Notifications blocked. Enable them in Settings → Stark.");
-      }
-    } finally {
-      setRequestingPermission(false);
-    }
-  }
-
-  async function handleSignOut() {
-    setSigningOut(true);
+  const signOut = async () => {
+    setState("leaving");
     const signedOut = await authClient.signOut().then(
       ({ error }) => !error,
       () => false,
     );
-    if (!signedOut) {
-      toast.error("Couldn't sign out. Try again.");
-      setSigningOut(false);
-      return;
-    }
+    if (!signedOut) return setState("failed");
     clearBrowserSession();
-    // A full page load, so the next person on this device can't see templates
-    // or workouts still held in memory.
+    // A full page load, so the next person on this device can't see anything
+    // still held in memory.
     window.location.assign("/auth/login");
-  }
+  };
 
   return (
-    <div className="space-y-6 p-4 pt-6">
-      <header className="flex items-center gap-3">
-        <button
-          onClick={() => router.back()}
-          className="rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground"
-          aria-label="Back"
-        >
-          <ChevronLeft className="h-5 w-5" />
-        </button>
-        <h1 className="text-2xl font-bold">Settings</h1>
-      </header>
-
-      {/* Weight unit */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base font-semibold">Weight Unit</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <RadioGroup
-            value={unit}
-            onValueChange={(v) => handleUnitChange(v as "kg" | "lbs")}
-            disabled={savingUnit}
-          >
-            {([
-              { value: "kg", label: "Kilogram", abbr: "(kg)" },
-              { value: "lbs", label: "Pounds", abbr: "(lbs)" },
-            ] as const).map(({ value, label, abbr }) => (
-              <FieldLabel key={value} htmlFor={`weight-${value}`}>
-                <Field orientation="horizontal">
-                  <FieldContent>
-                    <FieldTitle>
-                      {label}{" "}
-                      <span className="font-normal text-muted-foreground">{abbr}</span>
-                    </FieldTitle>
-                  </FieldContent>
-                  <RadioGroupItem value={value} id={`weight-${value}`} />
-                </Field>
-              </FieldLabel>
-            ))}
-          </RadioGroup>
-        </CardContent>
-      </Card>
-
-      {/* Distance unit */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base font-semibold">Distance Unit</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <RadioGroup
-            value={distanceUnit}
-            onValueChange={(v) => handleDistanceUnitChange(v as "km" | "mi")}
-            disabled={savingDistanceUnit}
-          >
-            {([
-              { value: "km", label: "Kilometers", abbr: "(km)" },
-              { value: "mi", label: "Miles", abbr: "(mi)" },
-            ] as const).map(({ value, label, abbr }) => (
-              <FieldLabel key={value} htmlFor={`distance-${value}`}>
-                <Field orientation="horizontal">
-                  <FieldContent>
-                    <FieldTitle>
-                      {label}{" "}
-                      <span className="font-normal text-muted-foreground">{abbr}</span>
-                    </FieldTitle>
-                  </FieldContent>
-                  <RadioGroupItem value={value} id={`distance-${value}`} />
-                </Field>
-              </FieldLabel>
-            ))}
-          </RadioGroup>
-        </CardContent>
-      </Card>
-
-      {/* Rest timer */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base font-semibold">
-            <Timer className="mr-2 inline-block h-4 w-4" />
-            Default Rest Timer
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <RadioGroup
-            value={String(restSeconds)}
-            onValueChange={(v) => handleRestSecondsChange(Number(v))}
-            disabled={savingRest}
-          >
-            {REST_PRESETS.map(({ value, label }) => (
-              <FieldLabel key={value} htmlFor={`rest-${value}`}>
-                <Field orientation="horizontal">
-                  <FieldContent>
-                    <FieldTitle>{label}</FieldTitle>
-                  </FieldContent>
-                  <RadioGroupItem value={String(value)} id={`rest-${value}`} />
-                </Field>
-              </FieldLabel>
-            ))}
-          </RadioGroup>
-        </CardContent>
-      </Card>
-
-      {/* Progression rep target */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base font-semibold">
-            <TrendingUp className="mr-2 inline-block h-4 w-4" />
-            Progression Target
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="mb-3 text-sm text-muted-foreground">
-            Hit this many reps and the weight increases next session. Fall short and reps increase by 1 instead.
-          </p>
-          <RadioGroup
-            value={String(repTarget)}
-            onValueChange={(v) => handleRepTargetChange(Number(v))}
-            disabled={savingRepTarget}
-          >
-            {REP_TARGET_PRESETS.map(({ value, label }) => (
-              <FieldLabel key={value} htmlFor={`rep-target-${value}`}>
-                <Field orientation="horizontal">
-                  <FieldContent>
-                    <FieldTitle>{label}</FieldTitle>
-                  </FieldContent>
-                  <RadioGroupItem value={String(value)} id={`rep-target-${value}`} />
-                </Field>
-              </FieldLabel>
-            ))}
-          </RadioGroup>
-        </CardContent>
-      </Card>
-
-      {/* Appearance */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base font-semibold">Appearance</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <RadioGroup value={theme} onValueChange={setTheme}>
-            {THEMES.map(({ value, label, icon: Icon }) => (
-              <FieldLabel key={value} htmlFor={`theme-${value}`}>
-                <Field orientation="horizontal">
-                  <FieldContent>
-                    <FieldTitle>
-                      <Icon className="h-4 w-4" />
-                      {label}
-                    </FieldTitle>
-                  </FieldContent>
-                  <RadioGroupItem value={value} id={`theme-${value}`} />
-                </Field>
-              </FieldLabel>
-            ))}
-          </RadioGroup>
-        </CardContent>
-      </Card>
-
-      {/* Notifications */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base font-semibold">Notifications</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted">
-                {notifPermission === "granted" ? (
-                  <CheckCircle2 className="h-4 w-4 text-green-500" />
-                ) : notifPermission === "denied" ? (
-                  <BellOff className="h-4 w-4 text-muted-foreground" />
-                ) : (
-                  <Bell className="h-4 w-4 text-muted-foreground" />
-                )}
-              </span>
-              <div>
-                <p className="text-sm font-medium">Rest timer alerts</p>
-                <p className="text-xs text-muted-foreground">
-                  {notifPermission === "granted"
-                    ? "Enabled"
-                    : notifPermission === "denied"
-                    ? "Blocked — enable in system Settings"
-                    : notifPermission === "unsupported"
-                    ? "Add app to Home Screen to enable"
-                    : "Not yet enabled"}
-                </p>
-              </div>
-            </div>
-            {notifPermission !== "granted" && notifPermission !== "denied" && notifPermission !== "unsupported" && (
-              <Button
-                size="sm"
-                onClick={handleRequestNotifications}
-                disabled={requestingPermission}
-              >
-                {requestingPermission ? <Loader className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
-                Enable
-              </Button>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Import data */}
-      <FitbodImport />
-
-      {/* Sign out */}
-      <div>
-        <Separator className="mb-4" />
-        <Button
-          variant="destructive"
-          className="w-full"
-          onClick={handleSignOut}
-          disabled={signingOut}
-        >
-          <LogOut className="mr-2 h-4 w-4" />
-          {signingOut ? "Signing out…" : "Sign out"}
-        </Button>
-      </div>
-    </div>
+    <>
+      {state === "failed" && (
+        <p role="alert" className="px-1 pb-3 text-destructive">
+          Couldn&apos;t sign out. Check your connection and try again.
+        </p>
+      )}
+      <MainButton tone="grey" pending={state === "leaving"} onClick={signOut}>
+        Sign out
+      </MainButton>
+      <button
+        type="button"
+        onClick={onStay}
+        className="mt-1.5 block h-12 w-full rounded-full text-center font-medium outline-none hover:bg-raised/50 focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        Stay signed in
+      </button>
+    </>
   );
 }

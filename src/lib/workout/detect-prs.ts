@@ -17,7 +17,7 @@ function e1rm(weight: number, reps: number): number {
 }
 
 /** The best set of each kind. On a tie the earliest in the list wins. */
-function findBests<T extends { weight: number; reps: number }>(sets: T[]): Map<RecordType, { value: number; set: T }> {
+export function findBests<T extends { weight: number; reps: number }>(sets: T[]): Map<RecordType, { value: number; set: T }> {
   const bests = new Map<RecordType, { value: number; set: T }>();
   for (const set of sets) {
     const weight = Number(set.weight);

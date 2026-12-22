@@ -109,8 +109,8 @@ it("comes back with the new exercise selected", async () => {
 
 it("marks exercises already in the workout", async () => {
   open({ inWorkout: ["squat"] });
-  expect((await row(/^Squat/)).textContent).toContain("in this workout");
-  expect((await row(/^Bench press/)).textContent).not.toContain("in this workout");
+  expect((await row(/^Squat/)).textContent).toContain("already added");
+  expect((await row(/^Bench press/)).textContent).not.toContain("already added");
 });
 
 it("keeps the selection and says so when adding fails", async () => {

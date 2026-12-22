@@ -35,7 +35,7 @@ function NothingYet() {
     <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col justify-center gap-3.5 px-5 py-10">
       <h1 className="text-[min(46px,12vw)] font-semibold tracking-[-0.05em] leading-[1.05]">Your workouts will be here</h1>
       <p className="mb-3 text-[17px] leading-[1.45]">Used Fitbod before? You can bring your history along.</p>
-      <MainLink tone="grey" href="/profile/settings">
+      <MainLink tone="grey" href="/profile/settings/import">
         Import from Fitbod
       </MainLink>
     </div>
