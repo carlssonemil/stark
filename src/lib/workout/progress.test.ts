@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fetchAll } from "@/lib/db/fetch-all";
 import {
-  exerciseBests, exerciseSeries, measureFor, setsPerMuscle, topExercises, trend, trendHeadline, trainingTotals, weeklyAverage, weeklyTotals,
+  exerciseBests, exerciseSeries, measureFor, setsPerMuscle, topExercises, trend, trendHeadline, trainingTotals, averageOf, weeklyTotals,
   type ExerciseSession, type ProgressSet, type ProgressWorkout,
 } from "./progress";
 
@@ -134,14 +134,14 @@ describe("weeklyTotals", () => {
       [workout("2026-12-14"), workout("2026-12-21", { rating: 5 }), workout("2026-12-22", { rating: 4 }), workout("2026-12-22")], "4w", TODAY,
     );
     expect(totals.map((w) => w.rating)).toEqual([null, 4.5]);
-    expect(weeklyAverage(totals, "rating")).toBe(4.5);
-    expect(weeklyAverage(totals.slice(0, 1), "rating")).toBeNull();
+    expect(averageOf(totals, "rating")).toBe(4.5);
+    expect(averageOf(totals.slice(0, 1), "rating")).toBeNull();
   });
 
   it("leaves this unfinished week out of the average", () => {
     const totals = weeklyTotals([workout("2026-12-07"), workout("2026-12-09"), workout("2026-12-15"), workout("2026-12-21")], "4w", TODAY);
-    expect(weeklyAverage(totals, "workouts")).toBe(1.5);
-    expect(weeklyAverage(totals.slice(-1), "workouts")).toBe(1);
+    expect(averageOf(totals, "workouts")).toBe(1.5);
+    expect(averageOf(totals.slice(-1), "workouts")).toBe(1);
   });
 });
 

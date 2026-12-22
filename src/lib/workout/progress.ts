@@ -216,8 +216,8 @@ function totalsOf(sessions: ProgressWorkout[], starts: string[], startOf: (day: 
   });
 }
 
-/** Per week. This week isn't over, so it only counts when it's your first. Null without ratings. */
-export function weeklyAverage(totals: Totals[], key: Exclude<keyof Totals, "start">): number | null {
+/** Per week or month. The last one isn't over, so it only counts when it's your first. Null without ratings. */
+export function averageOf(totals: Totals[], key: Exclude<keyof Totals, "start">): number | null {
   const weeks = totals.length > 1 && key !== "rating" ? totals.slice(0, -1) : totals;
   const values = weeks.flatMap((w) => w[key] ?? []);
   return values.length > 0 ? values.reduce((a, b) => a + b) / values.length : null;

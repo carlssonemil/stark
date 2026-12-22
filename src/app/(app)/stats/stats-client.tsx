@@ -22,13 +22,13 @@ import {
   PERIOD_LABELS,
   periodStart,
   pointsIn,
+  averageOf,
   setsPerMuscle,
   trainingTotals,
   trend,
   trendHeadline,
-  weeklyAverage,
-  weeklyTotals,
   type Period,
+  type Totals,
   type ProgressWorkout,
 } from "@/lib/workout/progress";
 import { cn } from "@/lib/utils";
@@ -212,19 +212,33 @@ function formatTotal(measure: WeekMeasure, value: number | null, unit: WeightUni
   return value === 0 ? "No time" : formatMinutes(value * 60);
 }
 
-function formatAverage(measure: WeekMeasure, value: number | null, unit: WeightUnit): string {
-  if (measure === "rating") return value === null ? "Not rated yet" : `Mostly ${RATING_WORDS[Math.round(value) - 1].toLowerCase()}`;
-  if (measure === "workouts") return `${formatNumber(value ?? 0)} a week`;
-  return `${formatTotal(measure, value ?? 0, unit)} a week`;
+type WholePeriod = { measure: WeekMeasure; totals: Totals[]; by: "week" | "month"; period: Period; today: string; unit: WeightUnit };
+
+/** The total, with the average below. Ratings can't be added up, so they only have an average. */
+function describePeriod({ measure, totals, by, period, today, unit }: WholePeriod): [string, string] {
+  const first = totals[0].start;
+  const since = `since ${by === "month" ? monthName(first, today) : dayAndMonth(first, today)}`;
+  const last = `last ${PERIOD_LABELS[period].replace(" ", "\u00a0")}`;
+  const average = averageOf(totals, measure);
+  if (measure === "rating")
+    return [
+      average === null ? "Not rated yet" : `Mostly ${RATING_WORDS[Math.round(average) - 1].toLowerCase()}`,
+      `On average, ${period === "all" ? since : last}`,
+    ];
+  const total = totals.reduce((sum, t) => sum + t[measure], 0);
+  const each = measure === "workouts" ? formatNumber(average ?? 0) : formatTotal(measure, average, unit);
+  return [formatTotal(measure, total, unit), `${each} a ${by}${period === "all" ? ` ${since}` : `, ${last}`}`];
 }
 
 function Training({ workouts, period, today }: { workouts: ProgressWorkout[]; period: Period; today: string }) {
   const { weightUnit: unit } = useUserPreferences();
   const [measure, setMeasure] = useState<WeekMeasure>("workouts");
   const [selected, setSelected] = useState<number | null>(null);
-  const weeks = weeklyTotals(workouts, period, today);
   const { by, totals } = trainingTotals(workouts, period, today);
   const chosen = selected === null ? null : totals[selected];
+  const [title, detail] = chosen
+    ? [formatTotal(measure, chosen[measure], unit), by === "month" ? monthName(chosen.start, today) : `Week of ${dayAndMonth(chosen.start, today)}`]
+    : describePeriod({ measure, totals, by, period, today, unit });
   return (
     <>
       <div className="no-scrollbar -mx-4 mb-2.5 flex gap-[7px] overflow-x-auto px-4 lg:mx-0 lg:px-0">
@@ -237,15 +251,9 @@ function Training({ workouts, period, today }: { workouts: ProgressWorkout[]; pe
       <div className="flex flex-1 flex-col rounded-[20px] bg-card p-4 lg:p-5">
         <div aria-live="polite" className="mb-4">
           <p className="text-[25px] leading-[1.35] font-semibold tracking-[-0.04em]">
-            {chosen ? formatTotal(measure, chosen[measure], unit) : formatAverage(measure, weeklyAverage(weeks, measure), unit)}
+            {title}
           </p>
-          <p className="text-muted-foreground">
-            {chosen
-              ? by === "month" ? monthName(chosen.start, today) : `Week of ${dayAndMonth(chosen.start, today)}`
-              : period === "all"
-                ? `On average, since ${dayAndMonth(weeks[0].start, today)}`
-                : `On average, last ${PERIOD_LABELS[period]}`}
-          </p>
+          <p className="text-muted-foreground">{detail}</p>
         </div>
         <WeekChart by={by} totals={totals} measure={measure} format={(n) => formatTotal(measure, n, unit)} selected={selected} onSelect={setSelected} />
       </div>
