@@ -63,14 +63,21 @@ it("lets you drag along the chart with a finger", () => {
   expect(screen.getByRole("slider").getAttribute("aria-valuetext")).toBe("100 kg, 1\u00a0December");
 });
 
+it("names months when that's what the bars are", () => {
+  const months = ["2025-12-01", "2026-01-01"].map((start) => ({ start, workouts: 9, lifted: 0, minutes: 0, rating: null }));
+  render(<WeekChart by="month" totals={months} measure="workouts" format={String} selected={null} onSelect={vi.fn()} />);
+  expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["December\u00a02025: 9", "January: 9"]);
+  expect(screen.getByText("This month")).toBeTruthy();
+});
+
 it("selects a week, and lets go of it when tapped again", () => {
   const weeks = [
-    { week: "2026-12-14", workouts: 3, lifted: 0, minutes: 0, rating: null },
-    { week: "2026-12-21", workouts: 0, lifted: 0, minutes: 0, rating: null },
+    { start: "2026-12-14", workouts: 3, lifted: 0, minutes: 0, rating: null },
+    { start: "2026-12-21", workouts: 0, lifted: 0, minutes: 0, rating: null },
   ];
   const onSelect = vi.fn();
   const show = (selected: number | null) => (
-    <WeekChart weeks={weeks} measure="workouts" format={(n) => `${n ?? "none"}`} selected={selected} onSelect={onSelect} />
+    <WeekChart by="week" totals={weeks} measure="workouts" format={(n) => `${n ?? "none"}`} selected={selected} onSelect={onSelect} />
   );
   const { rerender } = render(show(null));
   const [first, last] = screen.getAllByRole("button");

@@ -38,6 +38,8 @@ const BESTS = [best("Bench Press", 82.5, 80), best("Machine Fly", 45, 40)];
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // jsdom has no matchMedia. This is someone who asked for less motion.
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
   store.syncFromSession.mockResolvedValue(undefined);
   store.createFromSession.mockResolvedValue(undefined);
 });
@@ -59,7 +61,8 @@ it("shows what you did", () => {
   open();
   expect(screen.getByRole("heading", { level: 1, name: "Heaviest bench press yet" })).toBeTruthy();
   expect(screen.getByText("52 min")).toBeTruthy();
-  expect(screen.getByRole("heading", { name: "New bests" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "2 new bests" })).toBeTruthy();
+  expect(screen.getByText("+2.5 kg")).toBeTruthy();
   expect(screen.queryByText(/2 left/)).toBeNull();
   fireEvent.click(button(/^Bench press.*2\ssets, best 82\.5\skg/));
   expect(screen.getByText(/2 left/)).toBeTruthy();
@@ -68,7 +71,7 @@ it("shows what you did", () => {
 
 it("lists no records after the first workout", () => {
   open({ isFirst: true });
-  expect(screen.queryByRole("heading", { name: "New bests" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: /new best/i })).toBeNull();
 });
 
 it("shows lbs when you use lbs", () => {

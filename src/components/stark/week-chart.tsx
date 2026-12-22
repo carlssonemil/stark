@@ -2,28 +2,29 @@
 
 import { useRef } from "react";
 
-import { dayAndMonth } from "@/lib/dates";
+import { dayAndMonth, monthName } from "@/lib/dates";
 import { cn } from "@/lib/utils";
-import type { WeekTotals } from "@/lib/workout/progress";
+import type { Totals } from "@/lib/workout/progress";
 
-export type WeekMeasure = Exclude<keyof WeekTotals, "week">;
+export type WeekMeasure = Exclude<keyof Totals, "start">;
 
 type WeekChartProps = {
+  by: "week" | "month";
   /** Oldest first, and never empty. */
-  weeks: WeekTotals[];
+  totals: Totals[];
   measure: WeekMeasure;
   format: (value: number | null) => string;
   selected: number | null;
   onSelect: (index: number | null) => void;
 };
 
-/** A bar per week. Pointing at one selects it, and so does a tap. */
-export function WeekChart({ weeks, measure, format, selected, onSelect }: WeekChartProps) {
+/** A bar per week or month. Pointing at one selects it, and so does a tap. */
+export function WeekChart({ by, totals, measure, format, selected, onSelect }: WeekChartProps) {
   const pointer = useRef("");
-  const last = weeks.length - 1;
-  const highest = Math.max(...weeks.map((w) => w[measure] ?? 0), 0);
+  const last = totals.length - 1;
+  const highest = Math.max(...totals.map((t) => t[measure] ?? 0), 0);
   const current = selected ?? last;
-  const nameOf = (week: WeekTotals) => dayAndMonth(week.week, weeks[last].week);
+  const nameOf = ({ start }: Totals) => (by === "month" ? monthName : dayAndMonth)(start, totals[last].start);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
     const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
@@ -35,19 +36,19 @@ export function WeekChart({ weeks, measure, format, selected, onSelect }: WeekCh
   };
 
   return (
-    <div>
+    <div className="flex flex-1 flex-col">
       <div
         role="group"
-        aria-label="Weeks"
+        aria-label={by === "month" ? "Months" : "Weeks"}
         onKeyDown={onKeyDown}
         onPointerLeave={(e) => e.pointerType === "mouse" && onSelect(null)}
-        className={cn("flex h-[120px] items-end lg:h-[176px]", weeks.length > 60 ? "gap-px" : weeks.length > 30 ? "gap-0.5" : "gap-[3px] lg:gap-2")}
+        className={cn("flex min-h-[120px] flex-1 lg:min-h-[176px]", totals.length > 60 ? "gap-px" : totals.length > 30 ? "gap-0.5 lg:gap-1" : "gap-[3px] lg:gap-2")}
       >
-        {weeks.map((week, i) => (
+        {totals.map((bar, i) => (
           <button
-            key={week.week}
+            key={bar.start}
             type="button"
-            aria-label={`Week of ${nameOf(week)}: ${format(week[measure])}`}
+            aria-label={`${by === "week" ? "Week of " : ""}${nameOf(bar)}: ${format(bar[measure])}`}
             aria-pressed={i === selected}
             // One stop for the Tab key. The arrow keys do the rest.
             tabIndex={i === current ? 0 : -1}
@@ -56,18 +57,18 @@ export function WeekChart({ weeks, measure, format, selected, onSelect }: WeekCh
             }}
             onPointerEnter={(e) => e.pointerType === "mouse" && onSelect(i)}
             onClick={() => onSelect(i === selected && pointer.current !== "mouse" ? null : i)}
-            className="flex h-full min-w-0 flex-1 items-end rounded-[4px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-w-0 flex-1 items-end rounded-[4px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span
               className={cn("block min-h-[3px] w-full rounded-[4px] transition-colors", i === current ? "bg-primary" : "bg-raised")}
-              style={{ height: highest > 0 ? `${((week[measure] ?? 0) / highest) * 100}%` : 0 }}
+              style={{ height: highest > 0 ? `${((bar[measure] ?? 0) / highest) * 100}%` : 0 }}
             />
           </button>
         ))}
       </div>
       <div aria-hidden className="mt-2 flex justify-between text-[14px] text-muted-foreground">
-        <span>{last > 0 && nameOf(weeks[0])}</span>
-        <span>This week</span>
+        <span>{last > 0 && nameOf(totals[0])}</span>
+        <span>This {by}</span>
       </div>
     </div>
   );

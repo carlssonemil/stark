@@ -65,6 +65,8 @@ export function SummaryClient({
         </div>
         <WorkoutTotals workout={workout} />
 
+        {!isFirst && bests.length > 0 && <NewBests bests={bests} celebrate />}
+
         {change && workout.templateId && workout.name && (
           <TemplateQuestion
             templateId={workout.templateId}
@@ -74,9 +76,6 @@ export function SummaryClient({
             skipped={skipped}
           />
         )}
-
-        {/* A single one is already the headline */}
-        {!isFirst && bests.length > 1 && <NewBests bests={bests} />}
 
         <WorkoutDetails workout={workout} rateHref={`/workout/rate/${workout.id}`} />
       </main>

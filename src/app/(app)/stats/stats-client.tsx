@@ -13,7 +13,7 @@ import { MainLink } from "@/components/stark/main-button";
 import { TrendChart } from "@/components/stark/trend-chart";
 import { WeekChart, type WeekMeasure } from "@/components/stark/week-chart";
 import { useUserPreferences } from "@/contexts/user-preferences-context";
-import { dayAndMonth } from "@/lib/dates";
+import { dayAndMonth, monthName } from "@/lib/dates";
 import { exerciseName, formatMinutes, formatNumber, formatWeight, labelOf, RATING_WORDS } from "@/lib/format";
 import type { WeightUnit } from "@/lib/utils";
 import type { ExerciseProgress, Progress } from "@/lib/workout/load-progress";
@@ -23,18 +23,23 @@ import {
   periodStart,
   pointsIn,
   setsPerMuscle,
+  trainingTotals,
   trend,
   trendHeadline,
   weeklyAverage,
   weeklyTotals,
   type Period,
-  type WeekTotals,
+  type ProgressWorkout,
 } from "@/lib/workout/progress";
 import { cn } from "@/lib/utils";
 import { useProgressStore } from "@/stores/progress-store";
 
 const TITLE = "mx-1 mb-2.5 text-[19px] font-semibold tracking-[-0.02em]";
 const HEADLINE = "text-[min(33px,8.8vw)] font-semibold tracking-[-0.045em] text-balance wrap-break-word";
+/** On a laptop, two cards next to each other end at the same height. */
+const SECTION = "flex min-w-0 flex-col";
+/** The rows share the extra height, up to a point. */
+const ROWS = "flex flex-1 flex-col lg:*:max-h-[76px] lg:*:flex-1";
 
 type StatsClientProps = { progress: Progress; /** "YYYY-MM-DD" */ today: string };
 
@@ -67,10 +72,10 @@ export function StatsClient({ progress, today }: StatsClientProps) {
       )}
 
       {/* Rows of two on a laptop, where your training goes first */}
-      <div className="flex flex-col gap-7 px-4 pt-7 lg:grid lg:grid-cols-[1.35fr_1fr] lg:items-start lg:gap-x-[26px] lg:px-0">
-        <section className="min-w-0 lg:order-2">
+      <div className="flex flex-col gap-7 px-4 pt-7 lg:grid lg:grid-cols-[1.35fr_1fr] lg:gap-x-[26px] lg:px-0">
+        <section className={cn(SECTION, "lg:order-2")}>
           <h2 className={TITLE}>{others.length > 0 ? "Other exercises" : "Exercises"}</h2>
-          <Group>
+          <Group className={ROWS}>
             {others.map((e) => (
               <ProgressRow key={e.id} exercise={e} period={period} today={today} />
             ))}
@@ -78,16 +83,16 @@ export function StatsClient({ progress, today }: StatsClientProps) {
           </Group>
         </section>
         {inPeriod && (
-          <section className="min-w-0 lg:order-1">
+          <section className={cn(SECTION, "lg:order-1")}>
             <h2 className={TITLE}>Your training</h2>
-            <Training key={period} weeks={weeklyTotals(workouts, period, today)} period={period} today={today} />
+            <Training key={period} workouts={workouts} period={period} today={today} />
           </section>
         )}
         {inPeriod && <Muscles rows={setsPerMuscle(workouts, period, today)} />}
         {bests.length > 0 && (
-          <section className="min-w-0 lg:order-4">
+          <section className={cn(SECTION, "lg:order-4")}>
             <h2 className={TITLE}>Latest bests</h2>
-            <Group>
+            <Group className={ROWS}>
               {bests.map((b) => (
                 <BestRow key={`${b.exercise.id} ${b.best.kind}`} {...b} today={today} />
               ))}
@@ -213,11 +218,13 @@ function formatAverage(measure: WeekMeasure, value: number | null, unit: WeightU
   return `${formatTotal(measure, value ?? 0, unit)} a week`;
 }
 
-function Training({ weeks, period, today }: { weeks: WeekTotals[]; period: Period; today: string }) {
+function Training({ workouts, period, today }: { workouts: ProgressWorkout[]; period: Period; today: string }) {
   const { weightUnit: unit } = useUserPreferences();
   const [measure, setMeasure] = useState<WeekMeasure>("workouts");
   const [selected, setSelected] = useState<number | null>(null);
-  const week = selected === null ? null : weeks[selected];
+  const weeks = weeklyTotals(workouts, period, today);
+  const { by, totals } = trainingTotals(workouts, period, today);
+  const chosen = selected === null ? null : totals[selected];
   return (
     <>
       <div className="no-scrollbar -mx-4 mb-2.5 flex gap-[7px] overflow-x-auto px-4 lg:mx-0 lg:px-0">
@@ -227,20 +234,20 @@ function Training({ weeks, period, today }: { weeks: WeekTotals[]; period: Perio
           </Chip>
         ))}
       </div>
-      <div className="rounded-[20px] bg-card p-4 lg:p-5">
+      <div className="flex flex-1 flex-col rounded-[20px] bg-card p-4 lg:p-5">
         <div aria-live="polite" className="mb-4">
           <p className="text-[25px] leading-[1.35] font-semibold tracking-[-0.04em]">
-            {week ? formatTotal(measure, week[measure], unit) : formatAverage(measure, weeklyAverage(weeks, measure), unit)}
+            {chosen ? formatTotal(measure, chosen[measure], unit) : formatAverage(measure, weeklyAverage(weeks, measure), unit)}
           </p>
           <p className="text-muted-foreground">
-            {week
-              ? `Week of ${dayAndMonth(week.week, today)}`
+            {chosen
+              ? by === "month" ? monthName(chosen.start, today) : `Week of ${dayAndMonth(chosen.start, today)}`
               : period === "all"
-                ? `On average, since ${dayAndMonth(weeks[0].week, today)}`
+                ? `On average, since ${dayAndMonth(weeks[0].start, today)}`
                 : `On average, last ${PERIOD_LABELS[period]}`}
           </p>
         </div>
-        <WeekChart weeks={weeks} measure={measure} format={(n) => formatTotal(measure, n, unit)} selected={selected} onSelect={setSelected} />
+        <WeekChart by={by} totals={totals} measure={measure} format={(n) => formatTotal(measure, n, unit)} selected={selected} onSelect={setSelected} />
       </div>
     </>
   );
@@ -252,10 +259,10 @@ function Muscles({ rows }: { rows: { muscle: string; perWeek: number }[] }) {
   const [all, setAll] = useState(false);
   if (rows.length === 0) return null;
   return (
-    <section className="min-w-0 lg:order-3">
+    <section className={cn(SECTION, "lg:order-3")}>
       <h2 className={TITLE}>Sets a week, by muscle</h2>
-      <Group>
-        <ul className="px-4 py-2.5">
+      <Group className="flex flex-1 flex-col">
+        <ul className="flex flex-1 flex-col justify-around px-4 py-2.5">
           {(all ? rows : rows.slice(0, SHORT)).map(({ muscle, perWeek }) => (
             <li key={muscle} className="grid min-h-9 grid-cols-[96px_1fr_36px] items-center gap-2">
               <span>{labelOf(muscle)}</span>

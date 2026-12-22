@@ -28,7 +28,8 @@ export type ProgressWorkout = {
   setsByMuscle: Record<string, number>;
 };
 
-export type WeekTotals = { /** Its Monday. */ week: string; workouts: number; lifted: number; minutes: number; rating: number | null };
+/** What you did in a week or a month. */
+export type Totals = { /** Its first day. */ start: string; workouts: number; lifted: number; minutes: number; rating: number | null };
 
 export type Trend = { first: number; last: number; change: number; average: number; /** The first day compared. */ since: string; /** Of all time. */ best: Point };
 
@@ -170,34 +171,53 @@ const earliest = (sessions: { day: string }[]) => sessions.reduce((min, s) => (s
 const later = (a: string, b: string) => (a > b ? a : b);
 
 /** Every week in the period, but none from before your first workout. */
-export function weeklyTotals(sessions: ProgressWorkout[], period: Period, today: string): WeekTotals[] {
+export function weeklyTotals(sessions: ProgressWorkout[], period: Period, today: string): Totals[] {
   if (sessions.length === 0) return [];
   const thisWeek = weekDays(today)[0];
   const firstWeek = weekDays(earliest(sessions))[0];
   const start = period === "all" ? firstWeek : later(firstWeek, addDays(thisWeek, -7 * (WEEKS[period] - 1)));
 
-  const byWeek = new Map<string, ProgressWorkout[]>();
+  const weeks: string[] = [];
+  for (let week = start; week <= thisWeek; week = addDays(week, 7)) weeks.push(week);
+  return totalsOf(sessions, weeks, (day) => weekDays(day)[0]);
+}
+
+const monthOf = (day: string) => `${day.slice(0, 7)}-01`;
+
+/** More bars than this are too thin to read or tap. */
+const MOST_WEEKS = 30;
+
+/** Per week, or per month when that would be too many bars. */
+export function trainingTotals(sessions: ProgressWorkout[], period: Period, today: string): { by: "week" | "month"; totals: Totals[] } {
+  const weeks = weeklyTotals(sessions, period, today);
+  if (weeks.length <= MOST_WEEKS) return { by: "week", totals: weeks };
+  // Only "all" is this long, so the first month is that of your first workout.
+  const months: string[] = [];
+  for (let month = monthOf(earliest(sessions)); month <= today; month = monthOf(addDays(month, 31))) months.push(month);
+  return { by: "month", totals: totalsOf(sessions, months, monthOf) };
+}
+
+function totalsOf(sessions: ProgressWorkout[], starts: string[], startOf: (day: string) => string): Totals[] {
+  const byStart = new Map<string, ProgressWorkout[]>();
   for (const session of sessions) {
-    const week = weekDays(session.day)[0];
-    byWeek.set(week, [...(byWeek.get(week) ?? []), session]);
+    const start = startOf(session.day);
+    byStart.set(start, [...(byStart.get(start) ?? []), session]);
   }
-  const totals: WeekTotals[] = [];
-  for (let week = start; week <= thisWeek; week = addDays(week, 7)) {
-    const done = byWeek.get(week) ?? [];
+  return starts.map((start) => {
+    const done = byStart.get(start) ?? [];
     const ratings = done.flatMap((s) => s.rating ?? []);
-    totals.push({
-      week,
+    return {
+      start,
       workouts: done.length,
       lifted: done.reduce((sum, s) => sum + s.lifted, 0),
       minutes: done.reduce((sum, s) => sum + s.minutes, 0),
       rating: ratings.length > 0 ? ratings.reduce((a, b) => a + b) / ratings.length : null,
-    });
-  }
-  return totals;
+    };
+  });
 }
 
 /** Per week. This week isn't over, so it only counts when it's your first. Null without ratings. */
-export function weeklyAverage(totals: WeekTotals[], key: Exclude<keyof WeekTotals, "week">): number | null {
+export function weeklyAverage(totals: Totals[], key: Exclude<keyof Totals, "start">): number | null {
   const weeks = totals.length > 1 && key !== "rating" ? totals.slice(0, -1) : totals;
   const values = weeks.flatMap((w) => w[key] ?? []);
   return values.length > 0 ? values.reduce((a, b) => a + b) / values.length : null;

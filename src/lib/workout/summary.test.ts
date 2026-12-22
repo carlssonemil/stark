@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PRResult } from "./detect-prs";
 import type { WorkoutDetail } from "./fetch-workout";
-import { bestPerExercise, changedExercises, newBests, summaryHeadline, summaryText, type Best } from "./summary";
+import { bestPerExercise, changedExercises, describeBest, newBests, summaryHeadline, summaryText, type Best } from "./summary";
 
 const record = (exerciseName: string, recordType: PRResult["recordType"], value: number, setId = "a"): PRResult => ({
   exerciseId: exerciseName, exerciseName, recordType, value, setId,
@@ -82,6 +82,16 @@ describe("newBests", () => {
   it("skips exercises you did for the first time", () => {
     expect(newBests(workout, [benchWeight], [])).toEqual([]);
   });
+});
+
+it("says how much better a new best is", () => {
+  const units = { weightUnit: "kg", distanceUnit: "km" } as const;
+  const best = { ...benchWeight, before: 80, set: null };
+  expect(describeBest(best, units)).toMatchObject({ value: "82.5\u00a0kg", detail: "Was 80\u00a0kg", gain: "+2.5\u00a0kg" });
+  expect(describeBest({ ...best, recordType: "max_reps", value: 9, before: 8 }, units).gain).toBe("+1\u00a0rep");
+  expect(describeBest({ ...best, recordType: "max_duration", value: 75, before: 60 }, units).gain).toBe("+0:15");
+  // An estimate or a sum isn't a number you'd recognise
+  expect(describeBest({ ...best, recordType: "max_e1rm" }, units).gain).toBeNull();
 });
 
 describe("summaryText", () => {
