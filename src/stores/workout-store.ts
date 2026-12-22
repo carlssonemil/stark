@@ -89,8 +89,8 @@ type WorkoutActions = {
   /** Rejects when the workout can't be loaded, and then changes nothing. */
   loadSession: (sessionId: string, progressionRepTarget?: number) => Promise<void>;
   startFromTemplate: (templateId: string, defaultRestSeconds?: number, progressionRepTarget?: number) => Promise<string | null>;
-  /** Rejects when it can't be saved. */
-  addExercise: (exercise: ExerciseRow, restSeconds?: number) => Promise<void>;
+  /** Adds all or none. Rejects when they can't be saved. */
+  addExercises: (exercises: ExerciseRow[], restSeconds?: number) => Promise<void>;
   removeExercise: (sessionExerciseId: string) => Promise<void>;
   /** Rejects when it can't be saved, and then changes nothing. */
   swapExercise: (sessionExerciseId: string, newExercise: ExerciseRow, restSeconds?: number) => Promise<void>;
@@ -547,38 +547,46 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
       void loadPreviousSets(sessionId).catch(() => {});
     },
 
-    addExercise: async (exercise, restSeconds = 120) => {
+    addExercises: async (added, restSeconds = 120) => {
       const { sessionId, exercises } = get();
       if (!sessionId) return;
 
       const db = createClient();
-      const order = Math.max(-1, ...exercises.map((e) => e.order)) + 1;
+      const firstOrder = Math.max(-1, ...exercises.map((e) => e.order)) + 1;
 
-      const { data: se } = await db
+      // All in one request, so trying again after a failure never adds one twice
+      const { data: rows } = await db
         .from("session_exercises")
-        .insert({ session_id: sessionId, exercise_id: exercise.id, order, rest_seconds: restSeconds })
-        .select("id")
-        .single()
+        .insert(
+          added.map((exercise, i) => ({
+            session_id: sessionId,
+            exercise_id: exercise.id,
+            order: firstOrder + i,
+            rest_seconds: restSeconds,
+          }))
+        )
+        .select("id, order")
         .throwOnError();
+      const idByOrder = new Map(rows.map((row) => [row.order, row.id as string]));
 
       const user = await getCurrentUser();
-      const previousSets = user ? await fetchPreviousSets(db, exercise.id, user.id) : null;
-      const trackingType = (exercise.tracking_type ?? "weight_reps") as TrackingType;
-      const increment = 2.5;
-      const sets = await insertSets(db, se.id, planSets({
-        previousSets,
-        count: previousSets?.length ?? 1,
-        trackingType,
-        increment,
-        repTarget: get().progressionRepTarget,
-        isMaxedOut: false,
-      }));
-
-      set((state) => ({
-        exercises: [
-          ...state.exercises,
-          {
-            sessionExerciseId: se.id,
+      const complete = await Promise.all(
+        added.map(async (exercise, i): Promise<WorkoutExercise> => {
+          const order = firstOrder + i;
+          const sessionExerciseId = idByOrder.get(order)!;
+          const previousSets = user ? await fetchPreviousSets(db, exercise.id, user.id) : null;
+          const trackingType = (exercise.tracking_type ?? "weight_reps") as TrackingType;
+          const increment = 2.5;
+          const planned = planSets({
+            previousSets,
+            count: previousSets?.length ?? 1,
+            trackingType,
+            increment,
+            repTarget: get().progressionRepTarget,
+            isMaxedOut: false,
+          });
+          return {
+            sessionExerciseId,
             exerciseId: exercise.id,
             name: exercise.name,
             muscleGroup: exercise.muscle_group,
@@ -589,11 +597,15 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
             restSeconds,
             progressionIncrement: increment,
             isMaxedOut: false,
-            sets,
+            sets: await insertSets(db, sessionExerciseId, planned),
             previousSets,
-          },
-        ],
-      }));
+          };
+        })
+      );
+
+      if (get().sessionId === sessionId) {
+        set((state) => ({ exercises: [...state.exercises, ...complete] }));
+      }
     },
 
     removeExercise: async (sessionExerciseId) => {

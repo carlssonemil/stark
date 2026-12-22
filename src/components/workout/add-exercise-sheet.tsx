@@ -104,7 +104,7 @@ export function AddExerciseSheet({
   const [createTrackingType, setCreateTrackingType] = useState<'weight_reps' | 'duration' | 'cardio'>('weight_reps');
   const [saving, setSaving] = useState(false);
 
-  const { addExercise } = useWorkoutStore();
+  const { addExercises } = useWorkoutStore();
   const { defaultRestSeconds } = useUserPreferences();
 
   useEffect(() => {
@@ -169,12 +169,13 @@ export function AddExerciseSheet({
     }
 
     setAdding(exercise.id);
-    await addExercise({
-      id: exercise.id,
-      name: exercise.name,
-      muscle_group: exercise.muscle_group,
-      equipment: exercise.equipment,
-    }, defaultRestSeconds);
+    try {
+      await addExercises([exercise], defaultRestSeconds);
+    } catch {
+      toast.error(`Couldn't add ${exercise.name}. Try again.`);
+      setAdding(null);
+      return;
+    }
     toast.success(`${exercise.name} added`);
     setIsOpen(false);
     setAdding(null);

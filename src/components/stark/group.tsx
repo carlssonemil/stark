@@ -19,6 +19,8 @@ type RowProps = {
   onClick?: () => void;
   /** Set for a row that opens more content below itself. */
   expanded?: boolean;
+  /** Set for a row that can be selected. */
+  pressed?: boolean;
   tone?: "default" | "delete";
   /** Goes last on the right, in place of the arrow. */
   trailing?: ReactNode;
@@ -33,6 +35,7 @@ export function Row({
   href,
   onClick,
   expanded,
+  pressed,
   tone = "default",
   trailing,
   disabled,
@@ -79,6 +82,7 @@ export function Row({
         onClick={onClick}
         disabled={disabled}
         aria-expanded={expanded}
+        aria-pressed={pressed}
         className={cn(classes, interactive)}
       >
         {content}

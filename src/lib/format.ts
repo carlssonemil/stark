@@ -43,6 +43,11 @@ export function exerciseName(name: string): string {
   return name.charAt(0) + lower.slice(1);
 }
 
+/** Muscles and equipment as stored: "smith_machine" → "Smith machine". */
+export function labelOf(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1).replace(/_/g, " ");
+}
+
 /** A superset's name: "Cable fly & triceps pushdown". */
 export function joinNames(names: string[]): string {
   return names.map((name, i) => (i ? midSentence(name) : exerciseName(name))).join(" & ");

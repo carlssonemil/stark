@@ -12,11 +12,13 @@ type BottomSheetProps = {
   description?: ReactNode;
   /** Muted text on the title's row. */
   aside?: ReactNode;
+  /** Fills the screen's height. The children then scroll and pad the bottom themselves. */
+  full?: boolean;
   children: ReactNode;
 };
 
 /** Slides up on a phone. From 1024px it's a centred dialog. */
-export function BottomSheet({ open, onOpenChange, title, description, aside, children }: BottomSheetProps) {
+export function BottomSheet({ open, onOpenChange, title, description, aside, full, children }: BottomSheetProps) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -33,6 +35,7 @@ export function BottomSheet({ open, onOpenChange, title, description, aside, chi
             "ease-sheet data-open:animate-in data-open:duration-[320ms] data-open:slide-in-from-bottom data-closed:animate-out data-closed:duration-200 data-closed:slide-out-to-bottom motion-reduce:animate-none",
             "lg:top-1/2 lg:bottom-auto lg:max-w-[480px] lg:-translate-y-1/2 lg:rounded-[28px] lg:pb-[22px]",
             "lg:data-open:fade-in-0 lg:data-open:slide-in-from-bottom-4 lg:data-closed:fade-out-0 lg:data-closed:slide-out-to-bottom-4",
+            full && "flex h-[92dvh] max-h-none flex-col overflow-hidden pb-0 lg:h-[min(760px,88dvh)] lg:pb-0",
           )}
         >
           <div className="mb-3.5 px-1">

@@ -30,6 +30,8 @@ beforeEach(() => {
     calls.push({ key, query: decodeURIComponent(search), body });
     await held[key];
     if (replies[key] === "fail") return Response.json({ message: "down" }, { status: 500 });
+    if (key === "POST sets" && Array.isArray(body))
+      return Response.json(body.map((row) => ({ ...row, id: `db${++nextId}` })));
     if (key === "POST sets") return Response.json({ id: `db${++nextId}` });
     return Response.json(replies[key] ?? []);
   });
@@ -167,6 +169,29 @@ describe("saving sets", () => {
     await store().endWorkout();
     expect(keys()).toContain("PATCH sets");
     expect(keys().indexOf("PATCH sets")).toBeLessThan(keys().indexOf("PATCH workout_sessions"));
+  });
+});
+
+describe("adding exercises", () => {
+  const bench = { id: "bench", name: "Bench Press", muscle_group: "chest", equipment: "barbell", tracking_type: "weight_reps" };
+  const plank = { id: "plank", name: "Plank", muscle_group: "core", equipment: "bodyweight", tracking_type: "duration" };
+
+  it("adds several in one request, in order", async () => {
+    useWorkoutStore.setState({ sessionId: "s1", exercises: [{ sessionExerciseId: "se1", order: 4, sets: [] }] as never });
+    replies["POST session_exercises"] = [{ id: "seB", order: 6 }, { id: "seA", order: 5 }];
+    await store().addExercises([bench, plank], 90);
+    expect(keys().filter((k) => k === "POST session_exercises")).toHaveLength(1);
+    expect(store().exercises.slice(1).map((e) => [e.sessionExerciseId, e.name, e.trackingType, e.order])).toEqual([
+      ["seA", "Bench Press", "weight_reps", 5],
+      ["seB", "Plank", "duration", 6],
+    ]);
+  });
+
+  it("adds none of them when it fails", async () => {
+    useWorkoutStore.setState({ sessionId: "s1", exercises: [] });
+    replies["POST session_exercises"] = "fail";
+    await expect(store().addExercises([bench, plank])).rejects.toBeTruthy();
+    expect(store().exercises).toEqual([]);
   });
 });
 
