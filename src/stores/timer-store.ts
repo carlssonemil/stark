@@ -3,54 +3,68 @@ import { persist } from "zustand/middleware";
 import { NOTIF_TITLE, NOTIF_BODY } from "@/lib/rest-timer-notification";
 
 const MAX_NOTIF_BODY_LENGTH = 120;
+const REQUEST_TIMEOUT_MS = 8000;
 
 function postToSW(message: object) {
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
   navigator.serviceWorker.ready.then((reg) => reg.active?.postMessage(message));
 }
 
-function scheduleSwNotif(endsAt: number, body: string, notificationId: string) {
+// One request at a time: a cancel overtaking the schedule it follows would
+// leave the alert on, and the other way around would lose it.
+let lastRequest: Promise<unknown> = Promise.resolve();
+
+function postToServer(path: string, body?: object) {
+  if (typeof window === "undefined") return;
+  lastRequest = lastRequest.then(() =>
+    fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: body && JSON.stringify(body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    }).catch(() => {})
+  );
+}
+
+function scheduleAlert(endsAt: number, body: string) {
+  const notificationId = crypto.randomUUID();
   postToSW({ type: "SCHEDULE_NOTIFICATION", endsAt, title: NOTIF_TITLE, body, notificationId });
+  postToServer("/api/push/schedule", { endsAt, body, notificationId });
 }
 
-function cancelSwNotif() {
+function cancelAlert() {
   postToSW({ type: "CANCEL_NOTIFICATION" });
+  postToServer("/api/push/cancel");
 }
 
-function schedulePushNotif(endsAt: number, body: string, notificationId: string) {
-  if (typeof window === "undefined") return;
-  fetch("/api/push/schedule", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ endsAt, body, notificationId }),
-  }).catch(() => {});
-}
-
-function cancelPushNotif() {
-  if (typeof window === "undefined") return;
-  fetch("/api/push/cancel", { method: "POST" }).catch(() => {});
-}
-
-type TimerState = {
+type RestState = {
   isRunning: boolean;
   duration: number;
   remaining: number;
   endsAt: number | null; // epoch ms when the timer will finish
+  /** The exercise that is resting. Looking at another one doesn't change it. */
   sessionExerciseId: string | null;
   notifBody: string;
 };
 
+type TimerState = RestState & {
+  /** The exercise whose rest just ran out, until someone has been told. */
+  finishedFor: string | null;
+  /** The user's setting for alerts when the rest is over. */
+  restAlerts: boolean;
+};
+
 type TimerActions = {
   start: (duration: number, sessionExerciseId?: string, notifBody?: string) => void;
-  pause: () => void;
-  resume: () => void;
   skip: () => void;
   addTime: (seconds: number) => void;
   sync: () => void; // recalculate remaining from wall-clock time
   reset: () => void;
+  clearFinished: () => void;
+  setRestAlerts: (enabled: boolean) => void;
 };
 
-const initialState: TimerState = {
+const noRest: RestState = {
   isRunning: false,
   duration: 0,
   remaining: 0,
@@ -59,81 +73,86 @@ const initialState: TimerState = {
   notifBody: NOTIF_BODY,
 };
 
+const secondsUntil = (endsAt: number) => Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+
 export const useTimerStore = create<TimerState & TimerActions>()(
   persist(
-    (set, get) => ({
-  ...initialState,
-
-  start: (duration, sessionExerciseId, notifBody) => {
-    const endsAt = Date.now() + duration * 1000;
-    const body = (notifBody ?? NOTIF_BODY).slice(0, MAX_NOTIF_BODY_LENGTH);
-    const notificationId = crypto.randomUUID();
-    scheduleSwNotif(endsAt, body, notificationId);
-    schedulePushNotif(endsAt, body, notificationId);
-    set({ isRunning: true, duration, remaining: duration, endsAt, sessionExerciseId: sessionExerciseId ?? null, notifBody: body });
-  },
-
-  pause: () => {
-    cancelSwNotif();
-    cancelPushNotif();
-    set((state) => ({ isRunning: false, endsAt: null, remaining: state.remaining }));
-  },
-
-  resume: () => {
-    set((state) => {
-      const endsAt = Date.now() + state.remaining * 1000;
-      const notificationId = crypto.randomUUID();
-      scheduleSwNotif(endsAt, state.notifBody, notificationId);
-      schedulePushNotif(endsAt, state.notifBody, notificationId);
-      return { isRunning: true, endsAt };
-    });
-  },
-
-  skip: () => {
-    cancelSwNotif();
-    cancelPushNotif();
-    set({ isRunning: false, remaining: 0, endsAt: null });
-  },
-
-  reset: () => {
-    cancelSwNotif();
-    cancelPushNotif();
-    set(initialState);
-  },
-
-  addTime: (seconds) =>
-    set((state) => {
-      const newRemaining = Math.max(0, state.remaining + seconds);
-      const newEndsAt = state.isRunning ? Date.now() + newRemaining * 1000 : state.endsAt;
-      if (state.isRunning && newEndsAt) {
-        const notificationId = crypto.randomUUID();
-        scheduleSwNotif(newEndsAt, state.notifBody, notificationId);
-        schedulePushNotif(newEndsAt, state.notifBody, notificationId);
-      }
-      return {
-        remaining: newRemaining,
-        duration: Math.max(state.duration, newRemaining),
-        endsAt: newEndsAt,
+    (set, get) => {
+      const end = () => {
+        if (get().restAlerts) cancelAlert();
+        set({ ...noRest, finishedFor: null });
       };
-    }),
 
-  sync: () => {
-    const { isRunning, endsAt } = get();
-    if (!isRunning || endsAt === null) return;
-    const remaining = Math.max(0, Math.round((endsAt - Date.now()) / 1000));
-    set({ remaining, isRunning: remaining > 0, ...(remaining === 0 && { endsAt: null }) });
-  },
-    }),
+      return {
+        ...noRest,
+        finishedFor: null,
+        restAlerts: true,
+
+        start: (duration, sessionExerciseId, notifBody) => {
+          const endsAt = Date.now() + duration * 1000;
+          const body = (notifBody ?? NOTIF_BODY).slice(0, MAX_NOTIF_BODY_LENGTH);
+          if (get().restAlerts) scheduleAlert(endsAt, body);
+          set({
+            isRunning: true,
+            duration,
+            remaining: duration,
+            endsAt,
+            sessionExerciseId: sessionExerciseId ?? null,
+            notifBody: body,
+            finishedFor: null,
+          });
+        },
+
+        skip: end,
+        reset: end,
+
+        addTime: (seconds) => {
+          const { endsAt, duration, notifBody, restAlerts } = get();
+          if (endsAt === null) return;
+          const newEndsAt = endsAt + seconds * 1000;
+          if (newEndsAt <= Date.now()) return end();
+          if (restAlerts) scheduleAlert(newEndsAt, notifBody);
+          const remaining = secondsUntil(newEndsAt);
+          set({ endsAt: newEndsAt, remaining, duration: Math.max(duration, remaining) });
+        },
+
+        sync: () => {
+          const { endsAt, remaining: shown, sessionExerciseId } = get();
+          if (endsAt === null) return;
+          const remaining = secondsUntil(endsAt);
+          // The alert goes off by itself, so it isn't cancelled here.
+          if (remaining === 0) set({ ...noRest, finishedFor: sessionExerciseId });
+          else if (remaining !== shown) set({ remaining });
+        },
+
+        clearFinished: () => set({ finishedFor: null }),
+
+        setRestAlerts: (enabled) => {
+          const { restAlerts, endsAt, notifBody } = get();
+          if (enabled === restAlerts) return;
+          set({ restAlerts: enabled });
+          if (endsAt === null) return;
+          if (enabled) scheduleAlert(endsAt, notifBody);
+          else cancelAlert();
+        },
+      };
+    },
     {
       name: "rest-timer",
+      partialize: ({ isRunning, duration, remaining, endsAt, sessionExerciseId, notifBody, restAlerts }) => ({
+        isRunning, duration, remaining, endsAt, sessionExerciseId, notifBody, restAlerts,
+      }),
+      merge: (saved, current) => {
+        const state = { ...current, ...(saved as Partial<TimerState>) };
+        // A rest that ended while the app was closed is old news.
+        return state.endsAt !== null && state.endsAt > Date.now()
+          ? { ...state, remaining: secondsUntil(state.endsAt) }
+          : { ...state, ...noRest };
+      },
       onRehydrateStorage: () => (state) => {
-        if (state?.isRunning && state.endsAt && state.endsAt > Date.now()) {
-          const notificationId = crypto.randomUUID();
-          scheduleSwNotif(state.endsAt, state.notifBody, notificationId);
-          schedulePushNotif(state.endsAt, state.notifBody, notificationId);
-        }
+        // The service worker forgets its timer when the browser stops it.
+        if (state?.endsAt && state.restAlerts) scheduleAlert(state.endsAt, state.notifBody);
       },
     }
   )
 );
-

@@ -5,6 +5,7 @@ import { detectAndSavePRs } from "@/lib/workout/detect-prs";
 import { applyDoubleProgression, topSetForProgression, lastSetAtTopWeight, DEFAULT_PROGRESSION_REP_TARGET } from "@/lib/workout/progression";
 import { groupExercises } from "@/lib/workout/superset";
 import { createSetSaver } from "./set-saver";
+import { useTimerStore } from "./timer-store";
 
 function uuid(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -194,6 +195,12 @@ const warmupFor = (working: WorkoutSet | undefined, increment: number) =>
     weight: roundToIncrement((working?.weight ?? 0) * 0.45, increment),
     reps: working?.reps ?? 0,
   });
+
+/** The rest belongs to an exercise, so it goes away with it. */
+function endRestOf(sessionExerciseId: string) {
+  const timer = useTimerStore.getState();
+  if (timer.sessionExerciseId === sessionExerciseId) timer.skip();
+}
 
 /** The sets to do today, filled in from last time. */
 function planSets(options: {
@@ -596,6 +603,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
       set((state) => ({
         exercises: state.exercises.filter((e) => e.sessionExerciseId !== sessionExerciseId),
       }));
+      endRestOf(sessionExerciseId);
       const { sessionId } = get();
       const db = createClient();
       const { error } = await db.from("session_exercises").delete().eq("id", sessionExerciseId);
@@ -619,6 +627,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
         await change({ exercise_id: old.exerciseId, rest_seconds: old.restSeconds, is_maxed_out: old.isMaxedOut });
         throw error;
       }
+      endRestOf(sessionExerciseId);
 
       const user = await getCurrentUser();
       const previousSets = user ? await fetchPreviousSets(db, newExercise.id, user.id) : null;
@@ -932,6 +941,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     cancelWorkout: async () => {
       const { sessionId } = get();
       get().reset();
+      useTimerStore.getState().reset();
       if (!sessionId) return;
       const db = createClient();
       try {
@@ -995,6 +1005,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
       }
 
       get().reset();
+      useTimerStore.getState().reset();
       return sessionId;
     },
 
