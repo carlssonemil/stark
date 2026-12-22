@@ -36,7 +36,7 @@ export function Choices<T extends string>({ label, options, value, onChange, lay
               "relative text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
               // The invisible edge makes the small control 44px high to tap.
               inline
-                ? "flex-1 rounded-[9px] px-[13px] py-1.5 text-[15px] font-medium after:absolute after:-inset-y-2 after:inset-x-0"
+                ? "min-w-11 flex-1 rounded-[9px] px-[13px] py-1.5 text-[15px] font-medium after:absolute after:-inset-y-2 after:inset-x-0"
                 : "h-[66px] rounded-[20px] text-[20px] font-semibold tracking-[-0.03em]",
               selected
                 ? "bg-foreground text-background"

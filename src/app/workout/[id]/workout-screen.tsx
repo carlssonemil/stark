@@ -413,7 +413,8 @@ function ActiveWorkout() {
         data-testid="pages"
         onScroll={onSwipe}
         className={cn(
-          "no-scrollbar flex min-h-0 flex-1 snap-x snap-mandatory overflow-y-hidden overscroll-x-contain scroll-smooth motion-reduce:scroll-auto",
+          // `relative` keeps the hidden screen reader text in here, or the whole page could slide sideways.
+          "no-scrollbar relative flex min-h-0 flex-1 snap-x snap-mandatory overflow-y-hidden overscroll-x-contain scroll-smooth motion-reduce:scroll-auto",
           isRunning ? "overflow-x-hidden" : "overflow-x-auto",
         )}
       >

@@ -59,7 +59,7 @@ export function WorkoutHeader({ items, currentKey, onOpenList }: WorkoutHeaderPr
         >
           <span className="line-clamp-2 min-w-0 text-balance">{name}</span>
           <ChevronDown aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-          <span className="sr-only">. Show all exercises</span>
+          <span className="sr-only">. Show all exercises. </span>
         </span>
         <Elapsed />
       </span>

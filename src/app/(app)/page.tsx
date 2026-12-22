@@ -13,7 +13,6 @@ import { getSessionRecords } from "@/lib/workout/detect-prs";
 import { fetchWorkout, workingSetsOf, workoutSeconds } from "@/lib/workout/fetch-workout";
 import { exerciseFromRow, SESSION_EXERCISE_COLUMNS } from "@/lib/workout/session-row";
 import { fetchComparison, newBests } from "@/lib/workout/summary";
-import type { WeightUnit } from "@/lib/utils";
 import { HomeView } from "./home-view";
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ discarded?: string }> }) {

@@ -93,7 +93,7 @@ export function NumberStepper({
           style={{ fontSize: fontSize(text, size) }}
           className={cn(
             "block w-full rounded-lg bg-transparent p-0 text-center leading-none font-semibold tracking-[-0.06em] tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            size === "large" ? "h-[74px]" : "h-10",
+            size === "large" ? "h-[74px]" : "h-11",
           )}
         />
         {unit && <p className="text-muted-foreground">{unit}</p>}

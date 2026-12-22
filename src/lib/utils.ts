@@ -18,11 +18,6 @@ export function unitToMeters(value: number, unit: DistanceUnit): number {
   return unit === 'mi' ? value * 1609.344 : value * 1000;
 }
 
-/** Format a meters value as a human-readable string in the user's preferred unit. */
-export function formatDistance(meters: number, unit: DistanceUnit): string {
-  return `${metersToUnit(meters, unit).toFixed(2)} ${unit}`;
-}
-
 export function uuid(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();

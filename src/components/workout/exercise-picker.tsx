@@ -26,7 +26,7 @@ type ExercisePickerProps = {
 };
 
 const TEXT_BUTTON =
-  "relative -my-2 rounded-lg px-1 py-2 font-medium outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
+  "relative -my-3 min-h-11 rounded-lg px-1font-medium outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
 export function ExercisePicker({ open, onOpenChange, inWorkout, swapping, single, onPick }: ExercisePickerProps) {
   /** The name to start with while creating an exercise. */
