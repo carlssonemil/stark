@@ -38,7 +38,7 @@ export default async function AppLayout({
         <SideNav className="hidden lg:flex" />
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <main className="min-h-0 flex-1 overflow-y-auto">
-            <div className="mx-auto min-h-full w-full max-w-[480px] lg:max-w-[1200px]">{children}</div>
+            <div className="mx-auto flex min-h-full w-full flex-col max-w-[480px] lg:max-w-[1200px]">{children}</div>
           </main>
           <BottomNav className="lg:hidden" />
         </div>

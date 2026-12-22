@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayKey, dayStart, isTimeZone, weekDays, weekday, weekStreaks } from "./dates";
+import { dayKey, dayStart, isTimeZone, relativeDay, weekDays, weekday, weekStreaks } from "./dates";
 
 describe("days in the user's time zone", () => {
   it("picks the day the phone shows", () => {
@@ -54,4 +54,12 @@ describe("weekStreaks", () => {
   it("is zero without workouts", () => {
     expect(weekStreaks([], "2026-12-22")).toEqual({ current: 0, longest: 0 });
   });
+});
+
+it("says how long ago a day was", () => {
+  expect(relativeDay("2026-12-22", "2026-12-22")).toBe("today");
+  expect(relativeDay("2026-12-21", "2026-12-22")).toBe("yesterday");
+  expect(relativeDay("2026-12-16", "2026-12-22")).toBe("on Wednesday");
+  expect(relativeDay("2026-12-15", "2026-12-22")).toBe("15\u00a0December");
+  expect(relativeDay("2025-12-15", "2026-12-22")).toBe("15\u00a0December 2025");
 });

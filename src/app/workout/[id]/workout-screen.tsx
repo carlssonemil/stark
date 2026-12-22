@@ -46,7 +46,13 @@ const BIG_TITLE = "text-[min(46px,13vw)] leading-[1.05] font-semibold tracking-[
 const TEXT_BUTTON =
   "mt-2 -mb-2 min-h-11 shrink-0 self-center rounded-lg px-3 font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
-export function WorkoutScreen({ sessionId }: { sessionId: string }) {
+type WorkoutScreenProps = {
+  sessionId: string;
+  /** Opens the picker right away, for a workout started empty. */
+  pickFirst?: boolean;
+};
+
+export function WorkoutScreen({ sessionId, pickFirst = false }: WorkoutScreenProps) {
   const loadedId = useWorkoutStore((s) => s.sessionId);
   const hasExercises = useWorkoutStore((s) => s.exercises.length > 0);
   const { progressionRepTarget } = useUserPreferences();
@@ -64,7 +70,7 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
     setAttempt(attempt + 1);
   };
 
-  if (loadedId === sessionId) return hasExercises ? <ActiveWorkout /> : <EmptyWorkout />;
+  if (loadedId === sessionId) return hasExercises ? <ActiveWorkout /> : <EmptyWorkout pickFirst={pickFirst} />;
   if (!failed) return <WorkoutSkeleton />;
   return (
     <div className="flex h-full flex-col px-5 pb-6">
@@ -77,11 +83,16 @@ export function WorkoutScreen({ sessionId }: { sessionId: string }) {
   );
 }
 
-function EmptyWorkout() {
+function EmptyWorkout({ pickFirst }: { pickFirst: boolean }) {
   const { defaultRestSeconds } = useUserPreferences();
   const addExercises = useWorkoutStore((s) => s.addExercises);
   const { discard } = useEndWorkout();
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState(pickFirst);
+
+  // Only once: not after a reload, or when you remove every exercise again.
+  useEffect(() => {
+    if (pickFirst) window.history.replaceState(null, "", window.location.pathname);
+  }, [pickFirst]);
 
   // Nothing is lost, so it doesn't ask first.
   const cancel = () =>

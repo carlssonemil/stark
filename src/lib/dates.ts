@@ -71,3 +71,14 @@ export function dayStart(day: string, timeZone: string): Date {
   // The offset can differ between UTC's midnight and the user's.
   return new Date(midnight - offsetMs(new Date(guess), timeZone));
 }
+
+/** "today", "yesterday", "on Wednesday", "15 December" or "15 December 2025". */
+export function relativeDay(day: string, today: string): string {
+  if (day === today) return "today";
+  if (day === addDays(today, -1)) return "yesterday";
+  const format = (options: Intl.DateTimeFormatOptions) =>
+    new Date(toUtc(day)).toLocaleDateString("en-GB", { ...options, timeZone: "UTC" });
+  if (day > addDays(today, -7) && day < today) return `on ${format({ weekday: "long" })}`;
+  const date = format({ day: "numeric", month: "long" }).replace(" ", "\u00a0");
+  return day.slice(0, 4) === today.slice(0, 4) ? date : `${date} ${day.slice(0, 4)}`;
+}

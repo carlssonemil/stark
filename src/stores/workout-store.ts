@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth/browser-session";
 import { createClient } from "@/lib/db/client";
 import { detectAndSavePRs } from "@/lib/workout/detect-prs";
 import { applyDoubleProgression, topSetForProgression, lastSetAtTopWeight, DEFAULT_PROGRESSION_REP_TARGET } from "@/lib/workout/progression";
+import { exerciseFromRow, SESSION_EXERCISE_COLUMNS } from "@/lib/workout/session-row";
 import { groupExercises } from "@/lib/workout/superset";
 import { createSetSaver } from "./set-saver";
 import { useTimerStore } from "./timer-store";
@@ -90,7 +91,8 @@ type WorkoutActions = {
   initSession: (sessionId: string) => void;
   /** Rejects when the workout can't be loaded, and then changes nothing. */
   loadSession: (sessionId: string, progressionRepTarget?: number) => Promise<void>;
-  startFromTemplate: (templateId: string, defaultRestSeconds?: number, progressionRepTarget?: number) => Promise<string | null>;
+  /** Resolves to the workout's id. Rejects when it can't be started, and then leaves nothing behind. */
+  startFromTemplate: (templateId: string, defaultRestSeconds?: number, progressionRepTarget?: number) => Promise<string>;
   /** Adds all or none. Rejects when they can't be saved. */
   addExercises: (exercises: ExerciseRow[], restSeconds?: number) => Promise<void>;
   /** Rejects when it can't be deleted, and then puts it back. */
@@ -369,47 +371,48 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
     ...initialState,
 
     initSession: (sessionId) => {
-      set({ sessionId, status: "active", startedAt: new Date() });
+      saver.clear();
+      set({ ...initialState, sessionId, status: "active", startedAt: new Date() });
     },
 
     startFromTemplate: async (templateId, defaultRestSeconds = 120, progressionRepTarget = DEFAULT_PROGRESSION_REP_TARGET) => {
       const db = createClient();
       const user = await getCurrentUser();
-      if (!user) return null;
-
-      const { data: session, error } = await db
-        .from("workout_sessions")
-        .insert({ user_id: user.id, template_id: templateId, status: "active" })
-        .select("id")
-        .single();
-
-      if (error || !session) return null;
-      const sessionId: string = session.id;
+      if (!user) throw new Error("Can't start a workout without a login");
 
       const [{ data: templateMeta }, { data: templateExercisesRaw }] = await Promise.all([
-        db.from("workout_templates").select("name, randomize_order").eq("id", templateId).single(),
+        db.from("workout_templates").select("name, randomize_order").eq("id", templateId).single().throwOnError(),
         db
           .from("template_exercises")
           .select(
             "exercise_id, order, superset_group, target_sets, rest_seconds, progression_increment, is_maxed_out, exercises(id, name, muscle_group, equipment, tracking_type)"
           )
           .eq("template_id", templateId)
-          .order("order"),
+          .order("order")
+          .throwOnError(),
       ]);
+      const templateName: string = templateMeta.name;
 
-      const templateName: string | null = templateMeta?.name ?? null;
+      const { data: session } = await db
+        .from("workout_sessions")
+        .insert({ user_id: user.id, template_id: templateId, status: "active" })
+        .select("id")
+        .single()
+        .throwOnError();
+      const sessionId: string = session.id;
+      saver.clear();
 
-      if (!templateExercisesRaw || templateExercisesRaw.length === 0) {
+      if (templateExercisesRaw.length === 0) {
         set({ sessionId, exercises: [], status: "active", startedAt: new Date(), templateId, templateName, initialTemplateExerciseIds: [], progressionRepTarget });
         return sessionId;
       }
 
       let templateExercises = templateExercisesRaw as unknown as TemplateExerciseRow[];
-      if (templateMeta?.randomize_order) templateExercises = shuffleExercisesGrouped(templateExercises);
+      if (templateMeta.randomize_order) templateExercises = shuffleExercisesGrouped(templateExercises);
       // Reassign order values 0, 1, 2, … after any shuffle
       templateExercises = templateExercises.map((te, i) => ({ ...te, order: i }));
 
-      const { data: sessionExercises } = await db
+      const { data: sessionExercises, error } = await db
         .from("session_exercises")
         .insert(
           templateExercises.map((te) => ({
@@ -424,7 +427,11 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
         )
         .select("id, exercise_id, order, superset_group, rest_seconds, progression_increment, is_maxed_out");
 
-      if (!sessionExercises) return null;
+      if (error) {
+        // Otherwise Home would offer to continue a workout without exercises
+        await db.from("workout_sessions").delete().eq("id", sessionId);
+        throw new Error("Couldn't start the workout", { cause: error });
+      }
 
       const seByOrder = new Map(sessionExercises.map((se) => [se.order, se]));
 
@@ -484,9 +491,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
           .throwOnError(),
         db
           .from("session_exercises")
-          .select(
-            "id, exercise_id, order, superset_group, rest_seconds, progression_increment, is_maxed_out, exercises(id, name, muscle_group, equipment, tracking_type), sets(id, set_number, weight, reps, rir, is_warmup, duration_seconds, distance, incline, completed_at)"
-          )
+          .select(SESSION_EXERCISE_COLUMNS)
           .eq("session_id", sessionId)
           .order("order")
           .throwOnError(),
@@ -503,41 +508,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()((set, get
         initialTemplateExerciseIds = rows.map((r) => r.exercise_id);
       }
 
-      const exercises: WorkoutExercise[] = data.map((se) => {
-        const exercise = se.exercises as unknown as ExerciseRow | null;
-        return {
-          sessionExerciseId: se.id,
-          exerciseId: se.exercise_id,
-          name: exercise?.name ?? "",
-          muscleGroup: exercise?.muscle_group ?? "",
-          equipment: exercise?.equipment ?? "",
-          trackingType: (exercise?.tracking_type ?? "weight_reps") as TrackingType,
-          order: se.order,
-          supersetGroup: se.superset_group,
-          restSeconds: se.rest_seconds ?? 120,
-          progressionIncrement: se.progression_increment ?? 2.5,
-          isMaxedOut: se.is_maxed_out ?? false,
-          sets: se.sets
-            .toSorted((a, b) =>
-              a.is_warmup !== b.is_warmup ? (a.is_warmup ? -1 : 1) : a.set_number - b.set_number
-            )
-            .map((s) => ({
-              localId: s.id,
-              dbId: s.id,
-              setNumber: s.set_number,
-              weight: s.weight,
-              reps: s.reps,
-              rir: s.rir,
-              isWarmup: s.is_warmup,
-              completed: s.completed_at !== null,
-              completedAt: s.completed_at,
-              durationSeconds: s.duration_seconds ?? null,
-              distance: s.distance ?? null,
-              incline: s.incline ?? null,
-            })),
-          previousSets: null,
-        };
-      });
+      const exercises = data.map(exerciseFromRow);
 
       saver.clear();
       set({
