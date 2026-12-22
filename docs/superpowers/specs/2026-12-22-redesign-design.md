@@ -137,7 +137,7 @@ Mockup: `rating-and-summary.html`
 
 - Right after ending: "How did it feel?" with five rising bars, an optional note, and Skip. The bars never move when tapped.
 - The summary's headline is the best thing that happened, such as "Heaviest bench press yet". Then time, weight lifted, sets, new bests and exercises.
-- New bests are solid red cards with the new number large and how much better it is. Right after the workout they pop in and count up from the old best.
+- New bests are grey cards with the new number large. Only how much better it is, such as "+2.5 kg", is red. Right after the workout they pop in and count up from the old best.
 - If the workout differs from its template, you can update it, save a new one, or ignore it. Ignoring changes nothing.
 - A first workout says so and lists no records.
 - If ending fails: "Couldn't end the workout", with "Try again" and "Back to workout". Nothing is lost.

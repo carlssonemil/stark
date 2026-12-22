@@ -17,7 +17,7 @@ type NewBestsProps = {
   celebrate?: boolean;
 };
 
-/** What a workout did better than ever before. The only red cards in the app. */
+/** What a workout did better than ever before. */
 export function NewBests({ bests, celebrate = false }: NewBestsProps) {
   const units = useUserPreferences();
   return (
@@ -32,7 +32,7 @@ export function NewBests({ bests, celebrate = false }: NewBestsProps) {
               key={best.exerciseId}
               style={celebrate ? { animationDelay: `${delay}ms` } : undefined}
               className={cn(
-                "rounded-[20px] bg-primary px-4 pt-3.5 pb-4 text-primary-foreground",
+                "rounded-[20px] bg-card px-4 pt-3.5 pb-4 text-card-foreground",
                 celebrate && "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-90 motion-safe:slide-in-from-bottom-4 motion-safe:fill-mode-both motion-safe:duration-500 ease-sheet",
               )}
             >
@@ -47,9 +47,9 @@ export function NewBests({ bests, celebrate = false }: NewBestsProps) {
                 </p>
                 <div className="flex flex-col items-end gap-1 text-right text-[14px] leading-[1.35]">
                   {gain && (
-                    <span className="rounded-full bg-white px-2.5 py-0.5 text-[15px] font-semibold whitespace-nowrap text-black">{gain}</span>
+                    <span className="rounded-full bg-primary px-2.5 py-0.5 text-[15px] font-semibold whitespace-nowrap text-primary-foreground">{gain}</span>
                   )}
-                  <span>{detail}</span>
+                  <span className="text-muted-foreground">{detail}</span>
                 </div>
               </div>
             </li>
