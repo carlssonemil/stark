@@ -8,6 +8,8 @@ import { isActiveNavItem, NAV_ITEMS } from "@/lib/nav-items";
 
 export function BottomNav({ className }: { className?: string }) {
   const pathname = usePathname();
+  // Forms have their own button there.
+  if (pathname.endsWith("/edit")) return null;
 
   return (
     <nav className={cn("shrink-0 border-t pb-[env(safe-area-inset-bottom)]", className)}>

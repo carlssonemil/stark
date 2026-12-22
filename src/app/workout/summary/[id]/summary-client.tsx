@@ -2,15 +2,15 @@
 
 import { useRouter } from "next/navigation";
 
-import { Group, Row } from "@/components/stark/group";
 import { MainButton } from "@/components/stark/main-button";
 import { SegmentBar } from "@/components/stark/segment-bar";
+import { NewBests } from "@/components/workout/new-bests";
 import { TemplateQuestion } from "@/components/workout/template-question";
-import { SECTION_TITLE, WorkoutDetails, WorkoutTotals } from "@/components/workout/workout-details";
+import { WorkoutDetails, WorkoutTotals } from "@/components/workout/workout-details";
 import { useUserPreferences } from "@/contexts/user-preferences-context";
 import { cn } from "@/lib/utils";
 import { workoutSegments, workoutVolume, type WorkoutDetail } from "@/lib/workout/fetch-workout";
-import { describeBest, summaryHeadline, summaryText, type Best } from "@/lib/workout/summary";
+import { summaryHeadline,summaryText, type Best } from "@/lib/workout/summary";
 
 type SummaryClientProps = {
   workout: WorkoutDetail;
@@ -76,24 +76,7 @@ export function SummaryClient({
         )}
 
         {/* A single one is already the headline */}
-        {!isFirst && bests.length > 1 && (
-          <>
-            <h2 className={SECTION_TITLE}>New bests</h2>
-            <Group>
-              {bests.map((best) => {
-                const { name, value, detail } = describeBest(best, units);
-                return (
-                  <Row
-                    key={best.exerciseId}
-                    label={name}
-                    detail={detail}
-                    trailing={<b className="font-semibold text-foreground">{value}</b>}
-                  />
-                );
-              })}
-            </Group>
-          </>
-        )}
+        {!isFirst && bests.length > 1 && <NewBests bests={bests} />}
 
         <WorkoutDetails workout={workout} rateHref={`/workout/rate/${workout.id}`} />
       </main>

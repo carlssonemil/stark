@@ -9,10 +9,10 @@ export default async function RatePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ changed?: string; skipped?: string }>;
+  searchParams: Promise<{ changed?: string; skipped?: string; from?: string }>;
 }) {
   const { id } = await params;
-  const { changed, skipped } = await searchParams;
+  const { changed, skipped, from } = await searchParams;
 
   const user = await getCurrentUser();
   if (!user) redirect("/auth/login");
@@ -30,7 +30,7 @@ export default async function RatePage({
   return (
     <RatingClient
       sessionId={id}
-      next={`/workout/summary/${id}${query && `?${query}`}`}
+      next={from === "history" ? `/history/${id}` : `/workout/summary/${id}${query && `?${query}`}`}
       rating={workout.rating}
       note={workout.note}
       segments={workoutSegments(workout)}

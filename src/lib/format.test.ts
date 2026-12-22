@@ -65,7 +65,7 @@ it("reads times however they're typed", () => {
 
 it("writes how long a workout took", () => {
   expect(formatMinutes(52 * 60 + 20)).toBe("52\u00a0min");
-  expect(formatMinutes(72 * 60)).toBe("1\u00a0h 12\u00a0min");
+  expect(formatMinutes(72 * 60)).toBe("1\u00a0h\u00a012\u00a0min");
   expect(formatMinutes(7200)).toBe("2\u00a0h");
   expect(formatMinutes(20)).toBe("1\u00a0min");
 });

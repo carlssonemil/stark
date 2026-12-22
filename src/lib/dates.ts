@@ -64,12 +64,26 @@ function offsetMs(date: Date, timeZone: string): number {
   return Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second")) - date.getTime();
 }
 
+/** The moment the user's clock shows what `utc` would show in UTC. */
+function fromClock(utc: number, timeZone: string): Date {
+  const guess = utc - offsetMs(new Date(utc), timeZone);
+  // The offset can differ between the two moments.
+  return new Date(utc - offsetMs(new Date(guess), timeZone));
+}
+
 /** The moment a day begins for the user. */
-export function dayStart(day: string, timeZone: string): Date {
-  const midnight = toUtc(day);
-  const guess = midnight - offsetMs(new Date(midnight), timeZone);
-  // The offset can differ between UTC's midnight and the user's.
-  return new Date(midnight - offsetMs(new Date(guess), timeZone));
+export const dayStart = (day: string, timeZone: string): Date => fromClock(toUtc(day), timeZone);
+
+/** What a date and time field shows: "2026-12-21T17:30". */
+export function toLocalInput(date: Date | string, timeZone: string): string {
+  const at = new Date(date);
+  return new Date(at.getTime() + offsetMs(new Date(Math.floor(at.getTime() / 1000) * 1000), timeZone)).toISOString().slice(0, 16);
+}
+
+/** Null when the field isn't filled in. */
+export function fromLocalInput(text: string, timeZone: string): Date | null {
+  const utc = Date.parse(`${text}Z`);
+  return Number.isNaN(utc) ? null : fromClock(utc, timeZone);
 }
 
 /** "today", "yesterday", "on Wednesday", "15 December" or "15 December 2025". */

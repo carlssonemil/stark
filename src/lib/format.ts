@@ -29,7 +29,7 @@ export function formatMinutes(seconds: number): string {
   const minutes = Math.max(1, Math.round(seconds / 60));
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  return [h && `${h}${NBSP}h`, m && `${m}${NBSP}min`].filter(Boolean).join(" ");
+  return [h && `${h}${NBSP}h`, m && `${m}${NBSP}min`].filter(Boolean).join(NBSP);
 }
 
 /**

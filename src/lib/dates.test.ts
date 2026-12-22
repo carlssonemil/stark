@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { dayKey, dayStart, isTimeZone, relativeDay, weekDays, weekday, weekStreaks } from "./dates";
+import {
+  dayKey, dayStart, fromLocalInput, isTimeZone, relativeDay, toLocalInput, weekDays, weekday, weekStreaks,
+} from "./dates";
 
 describe("days in the user's time zone", () => {
   it("picks the day the phone shows", () => {
@@ -62,4 +64,21 @@ it("says how long ago a day was", () => {
   expect(relativeDay("2026-12-16", "2026-12-22")).toBe("on Wednesday");
   expect(relativeDay("2026-12-15", "2026-12-22")).toBe("15\u00a0December");
   expect(relativeDay("2025-12-15", "2026-12-22")).toBe("15\u00a0December 2025");
+});
+
+describe("date and time fields", () => {
+  it("shows a moment as the phone's clock does, and reads it back", () => {
+    expect(toLocalInput("2026-12-21T16:30:00Z", "Europe/Stockholm")).toBe("2026-12-21T17:30");
+    expect(fromLocalInput("2026-12-21T17:30", "Europe/Stockholm")?.toISOString()).toBe("2026-12-21T16:30:00.000Z");
+    expect(fromLocalInput("2026-07-01T00:15", "Europe/Stockholm")?.toISOString()).toBe("2026-06-30T22:15:00.000Z");
+  });
+
+  it("uses the right offset close to when the clocks change", () => {
+    expect(fromLocalInput("2026-03-29T01:30", "Europe/Stockholm")?.toISOString()).toBe("2026-03-29T00:30:00.000Z");
+    expect(fromLocalInput("2026-03-29T03:30", "Europe/Stockholm")?.toISOString()).toBe("2026-03-29T01:30:00.000Z");
+  });
+
+  it("is null when the field is empty", () => {
+    expect(fromLocalInput("", "UTC")).toBeNull();
+  });
 });

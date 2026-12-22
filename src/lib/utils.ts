@@ -22,3 +22,14 @@ export function unitToMeters(value: number, unit: DistanceUnit): number {
 export function formatDistance(meters: number, unit: DistanceUnit): string {
   return `${metersToUnit(meters, unit).toFixed(2)} ${unit}`;
 }
+
+export function uuid(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  // Fallback for non-secure contexts (e.g. HTTP on mobile dev)
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}

@@ -1,23 +1,13 @@
 import { create } from "zustand";
 import { getCurrentUser } from "@/lib/auth/browser-session";
 import { createClient } from "@/lib/db/client";
+import { uuid } from "@/lib/utils";
 import { detectAndSavePRs } from "@/lib/workout/detect-prs";
 import { applyDoubleProgression, topSetForProgression, lastSetAtTopWeight, DEFAULT_PROGRESSION_REP_TARGET } from "@/lib/workout/progression";
 import { exerciseFromRow, SESSION_EXERCISE_COLUMNS } from "@/lib/workout/session-row";
 import { groupExercises } from "@/lib/workout/superset";
 import { createSetSaver } from "./set-saver";
 import { useTimerStore } from "./timer-store";
-
-function uuid(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  // Fallback for non-secure contexts (e.g. HTTP on mobile dev)
-  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
-  });
-}
 
 export type TrackingType = "weight_reps" | "duration" | "cardio";
 
