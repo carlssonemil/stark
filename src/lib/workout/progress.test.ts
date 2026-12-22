@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fetchAll } from "@/lib/db/fetch-all";
 import {
-  exerciseBests, exerciseSeries, measureFor, setsPerMuscle, topExercises, trend, trendHeadline, weeklyAverage, weeklyTotals,
+  exerciseBests, exerciseSeries, measureFor, setsPerMuscle, topExercises, trend, trendHeadline, trainingTotals, weeklyAverage, weeklyTotals,
   type ExerciseSession, type ProgressSet, type ProgressWorkout,
 } from "./progress";
 
@@ -117,7 +117,7 @@ it("ranks exercises by workouts, then by the most recent", () => {
 describe("weeklyTotals", () => {
   it("includes weeks without training as zero", () => {
     const totals = weeklyTotals([workout("2026-12-01"), workout("2026-12-03"), workout("2026-12-21")], "12w", TODAY);
-    expect(totals.map((w) => [w.week, w.workouts])).toEqual([
+    expect(totals.map((w) => [w.start, w.workouts])).toEqual([
       ["2026-11-30", 2], ["2026-12-07", 0], ["2026-12-14", 0], ["2026-12-21", 1],
     ]);
     expect(totals[0]).toMatchObject({ lifted: 10000, minutes: 100 });
@@ -125,7 +125,7 @@ describe("weeklyTotals", () => {
 
   it("starts with the period when you've used the app longer", () => {
     const totals = weeklyTotals([workout("2025-01-01"), workout("2026-12-21")], "4w", TODAY);
-    expect(totals.map((w) => w.week)).toEqual(["2026-11-30", "2026-12-07", "2026-12-14", "2026-12-21"]);
+    expect(totals.map((w) => w.start)).toEqual(["2026-11-30", "2026-12-07", "2026-12-14", "2026-12-21"]);
     expect(weeklyTotals([], "4w", TODAY)).toEqual([]);
   });
 
@@ -142,6 +142,27 @@ describe("weeklyTotals", () => {
     const totals = weeklyTotals([workout("2026-12-07"), workout("2026-12-09"), workout("2026-12-15"), workout("2026-12-21")], "4w", TODAY);
     expect(weeklyAverage(totals, "workouts")).toBe(1.5);
     expect(weeklyAverage(totals.slice(-1), "workouts")).toBe(1);
+  });
+});
+
+describe("trainingTotals", () => {
+  it("adds up months instead when there are too many weeks to show", () => {
+    const sessions = [workout("2025-11-30", { rating: 3 }), workout("2026-01-31"), workout("2026-01-01", { rating: 5 }), workout("2026-12-21")];
+    const { by, totals } = trainingTotals(sessions, "all", TODAY);
+    expect(by).toBe("month");
+    expect(totals).toHaveLength(14);
+    expect(totals.slice(0, 3)).toEqual([
+      { start: "2025-11-01", workouts: 1, lifted: 5000, minutes: 50, rating: 3 },
+      { start: "2025-12-01", workouts: 0, lifted: 0, minutes: 0, rating: null },
+      { start: "2026-01-01", workouts: 2, lifted: 10000, minutes: 100, rating: 5 },
+    ]);
+    expect(totals.at(-1)).toMatchObject({ start: "2026-12-01", workouts: 1 });
+  });
+
+  it("keeps weeks for six months, and for all time when that's short", () => {
+    const old = workout("2024-01-01");
+    expect(trainingTotals([old, workout("2026-12-21")], "6m", TODAY)).toMatchObject({ by: "week", totals: { length: 26 } });
+    expect(trainingTotals([workout("2026-09-01")], "all", TODAY).by).toBe("week");
   });
 });
 

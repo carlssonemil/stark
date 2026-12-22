@@ -95,6 +95,12 @@ export function relativeDay(day: string, today: string): string {
   return dayAndMonth(day, today);
 }
 
+/** "December", with the year when it isn't this one. */
+export function monthName(day: string, today: string): string {
+  const month = new Date(toUtc(day)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
+  return day.slice(0, 4) === today.slice(0, 4) ? month : `${month}\u00a0${day.slice(0, 4)}`;
+}
+
 /** "15 December", with the year when it isn't this one. */
 export function dayAndMonth(day: string, today: string): string {
   const date = new Date(toUtc(day))

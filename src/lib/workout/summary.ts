@@ -129,16 +129,35 @@ function bestValue(best: Best, value: number, units: Units): string {
   return formatWeight(value, units.weightUnit);
 }
 
-/** One row in the list of new bests. */
-export function describeBest(best: Best, units: Units): { name: string; value: string; detail: string } {
+type BestDescription = {
+  name: string;
+  value: string;
+  detail: string;
+  /** "+2.5 kg" */
+  gain: string | null;
+  /** Writes a number on the way from the old best to the new one. Null when the value isn't a single number. */
+  valueAt: ((value: number) => string) | null;
+};
+
+/** One card in the list of new bests. */
+export function describeBest(best: Best, units: Units): BestDescription {
   const name = exerciseName(best.exerciseName);
   if (best.recordType === "max_e1rm" || best.recordType === "max_volume")
     return {
       name,
       value: best.set ? describeSet("weight_reps", best.set, units) : "",
-      detail: best.recordType === "max_e1rm" ? "Your strongest set" : "Your biggest set",
+      detail: best.recordType === "max_e1rm" ? "Strongest set" : "Biggest set",
+      gain: null,
+      valueAt: null,
     };
-  return { name, value: bestValue(best, best.value, units), detail: `Was ${bestValue(best, best.before, units)}` };
+  const valueAt = (value: number) => bestValue(best, value, units);
+  return {
+    name,
+    value: valueAt(best.value),
+    detail: `Was ${valueAt(best.before)}`,
+    gain: `+${valueAt(Math.round((best.value - best.before) * 100) / 100)}`,
+    valueAt,
+  };
 }
 
 type Exercise = { exerciseId: string; name: string };

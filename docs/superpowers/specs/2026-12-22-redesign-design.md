@@ -137,6 +137,7 @@ Mockup: `rating-and-summary.html`
 
 - Right after ending: "How did it feel?" with five rising bars, an optional note, and Skip. The bars never move when tapped.
 - The summary's headline is the best thing that happened, such as "Heaviest bench press yet". Then time, weight lifted, sets, new bests and exercises.
+- New bests are grey cards with the new number large. Only how much better it is, such as "+2.5 kg", is red. Right after the workout they pop in and count up from the old best.
 - If the workout differs from its template, you can update it, save a new one, or ignore it. Ignoring changes nothing.
 - A first workout says so and lists no records.
 - If ending fails: "Couldn't end the workout", with "Try again" and "Back to workout". Nothing is lost.
@@ -147,7 +148,7 @@ Mockup: `progress-and-exercise.html`
 
 - One period control (4 weeks, 12 weeks, 6 months, all time) applies to the whole page.
 - Your three most-trained lifts are large, swipeable and have a chart. Other exercises are a list.
-- Below: your training per week, sets per muscle, and latest bests.
+- Below: your training per week (per month past 30 weeks), sets per muscle, and latest bests.
 - "All exercises" replaces today's Exercises page, with search and filters.
 - Every exercise opens the same page: headline, a chart you can drag along, bests, recent workouts, and about. Timed exercises get a chart too.
 
