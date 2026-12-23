@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fetchAll } from "@/lib/db/fetch-all";
 import {
+  compareWeight,
   exerciseBests, exerciseSeries, measureFor, setsPerMuscle, topExercises, trend, trendHeadline, trainingTotals, averageOf, weeklyTotals,
   type ExerciseSession, type ProgressSet, type ProgressWorkout,
 } from "./progress";
@@ -201,6 +202,12 @@ describe("exerciseBests", () => {
 
   it("only counts as beaten when there was something to beat", () => {
     expect(exerciseBests(history, "weight_reps").map((b) => b.beaten)).toEqual([true, false, true, true]);
+  });
+
+  it("compares a total in the unit you use", () => {
+    expect(compareWeight(9_999, "kg")).toBeNull();
+    expect(compareWeight(201_300, "kg")).toBe("More than a blue whale weighs");
+    expect(compareWeight(201_300, "lbs")).toBe("More than a Boeing 737 weighs");
   });
 
   it("leaves out weights when there are none", () => {

@@ -89,6 +89,18 @@ it("shows the total, and the average below", () => {
   expect(training.getByText("On average, last 12 weeks")).toBeTruthy();
 });
 
+it("compares everything you've lifted with something heavy", () => {
+  show(progress([bench]));
+  const training = section("Your training");
+  fireEvent.click(training.getByRole("button", { name: "Lifted" }));
+  expect(training.queryByText(/^More than/)).toBeNull();
+  act(() => useProgressStore.getState().setPeriod("all"));
+  fireEvent.click(section("Your training").getByRole("button", { name: "Lifted" }));
+  expect(section("Your training").getByText("More than an elephant weighs")).toBeTruthy();
+  fireEvent.click(section("Your training").getByRole("button", { name: /^Week of 30\sNovember/ }));
+  expect(section("Your training").queryByText(/^More than/)).toBeNull();
+});
+
 it("averages per month when the bars are months", () => {
   const old = [workout("2025-11-03"), workout("2025-11-05"), workout("2025-11-07")];
   useProgressStore.setState({ period: "all" });

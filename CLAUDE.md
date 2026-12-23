@@ -22,7 +22,7 @@ Copy `.env.local.example` to `.env.local`. Required variables:
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`
 - VAPID keys for Web Push (`npx web-push generate-vapid-keys` to generate)
 - Upstash QStash token and signing keys
-- `NEXT_PUBLIC_APP_URL` — deployed URL (QStash callback target)
+- `NEXT_PUBLIC_APP_URL` — deployed URL (QStash callback target, and the address on shared images)
 
 ## Architecture
 
@@ -61,6 +61,8 @@ Zustand stores in `src/stores/`:
 
 - `src/lib/workout/items.ts` turns exercises into what the screen shows. A superset is **one** item, and `nextStep()` decides which set comes next.
 - Records (`personal_records`) are saved when the workout ends, not when the summary opens. Editing or deleting a workout recalculates them (`detect-prs.ts`). There's no record type for timed exercises, so those bests are worked out from earlier sets. Older saved records can be too low, so never call something a new best without comparing with earlier sets.
+- "One more rep for a new best" on the set screen (`new-best.ts`) uses `findBests()`, like the records do. Keep it that way, or it promises bests that the summary doesn't show.
+- Achievements (`achievements.ts`) are worked out from all finished workouts and never stored. Only the rating page adds `?new=1`, which shows a new one before the summary. Changing a step changes what people have already earned.
 - Without a connection, the service worker shows `public/offline.html`. Keep it like `cant-reach.tsx`, and free of other files.
 - Templates have no store: use the functions in `src/lib/workout/templates.ts`.
 
@@ -113,7 +115,7 @@ Enabled via `reactCompiler: true` in `next.config.ts`. Avoid manual `useMemo`/`u
 
 The full design is in [the redesign spec](docs/superpowers/specs/2026-12-22-redesign-design.md). The rules that are easiest to break:
 
-- Use the colour tokens in `globals.css`, never hex values. Solid red means the next step or work done. Red text means deleting or an error. Selected choices are white (black in light mode), not red. No other colours and no emojis.
+- Use the colour tokens in `globals.css`, never hex values. Solid red means the next step or work done. Only a new achievement fills the whole screen with it. Red text means deleting or an error. Selected choices are white (black in light mode), not red. No other colours and no emojis.
 - One 64px main button per screen, at the bottom.
 - No single word on its own row, checked at 320, 375 and 430px. Long exercise names are the exception.
 - Text is at least 13px (11px in the bottom menu), contrast at least 4.5:1, and tap targets at least 44px.

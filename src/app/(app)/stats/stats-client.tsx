@@ -18,6 +18,7 @@ import { exerciseName, formatMinutes, formatNumber, formatWeight, labelOf, RATIN
 import type { WeightUnit } from "@/lib/utils";
 import type { ExerciseProgress, Progress } from "@/lib/workout/load-progress";
 import {
+  compareWeight,
   formatMeasure,
   PERIOD_LABELS,
   periodStart,
@@ -239,6 +240,8 @@ function Training({ workouts, period, today }: { workouts: ProgressWorkout[]; pe
   const [title, detail] = chosen
     ? [formatTotal(measure, chosen[measure], unit), by === "month" ? monthName(chosen.start, today) : `Week of ${dayAndMonth(chosen.start, today)}`]
     : describePeriod({ measure, totals, by, period, today, unit });
+  const isLifetimeTotal = period === "all" && measure === "lifted" && !chosen;
+  const comparison = isLifetimeTotal && compareWeight(totals.reduce((sum, t) => sum + t.lifted, 0), unit);
   return (
     <>
       <div className="no-scrollbar -mx-4 mb-2.5 flex gap-[7px] overflow-x-auto px-4 lg:mx-0 lg:px-0">
@@ -254,6 +257,7 @@ function Training({ workouts, period, today }: { workouts: ProgressWorkout[]; pe
             {title}
           </p>
           <p className="text-muted-foreground">{detail}</p>
+          {comparison && <p className="mt-2 text-balance">{comparison}</p>}
         </div>
         <WeekChart by={by} totals={totals} measure={measure} format={(n) => formatTotal(measure, n, unit)} selected={selected} onSelect={setSelected} />
       </div>

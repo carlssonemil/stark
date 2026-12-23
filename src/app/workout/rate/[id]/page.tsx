@@ -21,8 +21,9 @@ export default async function RatePage({
   if (!workout) notFound();
   if (workout.status !== "completed") redirect(`/workout/${id}`);
 
-  // The summary asks what to do with the template.
+  // The summary shows a new achievement first, and asks what to do with the template.
   const query = new URLSearchParams({
+    ...(from !== "summary" && { new: "1" }),
     ...(changed && { changed: "1" }),
     ...(changed && typeof skipped === "string" && { skipped }),
   }).toString();

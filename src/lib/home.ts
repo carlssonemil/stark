@@ -1,10 +1,10 @@
-import { addDays, weekday, weekDays } from "@/lib/dates";
+import { addDays, weekday, weekDays, weekStreaks } from "@/lib/dates";
 import { exerciseName, formatClock, formatWeight, midSentence } from "@/lib/format";
 import type { Units } from "@/lib/workout/describe";
 import { getItems, nextStep, startingItem, workingSets } from "@/lib/workout/items";
 import type { WorkoutExercise } from "@/stores/workout-store";
 
-export type PlannedExercise = { name: string; supersetGroup: number | null; sets: number };
+export type PlannedExercise = { exerciseId: string; name: string; supersetGroup: number | null; sets: number };
 export type PlannedTemplate = { id: string; name: string; exercises: PlannedExercise[] };
 export type ScheduleDay = { /** 0 is Sunday. */ weekday: number; template: PlannedTemplate };
 export type ActiveSession = { id: string; name: string | null; startedAt: string; exercises: WorkoutExercise[] };
@@ -87,6 +87,26 @@ export function activeText(exercises: WorkoutExercise[], units: Units): string {
       ? set.weight > 0 && ` at ${formatWeight(set.weight, units.weightUnit)}`
       : set.durationSeconds && ` for ${formatClock(set.durationSeconds)}`;
   return `You've done ${done} of ${sets.length} sets. Next is ${midSentence(exercise.name)}${how || ""}.`;
+}
+
+type DoneInput = {
+  /** "You lifted 6,240 kg" */
+  start: string;
+  /** The exercise with a new best, if there is one. */
+  best?: string;
+  days: string[];
+  today: string;
+};
+
+/** What you did today. The week's first workout also tells how long your streak is. */
+export function doneText({ start, best, days, today }: DoneInput): string {
+  const { current } = weekStreaks(days, today);
+  const monday = weekDays(today)[0];
+  const isFirstThisWeek = days.includes(today) && !days.some((day) => day >= monday && day < today);
+  const streak = isFirstThisWeek && current > 1;
+  const parts = [start, best && `set a new best on ${midSentence(best)}`, streak && "kept your streak going"].filter(Boolean);
+  const text = parts.length < 3 ? parts.join(" and ") : `${parts[0]}, ${parts[1]} and ${parts[2]}`;
+  return streak ? `${text}. ${current}\u00a0weeks with a workout.` : `${text}.`;
 }
 
 export function startedAgo(startedAt: string, now: Date): string {

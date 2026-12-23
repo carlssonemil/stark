@@ -223,6 +223,28 @@ export function averageOf(totals: Totals[], key: Exclude<keyof Totals, "start">)
   return values.length > 0 ? values.reduce((a, b) => a + b) / values.length : null;
 }
 
+const KG_PER_LB = 0.45359237;
+
+/** In kg, lightest first. Rounded up, so "more than" is always true. */
+const HEAVY_THINGS: [number, string][] = [
+  [10_000, "an elephant"],
+  [20_000, "a city bus"],
+  [50_000, "a humpback whale"],
+  [80_000, "a Boeing 737"],
+  [200_000, "a blue whale"],
+  [450_000, "the International Space Station"],
+  [600_000, "an Airbus A380"],
+  [3_000_000, "a Saturn V rocket"],
+  [10_500_000, "the Eiffel Tower"],
+];
+
+/** "More than a blue whale weighs". Null until there's something to compare with. */
+export function compareWeight(lifted: number, unit: WeightUnit): string | null {
+  const kg = unit === "lbs" ? lifted * KG_PER_LB : lifted;
+  const thing = HEAVY_THINGS.findLast(([weight]) => kg >= weight)?.[1];
+  return thing ? `More than ${thing} weighs` : null;
+}
+
 /** Working sets per week, most first. Weeks before your first workout don't count. */
 export function setsPerMuscle(sessions: ProgressWorkout[], period: Period, today: string): { muscle: string; perWeek: number }[] {
   if (sessions.length === 0) return [];

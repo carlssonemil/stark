@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dayKey } from "@/lib/dates";
-import { activeText, homeState, listStart, startedAgo, type CompletedSession, type HomeInput, type ScheduleDay } from "./home";
+import { activeText, doneText, homeState, listStart, startedAgo, type CompletedSession, type HomeInput, type ScheduleDay } from "./home";
 import { bench, pair, squat } from "@/components/workout/test-fixtures";
 
 const template = (id: string, name: string): ScheduleDay["template"] => ({ id, name, exercises: [] });
@@ -64,6 +64,24 @@ describe("activeText", () => {
   it("handles nothing left and nothing added", () => {
     expect(activeText([bench(4)], units)).toBe("You've done every set.");
     expect(activeText([], units)).toBe("You haven't added any exercises yet.");
+  });
+});
+
+describe("doneText", () => {
+  const text = (days: string[], best?: string) =>
+    doneText({ start: "You lifted 6,240 kg", best, days, today: "2026-12-22" }).replaceAll("\u00a0", " ");
+  const lastWeek = "2026-12-16";
+
+  it("tells your streak after the week's first workout", () => {
+    expect(text([lastWeek, "2026-12-22"])).toBe("You lifted 6,240 kg and kept your streak going. 2 weeks with a workout.");
+    expect(text([lastWeek, "2026-12-22", "2026-12-22"], "Bench Press")).toBe(
+      "You lifted 6,240 kg, set a new best on bench press and kept your streak going. 2 weeks with a workout.",
+    );
+  });
+  it("leaves it out later in the week, and when there's no streak", () => {
+    expect(text([lastWeek, "2026-12-21", "2026-12-22"])).toBe("You lifted 6,240 kg.");
+    expect(text(["2026-12-01", "2026-12-22"], "Bench Press")).toBe("You lifted 6,240 kg and set a new best on bench press.");
+    expect(text([])).toBe("You lifted 6,240 kg.");
   });
 });
 
