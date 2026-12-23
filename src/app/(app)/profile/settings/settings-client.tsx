@@ -19,6 +19,7 @@ import { clearBrowserSession } from "@/lib/auth/browser-session";
 import { authClient } from "@/lib/auth/client";
 import { formatClock } from "@/lib/format";
 import type { Preferences } from "@/lib/preferences";
+import { unsubscribeFromPush, unsubscribeOtherDevices } from "@/lib/push-subscription";
 import { savePreference, saveProfile } from "@/lib/save-preference";
 import { useNotificationPermission } from "@/lib/use-notification-permission";
 import { useTimerStore } from "@/stores/timer-store";
@@ -44,7 +45,7 @@ export function SettingsClient({ name: savedName, email }: { name: string; email
   const inBrowser = useSyncExternalStore(never, () => true, () => false);
   const { permission, ask } = useNotificationPermission();
   const [name, setName] = useState(savedName);
-  const [open, setOpen] = useState<"rest" | "reps" | "export" | "name" | "sign out" | "delete" | null>(null);
+  const [open, setOpen] = useState<"rest" | "reps" | "export" | "name" | "sign out" | "sign out others" | "delete" | null>(null);
 
   const change = async <K extends keyof Preferences>(key: K, value: Preferences[K]) => {
     const before = prefs[key];
@@ -136,6 +137,7 @@ export function SettingsClient({ name: savedName, email }: { name: string; email
           />
           <Row label="Google" value={<span className="max-w-[60vw] truncate lg:max-w-none">{email}</span>} />
           <Row label="Sign out" onClick={() => setOpen("sign out")} />
+          <Row label="Sign out other devices" onClick={() => setOpen("sign out others")} />
           <Row label="Delete account" tone="delete" onClick={() => setOpen("delete")} />
         </Group>
 
@@ -203,7 +205,24 @@ export function SettingsClient({ name: savedName, email }: { name: string; email
         title="Sign out?"
         description="Your workouts are safe and will be here when you're back."
       >
-        <SignOut onStay={() => setOpen(null)} />
+        <SignOut label="Sign out" stayLabel="Stay signed in" onSignOut={signOut} onStay={() => setOpen(null)} />
+      </BottomSheet>
+      <BottomSheet
+        open={open === "sign out others"}
+        onOpenChange={() => setOpen(null)}
+        title="Sign out other devices?"
+        description="Use this if you forgot to sign out somewhere. You stay signed in here. It can take up to 20 minutes."
+      >
+        <SignOut
+          label="Sign out others"
+          stayLabel="Cancel"
+          onSignOut={async () => {
+            await signOutOthers();
+            setOpen(null);
+            toast("Your other devices are signed out");
+          }}
+          onStay={() => setOpen(null)}
+        />
       </BottomSheet>
       <ConfirmSheet
         open={open === "delete"}
@@ -280,20 +299,34 @@ function NameForm({ name, onSaved }: { name: string; onSaved: (name: string) => 
   );
 }
 
-function SignOut({ onStay }: { onStay: () => void }) {
+async function signOut() {
+  const { error } = await authClient.signOut();
+  if (error) throw error;
+  await unsubscribeFromPush();
+  clearBrowserSession();
+  // A full page load, so the next person on this device can't see anything
+  // still held in memory.
+  window.location.assign("/auth/login");
+}
+
+async function signOutOthers() {
+  const { error } = await authClient.revokeOtherSessions();
+  if (error) throw error;
+  await unsubscribeOtherDevices();
+}
+
+type SignOutProps = { label: string; stayLabel: string; onSignOut: () => Promise<void>; onStay: () => void };
+
+function SignOut({ label, stayLabel, onSignOut, onStay }: SignOutProps) {
   const [state, setState] = useState<"idle" | "leaving" | "failed">("idle");
 
-  const signOut = async () => {
+  const leave = async () => {
     setState("leaving");
-    const signedOut = await authClient.signOut().then(
-      ({ error }) => !error,
-      () => false,
-    );
-    if (!signedOut) return setState("failed");
-    clearBrowserSession();
-    // A full page load, so the next person on this device can't see anything
-    // still held in memory.
-    window.location.assign("/auth/login");
+    try {
+      await onSignOut();
+    } catch {
+      setState("failed");
+    }
   };
 
   return (
@@ -303,15 +336,15 @@ function SignOut({ onStay }: { onStay: () => void }) {
           Couldn&apos;t sign out. Check your connection and try again.
         </p>
       )}
-      <MainButton tone="grey" pending={state === "leaving"} onClick={signOut}>
-        Sign out
+      <MainButton tone="grey" pending={state === "leaving"} onClick={leave}>
+        {label}
       </MainButton>
       <button
         type="button"
         onClick={onStay}
         className="mt-1.5 block h-12 w-full rounded-full text-center font-medium outline-none hover:bg-raised/50 focus-visible:ring-2 focus-visible:ring-ring"
       >
-        Stay signed in
+        {stayLabel}
       </button>
     </>
   );
