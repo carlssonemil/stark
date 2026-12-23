@@ -88,6 +88,8 @@ Neon sleeps after five idle minutes, and the first request then takes about thre
 
 Deleting an account (`src/app/api/account/route.ts`) relies on `ON DELETE CASCADE` from the user. Give new tables that too. Tables that refer to `exercises` with `ON DELETE RESTRICT` must be emptied before the user is deleted.
 
+The export in Settings (`src/lib/export-data.ts`) names its columns. Add new user data to it.
+
 A Neon branch made from production copies its signing keys. Run `TRUNCATE better_auth.jwks;` on it before use, and never reuse production's `BETTER_AUTH_SECRET`.
 
 `profiles` → `workout_templates` → `template_exercises` → `exercises`  

@@ -22,6 +22,7 @@ import type { Preferences } from "@/lib/preferences";
 import { savePreference, saveProfile } from "@/lib/save-preference";
 import { useNotificationPermission } from "@/lib/use-notification-permission";
 import { useTimerStore } from "@/stores/timer-store";
+import { ExportFiles } from "./export-sheet";
 
 const REST = [45, 60, 90, 120, 180, 300].map((s) => ({ value: String(s), label: formatClock(s) }));
 const REPS = [5, 6, 8, 10, 12, 15].map((n) => ({ value: String(n), label: `${n} reps` }));
@@ -43,7 +44,7 @@ export function SettingsClient({ name: savedName, email }: { name: string; email
   const inBrowser = useSyncExternalStore(never, () => true, () => false);
   const { permission, ask } = useNotificationPermission();
   const [name, setName] = useState(savedName);
-  const [open, setOpen] = useState<"rest" | "reps" | "name" | "sign out" | "delete" | null>(null);
+  const [open, setOpen] = useState<"rest" | "reps" | "export" | "name" | "sign out" | "delete" | null>(null);
 
   const change = async <K extends keyof Preferences>(key: K, value: Preferences[K]) => {
     const before = prefs[key];
@@ -123,6 +124,7 @@ export function SettingsClient({ name: savedName, email }: { name: string; email
         <h2 className={TITLE}>Data</h2>
         <Group>
           <Row label="Import from Fitbod" href="/profile/settings/import" />
+          <Row label="Export your data" onClick={() => setOpen("export")} />
         </Group>
 
         <h2 className={TITLE}>Account</h2>
@@ -171,6 +173,14 @@ export function SettingsClient({ name: savedName, email }: { name: string; email
             void change("progressionRepTarget", Number(v));
           }}
         />
+      </BottomSheet>
+      <BottomSheet
+        open={open === "export"}
+        onOpenChange={() => setOpen(null)}
+        title="Export your data"
+        description="The spreadsheet has every set you've finished. The full copy also has your templates, bests, body weight and settings, in a format for other apps."
+      >
+        <ExportFiles />
       </BottomSheet>
       <BottomSheet open={open === "name"} onOpenChange={() => setOpen(null)} title="Your name">
         <NameForm
