@@ -3,11 +3,10 @@ import Link from "next/link";
 import { FaintBody } from "./faint-body";
 import { LoginForm } from "./login-form";
 
-const LegalLink = ({ href, children }: { href: string; children: string }) => (
-  // The padding makes it easier to tap without moving the text
+const FooterLink = ({ href, children }: { href: string; children: string }) => (
   <Link
     href={href}
-    className="-my-3 rounded py-3 whitespace-nowrap text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    className="flex h-11 items-center rounded-lg px-3 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
   >
     {children}
   </Link>
@@ -28,10 +27,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </p>
         )}
         <LoginForm initiallyFailed={error !== undefined} />
-        <p className="mt-4 text-[14px] leading-[1.45] text-muted-foreground">
-          By continuing, you agree to the <LegalLink href="/terms">terms</LegalLink> and to Stark saving your training and
-          body weight, as described in the <LegalLink href="/privacy">privacy policy</LegalLink>.
-        </p>
+        <div className="mt-2 flex justify-center gap-2 text-[14px] text-muted-foreground">
+          <FooterLink href="/privacy">Privacy</FooterLink>
+          <FooterLink href="/terms">Terms</FooterLink>
+        </div>
       </div>
     </main>
   );

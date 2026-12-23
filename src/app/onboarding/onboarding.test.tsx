@@ -64,6 +64,13 @@ it("saves your units and weight", async () => {
   ]);
 });
 
+it("says what you agree to before anything is saved", () => {
+  render(<Setup />);
+  expect(screen.getByText(/^By continuing, you agree/)).toBeTruthy();
+  expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/terms", "/privacy"]);
+  expect(requests).toEqual([]);
+});
+
 it("doesn't lose answers when saving fails", async () => {
   render(<Setup />);
   await press("lbs");

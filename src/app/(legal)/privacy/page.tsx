@@ -53,7 +53,7 @@ export default function PrivacyPage() {
         </Text>
         <Text>
           Your training and body weight can say something about your health. Stark saves them because you agree to it when you
-          log in and choose to enter them. You can change your mind at any time by deleting them or your account.
+          set up your account and choose to enter them. You can change your mind at any time by deleting them or your account.
         </Text>
         <Text>
           IP addresses and browser details are kept to protect accounts and the service, which is a legitimate interest under EU
