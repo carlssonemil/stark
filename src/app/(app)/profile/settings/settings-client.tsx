@@ -138,6 +138,12 @@ export function SettingsClient({ name: savedName, email }: { name: string; email
           <Row label="Sign out" onClick={() => setOpen("sign out")} />
           <Row label="Delete account" tone="delete" onClick={() => setOpen("delete")} />
         </Group>
+
+        <h2 className={TITLE}>About</h2>
+        <Group>
+          <Row label="Privacy" href="/privacy" />
+          <Row label="Terms" href="/terms" />
+        </Group>
       </PageColumn>
 
       <BottomSheet

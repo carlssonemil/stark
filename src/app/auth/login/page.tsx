@@ -1,5 +1,16 @@
+import Link from "next/link";
+
 import { FaintBody } from "./faint-body";
 import { LoginForm } from "./login-form";
+
+const FooterLink = ({ href, children }: { href: string; children: string }) => (
+  <Link
+    href={href}
+    className="flex h-11 items-center rounded-lg px-3 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+  >
+    {children}
+  </Link>
+);
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; deleted?: string }> }) {
   const { error, deleted } = await searchParams;
@@ -16,6 +27,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </p>
         )}
         <LoginForm initiallyFailed={error !== undefined} />
+        <div className="mt-2 flex justify-center gap-2 text-[14px] text-muted-foreground">
+          <FooterLink href="/privacy">Privacy</FooterLink>
+          <FooterLink href="/terms">Terms</FooterLink>
+        </div>
       </div>
     </main>
   );

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { LegalLink } from "@/components/legal-link";
 import { Choices } from "@/components/stark/choices";
 import { MainButton } from "@/components/stark/main-button";
 import { NumberStepper } from "@/components/stark/number-stepper";
@@ -73,7 +74,20 @@ export function Setup() {
 
   if (step === "units")
     return (
-      <Step number={1} title="What do you lift in?" footer={<MainButton onClick={() => setStep("weight")}>Continue</MainButton>}>
+      <Step
+        number={1}
+        title="What do you lift in?"
+        footer={
+          <>
+            {/* Has to come before anything is saved */}
+            <p className="px-1 pb-4 text-[14px] leading-[1.45] text-muted-foreground">
+              By continuing, you agree to the <LegalLink href="/terms">terms</LegalLink> and let Stark save your training and
+              body weight. See the <LegalLink href="/privacy">privacy policy</LegalLink>.
+            </p>
+            <MainButton onClick={() => setStep("weight")}>Continue</MainButton>
+          </>
+        }
+      >
         <div className="flex flex-col gap-[9px]">
           <Choices
             layout="grid"
