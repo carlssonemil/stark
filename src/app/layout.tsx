@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   // Has a gradient because iOS seems to turn flat backgrounds black in dark mode.
   // Made from apple-touch-icon.svg. Raise ?v= when it changes, as iPhones may cache it.
-  icons: { apple: "/apple-touch-icon.png?v=2" },
+  icons: { apple: "/apple-touch-icon.png?v=3" },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
