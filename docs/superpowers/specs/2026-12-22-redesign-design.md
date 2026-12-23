@@ -181,7 +181,7 @@ Mockup: `history-plan-me-setup.html`, as for the rest of this section
 
 ### Login, setup and errors
 
-- **Login:** "Stark", one sentence, and "Continue with Google". An error appears above the button.
+- **Login:** "Stark", one sentence, and "Continue with Google". An error appears above the button. A faint figure from the body map fills the space above, and the muscles of a push day slowly light up once. Added on 2026-12-23, chosen by Emil from 24 mockups.
 - **Setup:** one question per screen: units, optional body weight, then Home Screen or alerts. The name comes from Google, and the app starts dark. Both can be changed in Settings.
 - **Error page:** says you're still signed in and offers to try again.
 
