@@ -45,6 +45,7 @@ Better Auth runs inside the app (`src/lib/auth/server.ts`) and keeps its tables 
 - `src/proxy.ts` acts as Next.js middleware (note: not the standard `middleware.ts` name). It only checks that a session cookie exists. `src/app/(app)/layout.tsx` does the real check, plus the `onboarded` flag.
 - **Renewal:** only `POST /api/auth/get-session` renews a login, because server-rendered pages can't save cookies. `SessionKeepAlive` calls it when the app opens. Don't remove `deferSessionRefresh`: a renewal during a page render would be lost.
 - **An outage is never a logout.** Server-side, `getCurrentUser()` in `src/lib/auth/session.ts` returns null only when logged out, and throws on failure so `src/app/error.tsx` shows a retry. In the browser, use `checkSession()` in `src/lib/auth/browser-session.ts` before sending anyone to login, and only do so on `signed-out`. Better Auth's `/token` answers 401 during outages too, so never treat that as logged out.
+- **Shared devices:** logins stay a year on purpose. Settings can sign out all other devices instead, which takes up to 20 minutes to reach them (5 for the cached login, then 15 for its last database token). Signing out also stops alerts on that device.
 - Never add Google to `trustedProviders`.
 
 ### State management

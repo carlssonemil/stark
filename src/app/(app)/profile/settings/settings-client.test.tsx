@@ -2,8 +2,10 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const { toast, reply, requests, theme, signOut, subscribe } = vi.hoisted(() => ({
-  toast: { error: vi.fn() },
+const { toast, reply, requests, theme, signOut, revokeOtherSessions, subscribe, push } = vi.hoisted(() => ({
+  toast: Object.assign(vi.fn(), { error: vi.fn() }),
+  revokeOtherSessions: vi.fn(),
+  push: { unsubscribeFromPush: vi.fn(), unsubscribeOtherDevices: vi.fn() },
   reply: { fail: false },
   requests: [] as { url: string; body: unknown }[],
   theme: { setTheme: vi.fn(), theme: "dark" },
@@ -13,8 +15,8 @@ const { toast, reply, requests, theme, signOut, subscribe } = vi.hoisted(() => (
 vi.mock("sonner", () => ({ toast }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("next-themes", () => ({ useTheme: () => theme }));
-vi.mock("@/lib/auth/client", () => ({ authClient: { signOut } }));
-vi.mock("@/lib/push-subscription", () => ({ subscribeToPush: subscribe }));
+vi.mock("@/lib/auth/client", () => ({ authClient: { signOut, revokeOtherSessions } }));
+vi.mock("@/lib/push-subscription", () => ({ subscribeToPush: subscribe, ...push }));
 vi.mock("@/lib/auth/browser-session", () => ({ getCurrentUser: async () => ({ id: "me" }), clearBrowserSession: vi.fn() }));
 vi.mock("@/lib/db/client", async () => {
   const { NeonPostgrestClient } = await import("@neon/postgrest-js");
@@ -177,4 +179,30 @@ it("signs out only after you confirm", async () => {
   await click(within(screen.getByRole("dialog")).getByRole("button", { name: "Sign out" }));
   expect(signOut).toHaveBeenCalled();
   expect(screen.getByRole("alert").textContent).toContain("Couldn't sign out");
+  expect(push.unsubscribeFromPush).not.toHaveBeenCalled();
+});
+
+it("stops alerts on this device when you sign out", async () => {
+  const assign = vi.fn();
+  vi.stubGlobal("location", { assign });
+  signOut.mockResolvedValue({ error: null });
+  show();
+  await click(button("Sign out"));
+  await click(within(screen.getByRole("dialog")).getByRole("button", { name: "Sign out" }));
+  expect(push.unsubscribeFromPush).toHaveBeenCalled();
+  expect(assign).toHaveBeenCalledWith("/auth/login");
+});
+
+it("signs out other devices, and can try again after a failure", async () => {
+  revokeOtherSessions.mockResolvedValueOnce({ error: { message: "down" } }).mockResolvedValue({ error: null });
+  show();
+  await click(button("Sign out other devices"));
+  expect(revokeOtherSessions).not.toHaveBeenCalled();
+  await click(button("Sign out others"));
+  expect(screen.getByRole("alert").textContent).toContain("Couldn't sign out");
+  expect(push.unsubscribeOtherDevices).not.toHaveBeenCalled();
+  await click(button("Sign out others"));
+  expect(push.unsubscribeOtherDevices).toHaveBeenCalled();
+  expect(toast).toHaveBeenCalledWith("Your other devices are signed out");
+  expect(signOut).not.toHaveBeenCalled();
 });
