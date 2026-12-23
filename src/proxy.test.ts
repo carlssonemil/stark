@@ -16,7 +16,7 @@ describe("proxy", () => {
     expect(await visit("/workout/1")).toBe("/auth/login");
   });
 
-  it.each(["/auth/login", "/privacy", "/terms", "/api/push/send", "/api/auth/jwks"])("lets anyone reach %s", async (path) => {
+  it.each(["/auth/login", "/about", "/privacy", "/terms", "/api/push/send", "/api/auth/jwks"])("lets anyone reach %s", async (path) => {
     expect(await visit(path)).toBeNull();
   });
 
