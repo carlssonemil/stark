@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Loader2, Plus, Search } from "lucide-react";
+import { Check, Plus, Search } from "lucide-react";
 
 import { Chip, NewExerciseForm } from "@/components/exercises/new-exercise-form";
 import { BottomSheet } from "@/components/stark/bottom-sheet";
 import { Group, Row } from "@/components/stark/group";
 import { MainButton } from "@/components/stark/main-button";
+import { Spinner } from "@/components/stark/spinner";
 import { createClient } from "@/lib/db/client";
 import { orderExercises, type ExerciseCounts, type PickedExercise } from "@/lib/exercise-order";
 import { exerciseName, labelOf, midSentence } from "@/lib/format";
@@ -26,7 +27,7 @@ type ExercisePickerProps = {
 };
 
 const TEXT_BUTTON =
-  "relative -my-3 min-h-11 rounded-lg px-1font-medium outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
+  "relative -my-3 min-h-11 rounded-lg px-1 font-medium outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
 export function ExercisePicker({ open, onOpenChange, inWorkout, swapping, single, onPick }: ExercisePickerProps) {
   /** The name to start with while creating an exercise. */
@@ -230,7 +231,7 @@ function PickerBody({ inWorkout, swapping, oneTap, newName, onNewName, onPick }:
         className="no-scrollbar -mx-4 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-[calc(22px+env(safe-area-inset-bottom))]"
       >
         {exercises === null ? (
-          <Loader2 aria-label="Loading exercises" className="mx-auto mt-16 size-6 animate-spin text-muted-foreground" />
+          <Spinner label="Loading exercises" className="mx-auto mt-16 size-[24px] text-muted-foreground" />
         ) : shown.length === 0 ? (
           <div className="px-1 pt-5">
             <p className="text-[19px] font-semibold tracking-[-0.02em]">
@@ -266,7 +267,7 @@ function PickerBody({ inWorkout, swapping, oneTap, newName, onNewName, onPick }:
                             onClick={() => tap(exercise)}
                             trailing={
                               oneTap ? (
-                                adding.includes(exercise.id) && <Loader2 aria-hidden className="size-5 animate-spin" />
+                                adding.includes(exercise.id) && <Spinner />
                               ) : (
                                 <Tick on={selected} />
                               )

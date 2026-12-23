@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
 
 import { Group, Row } from "@/components/stark/group";
+import { Spinner } from "@/components/stark/spinner";
 import { ExerciseRows } from "@/components/workout/workout-details";
 import { getCurrentUser } from "@/lib/auth/browser-session";
 import { dayKey, relativeDay } from "@/lib/dates";
@@ -101,7 +101,7 @@ export function RecentWorkouts({ exerciseId }: { exerciseId: string }) {
               label={<span className="font-medium">Show older</span>}
               disabled={state === "loading"}
               onClick={load}
-              trailing={state === "loading" ? <Loader2 aria-hidden className="size-5 animate-spin motion-reduce:animate-none" /> : null}
+              trailing={state === "loading" ? <Spinner /> : null}
             />
           )
         )}

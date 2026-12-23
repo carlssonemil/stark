@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 
 import { BottomSheet } from "@/components/stark/bottom-sheet";
 import { Group, Row } from "@/components/stark/group";
+import { Spinner } from "@/components/stark/spinner";
 import { SECTION_TITLE } from "@/components/workout/workout-details";
 import { dayKey, relativeDay } from "@/lib/dates";
 import { createClient } from "@/lib/db/client";
@@ -67,7 +68,7 @@ export function StartSheet({ open, onOpenChange, plannedId, starting, onStart }:
     setChoices(null);
     setAttempt(attempt + 1);
   };
-  const spinner = <Loader2 aria-label="Starting" className="size-5 animate-spin motion-reduce:animate-none" />;
+  const spinner = <Spinner label="Starting" />;
 
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange} title="Start a workout">
