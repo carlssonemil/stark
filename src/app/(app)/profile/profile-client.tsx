@@ -81,6 +81,7 @@ export function ProfileClient({ logs, recovery, timeZone, today }: ProfileClient
               </MainButton>
               <Group className="mt-3.5">
                 {logs.length > 0 && <Row label="All entries" href="/profile/weight" />}
+                <Row label="Achievements" href="/profile/achievements" />
                 <Row label="Settings" href="/profile/settings" />
               </Group>
             </section>

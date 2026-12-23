@@ -258,6 +258,27 @@ it("changes exercise with the arrow keys, but not while typing", async () => {
   expect(button(/^Squat/)).toBeTruthy();
 });
 
+it("says how close a new best is, as you change the numbers", async () => {
+  const answer = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (url: string | URL, init: RequestInit) =>
+    decodeURIComponent(String(url)).includes("exercise_id=in.")
+      ? Response.json([{ weight: 82.5, reps: 8, session_exercises: { exercise_id: "e-bench" } }])
+      : answer(url, init),
+  );
+  await open([bench(), squat()]);
+  expect(screen.getByText("One more rep for a new best")).toBeTruthy();
+  await tap(/^More reps/);
+  expect(screen.getByText("This would be a new best")).toBeTruthy();
+  await tap(/^Less weight/);
+  await tap(/^Less reps/);
+  await tap(/^Less reps/);
+  await tap(/^Less reps/);
+  expect(screen.queryByText(/new best/)).toBeNull();
+  // Never done before, so there's nothing to beat
+  await swipe(1);
+  expect(screen.queryByText(/new best/)).toBeNull();
+});
+
 it("shows what you did last time", async () => {
   const previousSets = [{ weight: 80, reps: 8, rir: 1, durationSeconds: null, distance: null, incline: null }];
   await open([{ ...bench(), previousSets }]);

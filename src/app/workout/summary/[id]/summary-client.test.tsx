@@ -50,7 +50,7 @@ const open = (props: object = {}, unit = "kg") =>
     <UserPreferencesProvider value={readPreferences({ preferred_unit: unit })}>
       <SummaryClient
         workout={workout} date="Tuesday 22 December" bests={BESTS} isFirst={false} previousVolume={null}
-        change={null} skipped={[]} {...props}
+        change={null} skipped={[]} earned={null} {...props}
       />
     </UserPreferencesProvider>,
   );
@@ -67,6 +67,28 @@ it("shows what you did", () => {
   fireEvent.click(button(/^Bench press.*2\ssets, best 82\.5\skg/));
   expect(screen.getByText(/2 left/)).toBeTruthy();
   expect(screen.getByText("Slept well")).toBeTruthy();
+});
+
+it("shows a new achievement before the summary, once", () => {
+  window.history.replaceState(null, "", "/workout/summary/s1?new=1&changed=1");
+  const achievement = { key: "workouts-400", kind: "workouts", value: 400, day: "2026-12-22", workoutId: "s1", story: "" };
+  open({ earned: { achievement, text: "Next up is 500." } });
+  expect(screen.getByRole("dialog", { name: "400 workouts" })).toBeTruthy();
+  expect(screen.getByText("New achievement")).toBeTruthy();
+  expect(screen.queryByText("52 min")).toBeNull();
+  fireEvent.click(button("Continue"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByText("52 min")).toBeTruthy();
+  expect(window.location.search).toBe("?changed=1");
+});
+
+it("says so when the image to share can't be made", async () => {
+  // jsdom can't draw
+  const achievement = { key: "workouts-400", kind: "workouts", value: 400, day: "2026-12-22", workoutId: "s1", story: "" };
+  open({ earned: { achievement, text: "Next up is 500." } });
+  fireEvent.click(button("Share"));
+  await waitFor(() => expect(toast.error).toHaveBeenCalled());
+  expect((button("Share") as HTMLButtonElement).disabled).toBe(false);
 });
 
 it("lists no records after the first workout", () => {

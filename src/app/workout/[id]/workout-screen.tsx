@@ -14,6 +14,7 @@ import { SetView, type SetChanges } from "@/components/workout/set-view";
 import { StepNote } from "@/components/workout/step-note";
 import { TimedView } from "@/components/workout/timed-view";
 import { useDoubleTapGuard } from "@/components/workout/use-double-tap-guard";
+import { useEarlierBests } from "@/components/workout/use-earlier-bests";
 import { useEndWorkout } from "@/components/workout/use-end-workout";
 import { useRestClock } from "@/components/workout/use-rest-clock";
 import { WhatsFree } from "@/components/workout/whats-free";
@@ -142,6 +143,7 @@ function ActiveWorkout() {
   const { remaining, sessionExerciseId: restingId } = useRestClock();
   const { finishedFor, clearFinished } = useTimerStore();
   const isDoubleTap = useDoubleTapGuard();
+  const earlierBests = useEarlierBests(exercises);
 
   const items = getItems(exercises);
   const [current, setCurrent] = useState(() => {
@@ -282,7 +284,7 @@ function ActiveWorkout() {
       onChange: (changes: SetChanges) =>
         draft ? setChosen({ localId: set.localId, draft: { ...draft, ...changes } }) : update(changes),
       note: !draft ? (
-        <StepNote item={of} step={step} />
+        <StepNote item={of} step={step} earlierBests={earlierBests.get(exercise.exerciseId)} />
       ) : (
         canDelete && (
           <button

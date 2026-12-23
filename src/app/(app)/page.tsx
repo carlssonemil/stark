@@ -5,12 +5,16 @@ import { HomeRefresher } from "@/components/home-refresher";
 import { getCurrentUser } from "@/lib/auth/session";
 import { dayKey, dayStart, weekDays } from "@/lib/dates";
 import { createClient } from "@/lib/db/server";
-import { formatMinutes, formatWeight, midSentence } from "@/lib/format";
-import { activeText, homeState, startedAgo, type CompletedSession, type ScheduleDay } from "@/lib/home";
+import { fetchAll } from "@/lib/db/fetch-all";
+import { formatMinutes, formatWeight } from "@/lib/format";
+import { activeText, doneText, homeState, listStart, startedAgo, type CompletedSession, type ScheduleDay } from "@/lib/home";
 import { PREFERENCE_COLUMNS, readPreferences } from "@/lib/preferences";
 import { getTimeZone } from "@/lib/time-zone";
+import type { WeightUnit } from "@/lib/utils";
+import { closeText } from "@/lib/workout/achievements";
 import { getSessionRecords } from "@/lib/workout/detect-prs";
 import { fetchWorkout, workingSetsOf, workoutSeconds } from "@/lib/workout/fetch-workout";
+import { loadAchievementWorkouts } from "@/lib/workout/load-achievements";
 import { exerciseFromRow, SESSION_EXERCISE_COLUMNS } from "@/lib/workout/session-row";
 import { fetchComparison, newBests } from "@/lib/workout/summary";
 import { HomeView } from "./home-view";
@@ -47,7 +51,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     db
       .from("weekly_schedule")
       .select(
-        "day_of_week, workout_templates(id, name, template_exercises(order, superset_group, target_sets, exercises(name)))",
+        "day_of_week, workout_templates(id, name, template_exercises(exercise_id, order, superset_group, target_sets, exercises(name)))",
       )
       .eq("user_id", user.id)
       .throwOnError(),
@@ -85,7 +89,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         id: string;
         name: string;
         template_exercises: {
-          order: number; superset_group: number | null; target_sets: number | null; exercises: { name: string } | null;
+          exercise_id: string; order: number; superset_group: number | null; target_sets: number | null;
+          exercises: { name: string } | null;
         }[];
       };
       return {
@@ -95,7 +100,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           name: template.name,
           exercises: template.template_exercises
             .toSorted((a, b) => a.order - b.order)
-            .map((te) => ({ name: te.exercises?.name ?? "", supersetGroup: te.superset_group, sets: te.target_sets ?? 3 })),
+            .map((te) => ({
+              exerciseId: te.exercise_id, name: te.exercises?.name ?? "", supersetGroup: te.superset_group, sets: te.target_sets ?? 3,
+            })),
         },
       };
     }),
@@ -109,13 +116,31 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     detail = startedAgo(state.session.startedAt, now);
     text = activeText(state.session.exercises, units);
   }
+  if (state.kind === "planned") {
+    const { exercises } = state.template;
+    text = (
+      <>
+        {listStart(exercises.map((e) => e.name))}
+        <Suspense fallback={null}>
+          <CloseText
+            exerciseIds={exercises.map((e) => e.exerciseId)}
+            unit={units.weightUnit}
+            userId={user.id}
+            timeZone={timeZone}
+            today={today}
+            db={db}
+          />
+        </Suspense>
+      </>
+    );
+  }
   if (state.kind === "done") {
     const { session } = state;
     detail = [session.name ?? "Workout", session.endedAt && formatMinutes(workoutSeconds(session))].filter(Boolean).join(", ");
     const lifted = session.volume > 0 ? `You lifted ${formatWeight(Math.round(session.volume), units.weightUnit)}` : "";
     text = (
       <Suspense fallback={lifted ? `${lifted}.` : "\u00a0"}>
-        <DoneText session={session} lifted={lifted} userId={user.id} db={db} />
+        <DoneText session={session} lifted={lifted} userId={user.id} timeZone={timeZone} today={today} db={db} />
       </Suspense>
     );
   }
@@ -128,22 +153,56 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   );
 }
 
-/** Finding new bests takes a few more queries, which the page doesn't wait for. */
-async function DoneText({ session, lifted, userId, db }: {
+/** An achievement that today's workout could earn. Most days there's nothing to say. */
+async function CloseText({ exerciseIds, unit, userId, timeZone, today, db }: {
+  exerciseIds: string[];
+  unit: WeightUnit;
+  userId: string;
+  timeZone: string;
+  today: string;
+  db: NeonPostgrestClient;
+}) {
+  const workouts = await loadAchievementWorkouts(db, userId, timeZone, exerciseIds).catch(() => []);
+  const text = closeText(workouts, exerciseIds, unit, today);
+  return text && ` ${text}`;
+}
+
+/** Finding new bests and the streak takes a few more queries, which the page doesn't wait for. */
+async function DoneText({ session, lifted, userId, timeZone, today, db }: {
   session: CompletedSession;
   lifted: string;
   userId: string;
+  timeZone: string;
+  today: string;
   db: NeonPostgrestClient;
 }) {
-  const [workout, records] = await Promise.all([
-    fetchWorkout(session.id, userId, db),
-    getSessionRecords(session.id, userId, db),
-  ]).catch(() => [null, []] as const);
+  const [[workout, records], days] = await Promise.all([
+    Promise.all([
+      fetchWorkout(session.id, userId, db),
+      getSessionRecords(session.id, userId, db),
+    ]).catch(() => [null, []] as const),
+    loadTrainingDays(db, userId, timeZone).catch(() => []),
+  ]);
   if (!workout) return lifted ? `${lifted}.` : null;
   const ids = [...new Set(records.map((r) => r.exerciseId))];
   const comparison = ids.length > 0 ? await fetchComparison(workout, ids, userId, db).catch(() => null) : null;
   const [best] = comparison ? newBests(workout, [...records], comparison.earlier) : [];
   const count = workingSetsOf(workout).length;
   const start = lifted || `You finished ${count} ${count === 1 ? "set" : "sets"}`;
-  return best ? `${start} and set a new best on ${midSentence(best.exerciseName)}.` : `${start}.`;
+  return doneText({ start, best: best?.exerciseName, days, today });
+}
+
+/** Every day with a finished workout. */
+async function loadTrainingDays(db: NeonPostgrestClient, userId: string, timeZone: string): Promise<string[]> {
+  const rows = await fetchAll<{ started_at: string }>((from, to) =>
+    db
+      .from("workout_sessions")
+      .select("started_at")
+      .eq("user_id", userId)
+      .eq("status", "completed")
+      .order("started_at")
+      .order("id")
+      .range(from, to),
+  );
+  return rows.map((row) => dayKey(row.started_at, timeZone));
 }

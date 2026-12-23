@@ -1,14 +1,17 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { MainButton } from "@/components/stark/main-button";
 import { SegmentBar } from "@/components/stark/segment-bar";
+import { AchievementScreen } from "@/components/workout/achievement-screen";
 import { NewBests } from "@/components/workout/new-bests";
 import { TemplateQuestion } from "@/components/workout/template-question";
 import { WorkoutDetails, WorkoutTotals } from "@/components/workout/workout-details";
 import { useUserPreferences } from "@/contexts/user-preferences-context";
 import { cn } from "@/lib/utils";
+import type { earnedIn } from "@/lib/workout/achievements";
 import { workoutSegments, workoutVolume, type WorkoutDetail } from "@/lib/workout/fetch-workout";
 import { summaryHeadline,summaryText, type Best } from "@/lib/workout/summary";
 
@@ -21,6 +24,8 @@ type SummaryClientProps = {
   /** How the workout differed from its template. Set when that should be asked about. */
   change: string | null;
   skipped: string[];
+  /** Shown before the summary, right after the workout. */
+  earned: ReturnType<typeof earnedIn>;
 };
 
 export function SummaryClient({
@@ -31,13 +36,33 @@ export function SummaryClient({
   previousVolume,
   change,
   skipped,
+  earned,
 }: SummaryClientProps) {
   const router = useRouter();
   const units = useUserPreferences();
+  const [showEarned, setShowEarned] = useState(true);
   const volume = workoutVolume(workout);
   const headline = summaryHeadline({
     name: workout.name ?? "Workout", records: bests, isFirst, volume, previousVolume, unit: units.weightUnit,
   });
+
+  // On its own, so the summary's animations wait until you see them
+  if (earned && showEarned)
+    return (
+      <AchievementScreen
+        achievement={earned.achievement}
+        label="New achievement"
+        text={earned.text}
+        action="Continue"
+        onClose={() => {
+          setShowEarned(false);
+          // A reload shouldn't show it again.
+          const url = new URL(window.location.href);
+          url.searchParams.delete("new");
+          window.history.replaceState(null, "", url);
+        }}
+      />
+    );
 
   return (
     <div className="list-page flex h-full flex-col bg-background">
@@ -77,7 +102,7 @@ export function SummaryClient({
           />
         )}
 
-        <WorkoutDetails workout={workout} rateHref={`/workout/rate/${workout.id}`} />
+        <WorkoutDetails workout={workout} rateHref={`/workout/rate/${workout.id}?from=summary`} />
       </main>
       <div className="px-4 pt-3 pb-6">
         <MainButton

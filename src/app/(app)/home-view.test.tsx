@@ -26,7 +26,7 @@ import { HomeView } from "./home-view";
 
 const push = {
   weekday: 2,
-  template: { id: "push", name: "Push", exercises: [{ name: "Bench Press", supersetGroup: null, sets: 4 }] },
+  template: { id: "push", name: "Push", exercises: [{ exerciseId: "bench", name: "Bench Press", supersetGroup: null, sets: 4 }] },
 };
 const show = (extra: Partial<HomeInput> = {}) =>
   render(
