@@ -33,7 +33,7 @@ Copy `.env.local.example` to `.env.local`. Required variables:
 - `src/app/(app)/` — authenticated app shell. The menu's names differ from the addresses: Home `/`, History `/history`, Plan `/planner`, Progress `/stats` (with `/exercises`), Me `/profile` (with `/profile/settings`)
 - `src/app/workout/` — the active workout (`[id]`), then `rate/[id]` and `summary/[id]`; no menu
 - `src/app/auth/login/` — Google login, the only way in
-- `src/app/(legal)/` — `/privacy` and `/terms`, readable without a login. When the app saves something new, uses another service or keeps data longer (such as backups), update the privacy page and its date
+- `src/app/(public)/` — `/about`, `/privacy` and `/terms`, readable without a login (listed in `src/proxy.ts`). `/about` is the homepage in Google's branding check, so it must say what Stark does, link to the privacy policy and never redirect. When the app saves something new, uses another service or keeps data longer (such as backups), update the privacy page and its date
 - `src/app/onboarding/` — first-run setup; creates the `profiles` row. `src/lib/install-guide.ts` picks the Home Screen steps for the browser
 - `src/app/api/auth/[...all]/` — Better Auth's endpoints
 - `src/app/api/push/` — Web Push API routes (`subscribe`, `schedule`, `send`, `cancel`)

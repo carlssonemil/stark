@@ -1,13 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
 
+/** Everything in `src/app/(public)`. */
+const PUBLIC_PAGES = ["/about", "/privacy", "/terms"];
+
 // Only looks for a cookie, so it needs no database. The layouts check whether
 // the login is valid. Signed-in users aren't redirected away from login here,
 // because an expired cookie would loop.
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isPublicRoute =
-    pathname.startsWith("/auth") || pathname.startsWith("/api/") || pathname === "/privacy" || pathname === "/terms";
+    pathname.startsWith("/auth") || pathname.startsWith("/api/") || PUBLIC_PAGES.includes(pathname);
 
   if (!isPublicRoute && !getSessionCookie(request)) {
     return NextResponse.redirect(new URL("/auth/login", request.url));
