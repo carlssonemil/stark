@@ -6,7 +6,8 @@ import { getSessionCookie } from "better-auth/cookies";
 // because an expired cookie would loop.
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const isPublicRoute = pathname.startsWith("/auth") || pathname.startsWith("/api/");
+  const isPublicRoute =
+    pathname.startsWith("/auth") || pathname.startsWith("/api/") || pathname === "/privacy" || pathname === "/terms";
 
   if (!isPublicRoute && !getSessionCookie(request)) {
     return NextResponse.redirect(new URL("/auth/login", request.url));

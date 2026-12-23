@@ -1,5 +1,17 @@
+import Link from "next/link";
+
 import { FaintBody } from "./faint-body";
 import { LoginForm } from "./login-form";
+
+const LegalLink = ({ href, children }: { href: string; children: string }) => (
+  // The padding makes it easier to tap without moving the text
+  <Link
+    href={href}
+    className="-my-3 rounded py-3 whitespace-nowrap text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+  >
+    {children}
+  </Link>
+);
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; deleted?: string }> }) {
   const { error, deleted } = await searchParams;
@@ -16,6 +28,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </p>
         )}
         <LoginForm initiallyFailed={error !== undefined} />
+        <p className="mt-4 text-[14px] leading-[1.45] text-muted-foreground">
+          By continuing, you agree to the <LegalLink href="/terms">terms</LegalLink> and to Stark saving your training and
+          body weight, as described in the <LegalLink href="/privacy">privacy policy</LegalLink>.
+        </p>
       </div>
     </main>
   );
