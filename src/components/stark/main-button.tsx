@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
-import { Loader2 } from "lucide-react";
 
+import { Spinner } from "@/components/stark/spinner";
 import { cn } from "@/lib/utils";
 
 const styles = (tone: "red" | "grey", className?: string) =>
@@ -30,7 +30,7 @@ export function MainButton({ tone = "red", pending, disabled, className, childre
       aria-busy={pending || undefined}
       className={styles(tone, className)}
     >
-      {pending && <Loader2 aria-hidden className="size-5 animate-spin motion-reduce:animate-none" />}
+      {pending && <Spinner />}
       {children}
     </button>
   );

@@ -197,6 +197,12 @@ summary {
   --radius-xl: var(--radius);
 
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --animate-spoke: spoke 0.8s linear infinite;
+  @keyframes spoke {
+    from { opacity: 1; }
+    to { opacity: 0.2; }
+  }
 }
 
 @layer base {
