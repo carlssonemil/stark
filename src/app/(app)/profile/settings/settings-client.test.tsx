@@ -142,6 +142,33 @@ it("changes your name", async () => {
   expect(button(/^Name/).textContent).toContain("Kim");
 });
 
+it.each([
+  [200, "/auth/login?deleted"],
+  [401, "/auth/login"], // already gone, or signed out elsewhere
+])("deletes the account only after you confirm (%i)", async (status, address) => {
+  const request = vi.fn(async () => Response.json({}, { status }));
+  const assign = vi.fn();
+  vi.stubGlobal("fetch", request);
+  vi.stubGlobal("location", { assign });
+  show();
+  await click(button("Delete account"));
+  expect(request).not.toHaveBeenCalled();
+  await click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete account" }));
+  expect(request).toHaveBeenCalledWith("/api/account", { method: "DELETE" });
+  expect(assign).toHaveBeenCalledWith(address);
+});
+
+it("says so when the account couldn't be deleted", async () => {
+  const assign = vi.fn();
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({}, { status: 500 })));
+  vi.stubGlobal("location", { assign });
+  show();
+  await click(button("Delete account"));
+  await click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete account" }));
+  expect(screen.getByRole("alert").textContent).toContain("That didn't work");
+  expect(assign).not.toHaveBeenCalled();
+});
+
 it("signs out only after you confirm", async () => {
   signOut.mockResolvedValue({ error: { message: "down" } });
   show();

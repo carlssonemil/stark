@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { BottomSheet } from "@/components/stark/bottom-sheet";
 import { Choices } from "@/components/stark/choices";
+import { ConfirmSheet } from "@/components/stark/confirm-sheet";
 import { Group, Row } from "@/components/stark/group";
 import { MainButton } from "@/components/stark/main-button";
 import { PageColumn } from "@/components/stark/page-columns";
@@ -20,6 +21,7 @@ import { formatClock } from "@/lib/format";
 import type { Preferences } from "@/lib/preferences";
 import { savePreference, saveProfile } from "@/lib/save-preference";
 import { useNotificationPermission } from "@/lib/use-notification-permission";
+import { useTimerStore } from "@/stores/timer-store";
 
 const REST = [45, 60, 90, 120, 180, 300].map((s) => ({ value: String(s), label: formatClock(s) }));
 const REPS = [5, 6, 8, 10, 12, 15].map((n) => ({ value: String(n), label: `${n} reps` }));
@@ -41,7 +43,7 @@ export function SettingsClient({ name: savedName, email }: { name: string; email
   const inBrowser = useSyncExternalStore(never, () => true, () => false);
   const { permission, ask } = useNotificationPermission();
   const [name, setName] = useState(savedName);
-  const [open, setOpen] = useState<"rest" | "reps" | "name" | "sign out" | null>(null);
+  const [open, setOpen] = useState<"rest" | "reps" | "name" | "sign out" | "delete" | null>(null);
 
   const change = async <K extends keyof Preferences>(key: K, value: Preferences[K]) => {
     const before = prefs[key];
@@ -132,6 +134,7 @@ export function SettingsClient({ name: savedName, email }: { name: string; email
           />
           <Row label="Google" value={<span className="max-w-[60vw] truncate lg:max-w-none">{email}</span>} />
           <Row label="Sign out" onClick={() => setOpen("sign out")} />
+          <Row label="Delete account" tone="delete" onClick={() => setOpen("delete")} />
         </Group>
       </PageColumn>
 
@@ -186,8 +189,29 @@ export function SettingsClient({ name: savedName, email }: { name: string; email
       >
         <SignOut onStay={() => setOpen(null)} />
       </BottomSheet>
+      <ConfirmSheet
+        open={open === "delete"}
+        onOpenChange={() => setOpen(null)}
+        title="Delete your account?"
+        description="Your workouts, templates, bests and body weight are deleted right away. You can't undo this."
+        keepLabel="Keep account"
+        deleteLabel="Delete account"
+        onConfirm={deleteAccount}
+      />
     </div>
   );
+}
+
+async function deleteAccount() {
+  const { ok, status } = await fetch("/api/account", { method: "DELETE" });
+  // 401 means signed out, perhaps because an earlier try worked but its answer
+  // got lost.
+  if (!ok && status !== 401) throw new Error(`Couldn't delete the account (${status})`);
+  // Otherwise a rest that's still running would send an alert.
+  if (useTimerStore.getState().isRunning) useTimerStore.getState().reset();
+  clearBrowserSession();
+  // A full page load, as when signing out.
+  window.location.assign(ok ? "/auth/login?deleted" : "/auth/login");
 }
 
 const Line = ({ label, children }: { label: string; children: ReactNode }) => (
