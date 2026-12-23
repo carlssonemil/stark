@@ -93,6 +93,8 @@ The export in Settings (`src/lib/export-data.ts`) names its columns. Add new use
 
 A Neon branch made from production copies its signing keys. Run `TRUNCATE better_auth.jwks;` on it before use, and never reuse production's `BETTER_AUTH_SECRET`.
 
+**Backups:** `.github/workflows/backup.yml` saves an encrypted copy every night with `db/backup.sh`, and `db/restore.sh` puts one back (see README). It covers all of `public` and `better_auth`. A new table with secrets or short-lived data needs an `--exclude-table-data` line, and a new schema needs a `--schema` line. The privacy page promises 30 days and no login details, so change both together.
+
 `profiles` → `workout_templates` → `template_exercises` → `exercises`  
 `profiles` → `workout_sessions` → `session_exercises` → `sets`  
 `profiles` → `personal_records`  

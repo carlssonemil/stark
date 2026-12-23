@@ -1,0 +1,44 @@
+name: Backup
+
+on:
+  schedule:
+    - cron: "17 2 * * *" # every night, at a time when GitHub isn't busy
+  workflow_dispatch:
+  # Tries out changes to the backup itself
+  pull_request:
+    paths: [.github/workflows/backup.yml, db/backup.sh, db/backup-key.pub]
+
+permissions:
+  contents: read
+
+concurrency: backup
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install pg_dump 18 and age
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-18 age
+
+      - name: Save an encrypted copy
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          export PATH="/usr/lib/postgresql/18/bin:$PATH"
+          db/backup.sh "stark-$(date -u +%F).dump.age"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: backup
+          path: "*.dump.age"
+          if-no-files-found: error
+          compression-level: 0
+          # The privacy page promises this number
+          retention-days: 30
