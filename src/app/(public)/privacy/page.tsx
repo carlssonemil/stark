@@ -74,6 +74,10 @@ export default function PrivacyPage() {
             <b>Upstash</b> times the alerts, in Germany. It gets your user number and the alert&apos;s text, such as your next
             exercise.
           </li>
+          <li>
+            <b>GitHub</b> keeps the nightly backups. They are encrypted before they get there, and GitHub doesn&apos;t have the
+            key.
+          </li>
         </List>
         <Text>
           <b>Google</b> handles the login. Alerts are delivered by the company behind your browser or phone, such as Apple or
@@ -87,9 +91,13 @@ export default function PrivacyPage() {
 
       <Section title="How long it's kept">
         <Text>
-          Your data is kept until you delete it. When you delete your account, everything in it is removed right away. The
-          database&apos;s restore history can hold it for up to 6 more hours. Details of a login are removed when you sign out.
-          The companies above may keep technical logs for a few days.
+          Your data is kept until you delete it. When you delete your account, everything in it is removed from
+          the app right away. The database&apos;s restore history can hold it for up to 6 more hours, and encrypted backups for
+          up to 30 days. They are only used to get data back after something goes wrong.
+        </Text>
+        <Text>
+          Details of a login are removed when you sign out, and are never part of a backup. The companies above may keep
+          technical logs for a few days.
         </Text>
       </Section>
 

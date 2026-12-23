@@ -23,6 +23,48 @@ Neon checks logins against the app's public keys and can't reach `localhost`. Fo
 - **Radix UI** — dialogs, inside the app's own components (`src/components/stark/`)
 - **Vitest** — tests
 
+## Backups
+
+Every night, GitHub Actions saves an encrypted copy of the database and keeps it for 30 days (`.github/workflows/backup.yml`). GitHub emails you if it fails. To make one right away, run `gh workflow run backup.yml`.
+
+The copies can only be opened with the private key that belongs to `db/backup-key.pub`. **Without that key they are useless.** It's in no repo and not on GitHub, so keep it in a password manager.
+
+Logins and signing keys aren't included.
+
+### Restoring
+
+If something went wrong in the last few hours, try Neon's own restore first. It's quicker and loses less.
+
+1. Install the tools: `brew install age postgresql@18`, and put `/opt/homebrew/opt/postgresql@18/bin` first in your `PATH`.
+2. Create a new Neon project in Frankfurt with Postgres 18. Turn on its Data API, with `https://<the app's address>/api/auth/jwks` as the JWKS URL. Don't create any tables.
+3. Download a backup. Find the run with `gh run list --workflow backup.yml`, then:
+   ```bash
+   gh run download <run id> --name backup
+   ```
+4. Restore it, using the direct address of the new database (without `-pooler`):
+   ```bash
+   DATABASE_URL="..." db/restore.sh stark-<date>.dump.age <private key file>
+   ```
+   It stops if the database already has Stark's tables, and prints the row counts when it's done.
+5. Run `neonctl data-api refresh-schema`. Then point `DATABASE_URL` and `NEXT_PUBLIC_NEON_DATA_API_URL` on Vercel to the new database and redeploy.
+6. Delete again any accounts that were deleted after the backup was made.
+7. Set up backups of the new database, as below.
+
+Everyone has to log in again afterwards.
+
+### Setup
+
+1. Create a key pair. Ubuntu's `age` can't read the newer kind, so turn that off:
+   ```bash
+   age-keygen -pq=false -o backup-key.txt
+   age-keygen -y backup-key.txt > db/backup-key.pub
+   ```
+2. Create the read-only login, as the database owner:
+   ```bash
+   psql "$DATABASE_URL" -v password="<a long random password>" -f db/backup-role.sql
+   ```
+3. Save that login's direct connection string (without `-pooler`) with `gh secret set BACKUP_DATABASE_URL`.
+
 ## Push Notifications
 
 Rest-timer notifications are delivered via server-side Web Push so they fire even when the iOS screen is locked.
