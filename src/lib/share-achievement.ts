@@ -1,3 +1,5 @@
+import { shareFile } from "./save-file";
+
 const WIDTH = 1080;
 const HEIGHT = 1350;
 const MARGIN = 80;
@@ -107,20 +109,5 @@ async function drawAchievement({ label, number, unit }: ShareImage, element: Ele
 
 /** Opens the share menu with a picture, or downloads it where that isn't possible. Rejects when it can't be made. */
 export async function shareAchievement(image: ShareImage, element: Element): Promise<void> {
-  const file = await drawAchievement(image, element);
-  if (navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] });
-      return;
-    } catch (error) {
-      // Closing the menu isn't a failure.
-      if (error instanceof DOMException && error.name === "AbortError") return;
-    }
-  }
-  const url = URL.createObjectURL(file);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = file.name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  await shareFile(await drawAchievement(image, element));
 }
