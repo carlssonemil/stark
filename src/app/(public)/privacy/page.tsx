@@ -80,7 +80,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <b>GitHub</b> keeps the nightly backups. They are encrypted before they get there, and GitHub doesn&apos;t have the
-            key.
+            key. It also gets what you write under &ldquo;Report a problem&rdquo;, with your browser and user number, and your
+            email address if you ask for a reply.
           </li>
         </List>
         <Text>
@@ -98,6 +99,10 @@ export default function PrivacyPage() {
           Your data is kept until you delete it. When you delete your account, everything in it is removed from
           the app right away. The database&apos;s restore history can hold it for up to 6 more hours, and encrypted backups for
           up to 30 days. They are only used to get data back after something goes wrong.
+        </Text>
+        <Text>
+          Problems you report are kept even if you delete your account, so they can be fixed. Write to <Contact /> to have yours
+          deleted.
         </Text>
         <Text>
           Details of a login are removed when you sign out, and are never part of a backup. Reports of what broke are kept for

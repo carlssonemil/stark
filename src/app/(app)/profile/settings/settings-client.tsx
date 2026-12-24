@@ -24,6 +24,7 @@ import { savePreference, saveProfile } from "@/lib/save-preference";
 import { useNotificationPermission } from "@/lib/use-notification-permission";
 import { useTimerStore } from "@/stores/timer-store";
 import { ExportFiles } from "./export-sheet";
+import { ReportForm } from "./report-form";
 
 const REST = [45, 60, 90, 120, 180, 300].map((s) => ({ value: String(s), label: formatClock(s) }));
 const REPS = [5, 6, 8, 10, 12, 15].map((n) => ({ value: String(n), label: `${n} reps` }));
@@ -45,7 +46,7 @@ export function SettingsClient({ name: savedName, email }: { name: string; email
   const inBrowser = useSyncExternalStore(never, () => true, () => false);
   const { permission, ask } = useNotificationPermission();
   const [name, setName] = useState(savedName);
-  const [open, setOpen] = useState<"rest" | "reps" | "export" | "name" | "sign out" | "sign out others" | "delete" | null>(null);
+  const [open, setOpen] = useState<"rest" | "reps" | "export" | "name" | "sign out" | "sign out others" | "report" | "delete" | null>(null);
 
   const change = async <K extends keyof Preferences>(key: K, value: Preferences[K]) => {
     const before = prefs[key];
@@ -141,8 +142,9 @@ export function SettingsClient({ name: savedName, email }: { name: string; email
           <Row label="Delete account" tone="delete" onClick={() => setOpen("delete")} />
         </Group>
 
-        <h2 className={TITLE}>About</h2>
+        <h2 className={TITLE}>Help</h2>
         <Group>
+          <Row label="Report a problem" onClick={() => setOpen("report")} />
           <Row label="Privacy" href="/privacy" />
           <Row label="Terms" href="/terms" />
         </Group>
@@ -222,6 +224,19 @@ export function SettingsClient({ name: savedName, email }: { name: string; email
             toast("Your other devices are signed out");
           }}
           onStay={() => setOpen(null)}
+        />
+      </BottomSheet>
+      <BottomSheet
+        open={open === "report"}
+        onOpenChange={() => setOpen(null)}
+        title="Report a problem"
+        description="It goes straight to the person who makes Stark."
+      >
+        <ReportForm
+          onSent={() => {
+            setOpen(null);
+            toast("Thanks, your report is sent");
+          }}
         />
       </BottomSheet>
       <ConfirmSheet

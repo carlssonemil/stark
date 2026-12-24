@@ -66,6 +66,12 @@ Everyone has to log in again afterwards.
    ```
 3. Save that login's direct connection string (without `-pooler`) with `gh secret set BACKUP_DATABASE_URL`.
 
+## User reports
+
+"Report a problem" in Settings creates an issue labelled `user report` in this repo. It's sent by a GitHub app, because you wouldn't be notified about issues made with your own key.
+
+To set it up, [create a GitHub app](https://github.com/settings/apps/new) with webhooks off and one repository permission: **Issues, read and write**. Generate a private key, install the app on this repo only, and fill in the `GITHUB_*` variables.
+
 ## Push Notifications
 
 Rest-timer notifications are delivered via server-side Web Push so they fire even when the iOS screen is locked.
