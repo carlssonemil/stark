@@ -10,7 +10,8 @@ export async function POST() {
   await db
     .from("push_notification_schedule")
     .update({ cancelled: true })
-    .eq("user_id", user.id);
+    .eq("user_id", user.id)
+    .throwOnError();
 
   return NextResponse.json({ ok: true });
 }

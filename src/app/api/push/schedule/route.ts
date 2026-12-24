@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "notificationId must be a non-empty string" }, { status: 400 });
   }
 
-  const { error: dbError } = await db.from("push_notification_schedule").upsert(
+  await db.from("push_notification_schedule").upsert(
     {
       user_id: user.id,
       notification_id: notificationId,
@@ -25,9 +25,7 @@ export async function POST(req: NextRequest) {
       created_at: new Date().toISOString(),
     },
     { onConflict: "user_id" }
-  );
-
-  if (dbError) return NextResponse.json({ error: dbError.message }, { status: 500 });
+  ).throwOnError();
 
   // Row is written even for a near-zero delay so the local SW timer's claim
   // attempt (racing the same notificationId) still has something to win.

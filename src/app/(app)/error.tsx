@@ -1,13 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
 import { CantReach } from "@/components/stark/cant-reach";
+import { useReportError } from "@/lib/monitoring/use-report-error";
 
 /** Keeps the menu, unlike the one above it. */
 export default function AppError({ error }: { error: Error & { digest?: string } }) {
-  useEffect(() => {
-    console.error("[AppError]", error);
-  }, [error]);
+  useReportError(error);
 
   return <CantReach />;
 }

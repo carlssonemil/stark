@@ -1,12 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
 import { CantReach } from "@/components/stark/cant-reach";
+import { useReportError } from "@/lib/monitoring/use-report-error";
 
 export default function RootError({ error }: { error: Error & { digest?: string } }) {
-  useEffect(() => {
-    console.error("[RootError]", error);
-  }, [error]);
+  useReportError(error);
 
   return (
     <main className="flex min-h-dvh flex-col">

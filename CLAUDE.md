@@ -111,6 +111,15 @@ Rest-timer notifications use two parallel paths so they fire on iOS locked scree
 
 Both paths use `tag: "rest-timer"` so duplicates collapse into one notification.
 
+### Error reports
+
+Sentry gets errors from production, the only place where `NEXT_PUBLIC_SENTRY_DSN` is set. The code is in `src/lib/monitoring/`.
+
+- Reported without doing anything: uncaught errors, error pages, everything Better Auth logs as an error, and every request the browser's database client gets refused. A lost connection is never reported.
+- When you catch any other error, report it: `reportError()` in the browser, `reportServerError()` in routes.
+- In the browser, never import `@sentry/*` outside `sentry-browser.ts`. It's loaded at the first error, because it would make every page a quarter bigger.
+- The privacy page promises that reports hold no name, email address, IP address or training. Never put what a user typed in an error message.
+
 ### React Compiler
 
 Enabled via `reactCompiler: true` in `next.config.ts`. Avoid manual `useMemo`/`useCallback` — the compiler handles memoization.
