@@ -34,6 +34,8 @@ export const auth = betterAuth({
       clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
     },
   },
+  // Stark doesn't use it, and it would save a name or picture of any size.
+  disabledPaths: ["/update-user"],
   // For expired or repeated login attempts, where the errorCallbackURL is unknown.
   onAPIError: { errorURL: "/auth/login" },
   logger: {
