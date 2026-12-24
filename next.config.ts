@@ -16,7 +16,9 @@ export default withSentryConfig(nextConfig, {
   authToken: process.env.SENTRY_AUTH_TOKEN,
   // `delete` keeps the source maps off the public site.
   sourcemaps: { upload: uploadSourceMaps, delete: true },
-  release: { create: uploadSourceMaps },
+  // Would send the names and email addresses in the git history. Source maps
+  // are matched to errors without it.
+  release: { create: false, setCommits: false },
   // Only for performance numbers, which Stark doesn't collect
   buildTimeInstrumentation: false,
   routeManifestInjection: false,
