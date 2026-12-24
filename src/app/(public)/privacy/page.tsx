@@ -6,7 +6,7 @@ export const metadata = { title: "Privacy | Stark" };
 export default function PrivacyPage() {
   return (
     <>
-      <PageTitle back={{ href: "/", label: "Stark" }} detail="Updated 23 December 2026">
+      <PageTitle back={{ href: "/", label: "Stark" }} detail="Updated 24 December 2026">
         Privacy
       </PageTitle>
 
@@ -56,7 +56,7 @@ export default function PrivacyPage() {
           set up your account and choose to enter them. You can change your mind at any time by deleting them or your account.
         </Text>
         <Text>
-          IP addresses and browser details are kept to protect accounts and the service, which is a legitimate interest under EU
+          IP addresses, browser details and reports of what broke are kept to protect accounts and keep Stark working, which is a legitimate interest under EU
           rules.
         </Text>
       </Section>
@@ -73,6 +73,10 @@ export default function PrivacyPage() {
           <li>
             <b>Upstash</b> times the alerts, in Germany. It gets your user number and the alert&apos;s text, such as your next
             exercise.
+          </li>
+          <li>
+            <b>Sentry</b> gets a report when something breaks, in Germany. It holds what went wrong, on which page, your
+            browser and your user number, but not your name, your email address, your IP address or what you&apos;ve logged.
           </li>
           <li>
             <b>GitHub</b> keeps the nightly backups. They are encrypted before they get there, and GitHub doesn&apos;t have the
@@ -96,8 +100,8 @@ export default function PrivacyPage() {
           up to 30 days. They are only used to get data back after something goes wrong.
         </Text>
         <Text>
-          Details of a login are removed when you sign out, and are never part of a backup. The companies above may keep
-          technical logs for a few days.
+          Details of a login are removed when you sign out, and are never part of a backup. Reports of what broke are kept for
+          30 days. The companies above may keep technical logs for a few days.
         </Text>
       </Section>
 

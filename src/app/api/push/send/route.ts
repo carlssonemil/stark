@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Receiver } from "@upstash/qstash";
 import webpush from "web-push";
 import { pool } from "@/lib/db/pool";
+import { reportServerError } from "@/lib/monitoring/server";
 import { NOTIF_TITLE, NOTIF_BODY } from "@/lib/rest-timer-notification";
 
 webpush.setVapidDetails(
@@ -72,19 +73,18 @@ export async function POST(req: NextRequest) {
             payload
           )
           .catch(async (err: { statusCode?: number }) => {
-            console.error("[push/send] webpush error:", err);
-            if (err.statusCode === 410) {
-              await pool.query("DELETE FROM push_subscriptions WHERE endpoint = $1", [
-                sub.endpoint,
-              ]);
-            }
+            // 410 is a device that stopped its alerts
+            if (err.statusCode !== 410) return reportServerError("push/send", err);
+            await pool.query("DELETE FROM push_subscriptions WHERE endpoint = $1", [
+              sub.endpoint,
+            ]);
           })
       )
     );
 
     return NextResponse.json({ ok: true });
   } catch (err) {
-    console.error("[push/send] handler error:", err);
+    reportServerError("push/send", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }

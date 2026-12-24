@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth/server";
 import { pool } from "@/lib/db/pool";
+import { reportServerError } from "@/lib/monitoring/server";
 
 // Deletes the account and everything in it, or nothing at all.
 export async function DELETE() {
@@ -19,10 +20,10 @@ export async function DELETE() {
     // Clears the cookies. The login itself went with the account.
     await auth.api
       .signOut({ headers: requestHeaders })
-      .catch((error) => console.error("[account] couldn't clear the cookies:", error));
+      .catch((error) => reportServerError("account/cookies", error));
     return NextResponse.json({ ok: true });
   } catch (error) {
-    console.error("[account] couldn't delete the account:", error);
+    reportServerError("account/delete", error);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }

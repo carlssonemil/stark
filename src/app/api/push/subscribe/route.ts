@@ -16,12 +16,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid subscription" }, { status: 400 });
   }
 
-  const { error } = await db.from("push_subscriptions").upsert(
+  await db.from("push_subscriptions").upsert(
     { user_id: user.id, endpoint, p256dh, auth, updated_at: new Date().toISOString() },
     { onConflict: "endpoint" }
-  );
+  ).throwOnError();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ ok: true });
 }
 

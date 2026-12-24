@@ -1,3 +1,4 @@
+import { setReportedUser } from "../monitoring/browser";
 import type { AuthUser } from "./session";
 import { createTokenCache } from "./token-cache";
 
@@ -29,6 +30,7 @@ export async function checkSession(): Promise<SessionCheck> {
     const session = await response.json();
     if (session === null) return { status: "signed-out" };
     const { id, email, name } = session.user;
+    setReportedUser(id);
     return { status: "signed-in", user: { id, email, name } };
   } catch {
     return { status: "unavailable" };
@@ -51,5 +53,6 @@ export function getBrowserToken(): Promise<string> {
 export function clearBrowserSession() {
   generation++;
   currentUser = null;
+  setReportedUser(undefined);
   tokens.clear();
 }
