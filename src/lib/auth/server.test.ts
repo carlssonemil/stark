@@ -28,6 +28,15 @@ describe("an expired Google login", () => {
   });
 });
 
+describe("changing your name or picture", () => {
+  it("isn't possible, because it has no size limit", async () => {
+    const response = await auth.handler(
+      new Request("http://localhost:3000/api/auth/update-user", { method: "POST", body: "{}" }),
+    );
+    expect(response.status).toBe(404);
+  });
+});
+
 describe("auth options", () => {
   const { options } = auth;
 
