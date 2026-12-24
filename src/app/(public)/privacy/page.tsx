@@ -76,7 +76,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             <b>Sentry</b> gets a report when something breaks, in Germany. It holds what went wrong, on which page, your
-            browser and your user number, but not your name, your email address, your IP address or what you&apos;ve logged.
+            browser, country and user number, but not your name, your email address, your IP address or what you&apos;ve logged.
           </li>
           <li>
             <b>GitHub</b> keeps the nightly backups. They are encrypted before they get there, and GitHub doesn&apos;t have the
