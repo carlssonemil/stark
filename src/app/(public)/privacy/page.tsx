@@ -6,7 +6,7 @@ export const metadata = { title: "Privacy | Stark" };
 export default function PrivacyPage() {
   return (
     <>
-      <PageTitle back={{ href: "/", label: "Stark" }} detail="Updated 24 December 2026">
+      <PageTitle back={{ href: "/", label: "Stark" }} detail="Updated 26 December 2026">
         Privacy
       </PageTitle>
 
@@ -80,8 +80,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             <b>GitHub</b> keeps the nightly backups. They are encrypted before they get there, and GitHub doesn&apos;t have the
-            key. It also gets what you write under &ldquo;Report a problem&rdquo;, with your browser and user number, and your
-            email address if you ask for a reply.
+            key. It also gets what you write under &ldquo;Report a problem&rdquo;, which is public.
           </li>
         </List>
         <Text>
@@ -94,6 +93,19 @@ export default function PrivacyPage() {
         </Text>
       </Section>
 
+      <Section title="Problems you report">
+        <Text>
+          What you write under &ldquo;Report a problem&rdquo; is published on GitHub, where anyone can read it, so leave out
+          personal details. Your browser and user number are published with it, but not your name or email address. The number
+          is random and doesn&apos;t say who you are, but it&apos;s the same in all your reports, so others can see that they
+          come from the same person.
+        </Text>
+        <Text>
+          You won&apos;t get an answer in the app. If you want one, or would rather not write in public, write
+          to <Contact /> instead.
+        </Text>
+      </Section>
+
       <Section title="How long it's kept">
         <Text>
           Your data is kept until you delete it. When you delete your account, everything in it is removed from
@@ -102,7 +114,7 @@ export default function PrivacyPage() {
         </Text>
         <Text>
           Problems you report are kept even if you delete your account, so they can be fixed. Write to <Contact /> to have yours
-          deleted.
+          deleted. Others may have copied them while they were public.
         </Text>
         <Text>
           Details of a login are removed when you sign out, and are never part of a backup. Reports of what broke are kept for

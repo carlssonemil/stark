@@ -8,7 +8,7 @@ export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { text, wantsReply } = (await request.json().catch(() => null)) ?? {};
+  const { text } = (await request.json().catch(() => null)) ?? {};
   if (typeof text !== "string" || !text.trim() || text.length > MAX_REPORT_LENGTH) {
     return NextResponse.json({ error: "Invalid report" }, { status: 400 });
   }
@@ -18,8 +18,6 @@ export async function POST(request: Request) {
       userId: user.id,
       text,
       browser: request.headers.get("user-agent") ?? "unknown",
-      // Only shared when they ask for a reply
-      replyTo: wantsReply === true ? user.email : undefined,
     });
     if (!sent) return NextResponse.json({ error: "Too many reports" }, { status: 429 });
   } catch (error) {

@@ -19,15 +19,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it.each([false, true])("only asks for a reply when they want one (%s)", async (wantsReply) => {
+it("sends only the text", async () => {
   const request = answer(200);
   const onSent = vi.fn();
   render(<ReportForm onSent={onSent} />);
   write("It broke");
-  if (wantsReply) await click(screen.getByRole("switch", { name: /I'd like a reply/ }));
   await click(button());
-  expect(JSON.parse(request.mock.calls[0][1]!.body as string)).toEqual({ text: "It broke", wantsReply });
+  expect(JSON.parse(request.mock.calls[0][1]!.body as string)).toEqual({ text: "It broke" });
   expect(onSent).toHaveBeenCalledTimes(1);
+});
+
+it("says that reports are public", () => {
+  render(<ReportForm onSent={vi.fn()} />);
+  expect(document.getElementById(field().getAttribute("aria-describedby")!)?.textContent).toMatch(/public on GitHub/);
 });
 
 it("needs some text", () => {

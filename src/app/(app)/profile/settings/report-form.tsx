@@ -2,14 +2,11 @@
 
 import { useState } from "react";
 
-import { Group } from "@/components/stark/group";
 import { MainButton } from "@/components/stark/main-button";
-import { SwitchRow } from "@/components/stark/switch-row";
 
 /** What's inside the "Report a problem" sheet. */
 export function ReportForm({ onSent }: { onSent: () => void }) {
   const [text, setText] = useState("");
-  const [wantsReply, setWantsReply] = useState(false);
   const [state, setState] = useState<"idle" | "sending" | "failed" | "too many">("idle");
 
   const send = async () => {
@@ -18,7 +15,7 @@ export function ReportForm({ onSent }: { onSent: () => void }) {
       const { ok, status } = await fetch("/api/report", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, wantsReply }),
+        body: JSON.stringify({ text }),
       });
       if (ok) return onSent();
       setState(status === 429 ? "too many" : "failed");
@@ -36,6 +33,7 @@ export function ReportForm({ onSent }: { onSent: () => void }) {
     >
       <textarea
         aria-label="What went wrong?"
+        aria-describedby="report-is-public"
         placeholder="What did you do, and what happened?"
         // The same as MAX_REPORT_LENGTH on the server
         maxLength={2000}
@@ -43,14 +41,9 @@ export function ReportForm({ onSent }: { onSent: () => void }) {
         onChange={(e) => setText(e.target.value)}
         className="mb-3 block h-36 w-full resize-none rounded-[20px] bg-card px-4 py-3 text-[16px] outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
       />
-      <Group className="mb-4">
-        <SwitchRow
-          label="I'd like a reply"
-          detail="Your email address is sent too."
-          checked={wantsReply}
-          onChange={setWantsReply}
-        />
-      </Group>
+      <p id="report-is-public" className="px-1 pb-4 text-[14px] text-muted-foreground">
+        Your report will be public on GitHub, with your browser and user number. Leave out personal details.
+      </p>
       {(state === "failed" || state === "too many") && (
         <p role="alert" className="px-1 pb-3 text-destructive">
           {state === "failed"
