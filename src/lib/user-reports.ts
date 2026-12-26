@@ -5,9 +5,9 @@ const MAX_PER_DAY = 5;
 const LABEL = "user report";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export type UserReport = { userId: string; text: string; browser: string; replyTo?: string };
+export type UserReport = { userId: string; text: string; browser: string };
 
-/** Saves what a user wrote as an issue in Stark's repo. Resolves to false when they've sent enough for today. */
+/** Saves what a user wrote as an issue in Stark's repo, which anyone can read. Resolves to false when they've sent enough for today. */
 export async function sendUserReport(report: UserReport): Promise<boolean> {
   const github = await connect();
   const since = new Date(Date.now() - DAY_MS).toISOString();
@@ -22,13 +22,12 @@ export async function sendUserReport(report: UserReport): Promise<boolean> {
   return true;
 }
 
-export function toIssue({ userId, text, browser, replyTo }: UserReport) {
+export function toIssue({ userId, text, browser }: UserReport) {
   const firstLine = text.trim().split("\n")[0];
   return {
     title: firstLine.length > 70 ? `${firstLine.slice(0, 69).trimEnd()}…` : firstLine,
     body: [
       asPlainText(wrap(text.trim())),
-      `**Reply to:** ${replyTo ? `\`${replyTo}\`` : "no reply wanted"}`,
       // The same number as in Sentry, to find what went wrong for them
       `**User number:** \`${userId}\``,
       "**Browser:**",

@@ -60,9 +60,9 @@ it("creates an issue, without the name or email address", async () => {
   expect(JSON.stringify(issue)).not.toMatch(/alex/i);
 });
 
-it("includes the email address when they want a reply", async () => {
+it("never includes the email address, even if an old version of the app asks for a reply", async () => {
   await send({ text: "Help", wantsReply: true });
-  expect(created()!.body).toContain("`alex@example.com`");
+  expect(JSON.stringify(created())).not.toMatch(/alex|reply/i);
 });
 
 it("logs in to GitHub as the app", async () => {

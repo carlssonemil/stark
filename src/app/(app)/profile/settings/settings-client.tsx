@@ -230,7 +230,6 @@ export function SettingsClient({ name: savedName, email }: { name: string; email
         open={open === "report"}
         onOpenChange={() => setOpen(null)}
         title="Report a problem"
-        description="It goes straight to the person who makes Stark."
       >
         <ReportForm
           onSent={() => {
